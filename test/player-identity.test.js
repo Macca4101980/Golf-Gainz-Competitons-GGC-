@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hydrateSignedInPlayer} from '../src/playerIdentity.js';
+import {canonicalPlayerId,hydrateSignedInPlayer} from '../src/playerIdentity.js';
 
 test('sign-in preserves the stable player ID used by Groups and League teams',()=>{
  const authId='8df86c2d-1def-469d-8609-5284a25701bd';
@@ -43,4 +43,15 @@ test('uses the explicit identity link when several linked records exist',()=>{
  ];
  const {player}=hydrateSignedInPlayer(players,profile,{'auth-123':'current-player'});
  assert.equal(player.id,'current-player');
+});
+
+test('resolves only explicit merged identities and follows a safe alias chain',()=>{
+ const players=[
+  {id:'legacy-heir',name:'Heir Shmidt',mergedInto:'claimed-heir'},
+  {id:'claimed-heir',name:'Heir Shmidt',authUserId:'claimed-heir'},
+  {id:'same-name',name:'Heir Shmidt'},
+ ];
+ assert.equal(canonicalPlayerId(players,'legacy-heir'),'claimed-heir');
+ assert.equal(canonicalPlayerId(players,'older-heir',{'older-heir':'legacy-heir'}),'claimed-heir');
+ assert.equal(canonicalPlayerId(players,'same-name'),'same-name');
 });

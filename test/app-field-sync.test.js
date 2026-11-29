@@ -59,6 +59,20 @@ test('root controls become independent field records and round-trip without an a
  assert.deepEqual(roundTrip.contacts.p1,['p2']);
 });
 
+test('a retained placeholder scorecard is persisted against its explicit claimed identity',()=>{
+ const state={
+  players:[
+   {id:'wl-heir-shmidt',name:'Heir Shmidt',mergedInto:'claimed-heir'},
+   {id:'claimed-heir',name:'Heir Shmidt',authUserId:'claimed-heir'},
+  ],
+  societies:[],comps:[],leagues:[],courses:[],audit:[],societyInvites:[],
+  cards:[{id:'heir-card',playerId:'wl-heir-shmidt',compId:'week',gross:[4]}],
+ };
+ const records=toRecordSnapshot(state,{userId:'hooky'});
+ assert.equal(records.cards[0].playerId,'claimed-heir');
+ assert.equal(state.cards[0].playerId,'wl-heir-shmidt');
+});
+
 test('a remote edit to another field is merged and the pending local field is saved alone',async()=>{
  const initial={players:[{id:'p1',name:'Old',hi:4}],societies:[],comps:[],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
  const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
@@ -107,9 +121,9 @@ test('same-field edits are surfaced as conflicts without replacing either value'
  assert.equal((await store.load('players','p1')).name,'Remote name');
 });
 
-function readClient(initial){
+function readClient(initial,tombstones={}){
  const api={reads:0,writes:0,fail:false,
-  from(){let kind;return {select(){return this},eq(_key,value){kind=value;return this},order(){return this},async range(){api.reads++;if(api.fail)return {data:null,error:Error('offline')};return {data:(initial[kind]||[]).map(data=>({record_id:data.id,data,version:3,deleted:false})),error:null}}}},
+  from(){let kind;return {select(){return this},eq(_key,value){kind=value;return this},order(){return this},async range(){api.reads++;if(api.fail)return {data:null,error:Error('offline')};return {data:[...(initial[kind]||[]).map(data=>({record_id:data.id,data,version:3,deleted:false})),...(tombstones[kind]||[]).map(id=>({record_id:id,data:{id},version:4,deleted:true}))],error:null}}}},
   async rpc(){api.writes++;throw Error('Startup must not write any records')}
  };return api;
 }
@@ -177,6 +191,21 @@ test('startup retains newer local cards and only the locally newer shared round 
  assert.deepEqual(result.snapshot.comps[0].roundGroups.find(group=>group.id==='other').teamGross,[5]);
  assert.deepEqual(session.coordinator.getBaseline().cards[0].gross,[4]);
  assert.deepEqual(session.coordinator.getBaseline().comps[0].roundGroups.find(group=>group.id==='mine').teamGross,[4]);
+});
+
+test('startup discards an archived cached card while retaining genuinely unsaved offline scores',async()=>{
+ const complete={id:'complete',compId:'week',playerId:'heir',updatedAt:'2026-11-29T14:12:47Z',gross:[4,3,6,5]};
+ const partial={id:'partial',compId:'week',playerId:'heir',updatedAt:'2026-11-29T14:15:00Z',gross:[4,3,0,0]};
+ const offline={id:'offline',compId:'other-week',playerId:'hooky',updatedAt:'2026-11-29T14:16:00Z',gross:[5]};
+ const client=readClient({cards:[complete]},{cards:['partial']});
+ const local={cards:[partial,complete,offline]};
+ const session=createAppRecordSession(client);
+ const result=await session.load(local,{userId:'u1'});
+ assert.deepEqual(result.snapshot.cards,[complete,offline]);
+ assert.deepEqual(session.coordinator.getBaseline().cards,[complete]);
+ assert.equal(session.store.getVersion('cards','partial'),4);
+ assert.equal(client.writes,0);
+ assert.equal(local.cards[0],partial);
 });
 
 test('concurrent startup and token refresh share one load and preserve pending local changes',async()=>{

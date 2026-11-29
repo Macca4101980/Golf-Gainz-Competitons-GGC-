@@ -27,6 +27,23 @@ export function hydrateSignedInPlayer(players,profile,identityLinks={}){
  };
 }
 
+/** Resolve an explicitly merged/claimed golfer identity without guessing from
+ * names. `mergedInto` is written only by an audited identity repair, while
+ * identityLinks contains the normal claim flow's old-to-current mapping.
+ */
+export function canonicalPlayerId(players,id,identityLinks={}){
+ if(id==null)return id;
+ const source=Array.isArray(players)?players:[],byId=new Map(source.map(player=>[String(player.id),player]));
+ let current=String(id),seen=new Set();
+ while(!seen.has(current)){
+  seen.add(current);
+  const next=identityLinks?.[current]||byId.get(current)?.mergedInto;
+  if(next==null||String(next)===current)return current;
+  current=String(next);
+ }
+ return current;
+}
+
 /**
  * A golfer already in a competition cannot also have a pending invitation.
  * This removes stale cached invitations without changing entries or scorecards.

@@ -14,7 +14,7 @@ import{createRoot}from'react-dom/client';
 import{createClient}from'@supabase/supabase-js';
 import{Plus,Users,Flag,Wallet,Settings,Home,ChevronRight,UserRound,Save,X,Share2,Copy,LogIn,Building2,Trophy,ArrowLeft,CheckCircle2,Trash2,Mail,LogOut,UserPlus,Bell}from'lucide-react';
 import'./style.css';
-import{hasPendingCompetitionInvite,hydrateSignedInPlayer,sanitiseCompetitionParticipation}from'./playerIdentity.js';
+import{canonicalPlayerId,hasPendingCompetitionInvite,hydrateSignedInPlayer,sanitiseCompetitionParticipation}from'./playerIdentity.js';
 import{validatePasswordChange}from'./passwordChange.js';
 import{commitStateUpdate}from'./stateCommit.js';
 import{prepareScorecardRecordBaseline}from'./scorecardRecordSync.js';
@@ -2035,8 +2035,10 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       ? (c.roundGroups || []).find((g) => g.id === selectedGroupId)
       : null
     : ownSavedGroup;
+  const resolvePlayerId = (id) =>
+    canonicalPlayerId(state.players, id, state.identityLinks);
   const defaultIds = savedGroup?.playerIds?.length
-    ? savedGroup.playerIds
+    ? savedGroup.playerIds.map(resolvePlayerId)
     : [me.id];
   const groupDraftKey = `ggc-score-group-${c.id}-${me.id}`;
   const savedDraft = (() => {
@@ -2048,9 +2050,9 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   })();
   const [groupIds, setGroupIds] = useState(
     ownSavedGroup?.playerIds?.length
-      ? ownSavedGroup.playerIds
+      ? ownSavedGroup.playerIds.map(resolvePlayerId)
       : savedDraft?.length
-        ? savedDraft
+        ? savedDraft.map(resolvePlayerId)
         : defaultIds,
   );
   const [setup, setSetup] = useState(!ownSavedGroup);
@@ -2067,10 +2069,12 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         ...(society?.admins || []),
         society?.ownerId,
         ...(c.entries || []),
-      ].filter(Boolean),
+      ].filter(Boolean).map(resolvePlayerId),
     ),
   ];
-  const candidates = state.players.filter((p) => candidateIds.includes(p.id));
+  const candidates = state.players.filter(
+    (p) => !p.mergedInto && candidateIds.includes(resolvePlayerId(p.id)),
+  );
   const compCards = (state.cards || []).filter((card) => card.compId === c.id);
   const groupedPlayerIds = new Set(
     (c.roundGroups || []).flatMap((g) => g.playerIds || []),
@@ -2095,7 +2099,11 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         FORMAT_RULES[c.format]?.defaultAllowance ??
         100);
   function cardFor(id) {
-    return state.cards.find((x) => x.compId === c.id && x.playerId === id);
+    const resolved = resolvePlayerId(id);
+    return state.cards.find(
+      (x) =>
+        x.compId === c.id && resolvePlayerId(x.playerId) === resolved,
+    );
   }
   function hcap(id) {
     const p = state.players.find((x) => x.id === id);
@@ -2155,7 +2163,9 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     });
   }
   async function startGroup() {
-    const ids = [...new Set(groupIds.filter(Boolean))];
+    const ids = [
+      ...new Set(groupIds.filter(Boolean).map(resolvePlayerId)),
+    ];
     const existingGroup = (
       state.comps.find((x) => x.id === c.id)?.roundGroups || []
     ).find((g) => g.id === savedGroup?.id);

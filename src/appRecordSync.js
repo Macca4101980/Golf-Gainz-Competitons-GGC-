@@ -16,9 +16,14 @@ const retainNewerLocalRows=(remote=[],local=[])=>{
  return output;
 };
 
-function retainNewerLocalScoreEdits(snapshot,local){
+function retainNewerLocalScoreEdits(snapshot,local,store){
  const next=structuredClone(snapshot);
- next.cards=retainNewerLocalRows(snapshot.cards,local?.cards);
+ const remoteCardIds=new Set((snapshot.cards||[]).map(card=>String(card.id)));
+ // A loaded version without an active row is an authoritative tombstone,
+ // not an offline card awaiting its first upload.
+ const recoverableCards=(local?.cards||[]).filter(card=>
+  remoteCardIds.has(String(card.id))||!store.hasBaseline('cards',String(card.id)));
+ next.cards=retainNewerLocalRows(snapshot.cards,recoverableCards);
  const localComps=new Map((local?.comps||[]).map(comp=>[String(comp.id),comp]));
  next.comps=(snapshot.comps||[]).map(comp=>{
   const pending=localComps.get(String(comp.id));
@@ -54,7 +59,7 @@ export function createAppRecordSession(client){
     // reopen cannot replace them with the older cloud copy. The coordinator
     // still starts from the cloud baseline and will save these as normal
     // field-level changes once readiness is established.
-    const next=retainNewerLocalScoreEdits(cloud,snapshot);
+    const next=retainNewerLocalScoreEdits(cloud,snapshot,store);
     // Historical audit rows are append-only and are not needed to render or
     // safely save operational records. Initialising immediately keeps a large
     // audit history from disabling score entry and pull-to-refresh on startup.

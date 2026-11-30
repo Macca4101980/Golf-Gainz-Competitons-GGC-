@@ -5,9 +5,11 @@ import {
   groupStageKnockoutPreview,
   groupStageStandings,
   fixtureStageLabel,
+  nextKnockoutLeg,
   qualifyGroupStage,
   recordConcession,
   recordFixtureResult,
+  recordKnockoutLeg,
   recordSuddenDeathHole,
   roundRobinStandings,
 } from "./matchplayTournament.js";
@@ -21,6 +23,7 @@ import {
   rebuildMatchplayRecord,
   standardLeagues,
 } from "./matchplaySeriesModel.js";
+import { buildCourseSnapshot } from "./competitionCourse.js";
 
 const nowIso = () => new Date().toISOString();
 const deadlineText = (fixture) =>
@@ -77,6 +80,10 @@ function persistResolvedMatchplay(previous, resolvedRecords) {
     ),
     comps: (previous.comps || []).map((comp) => {
       const ids = voidFixtures.get(comp.matchplaySeriesId);
+      const fixture = comp.matchplayLeg && replacements.get(comp.matchplaySeriesId)?.matchplay?.fixtures
+        .find(item => item.id === comp.matchplayFixtureId);
+      if (fixture?.legResults?.some(score => score.leg === comp.matchplayLeg) && comp.status === "live")
+        return {...comp, status: "completed", statusChangedAt: changedAt, updatedAt: changedAt};
       if (
         !ids?.has(comp.matchplayFixtureId) ||
         ["completed", "cancelled", "deleted"].includes(comp.status)
@@ -87,32 +94,35 @@ function persistResolvedMatchplay(previous, resolvedRecords) {
   };
 }
 
-export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
+export function MatchplayCreate({ state, me, initialSocietyId, preset = null, onCreate }) {
+  const builderTemplate = preset?.builderTemplate || null;
+  const builderSetup = preset?.builderSetup || {};
   const manageable = (state.societies || []).filter(
     (group) =>
       group.ownerId === me?.id || (group.admins || []).includes(me?.id),
   );
   const [groupId, setGroupId] = useState(
-    initialSocietyId &&
-      manageable.some((group) => group.id === initialSocietyId)
-      ? initialSocietyId
+    (builderSetup.societyId || initialSocietyId) &&
+      manageable.some((group) => group.id === (builderSetup.societyId || initialSocietyId))
+      ? (builderSetup.societyId || initialSocietyId)
       : manageable[0]?.id || "",
   );
-  const [name, setName] = useState("");
-  const [mode, setMode] = useState("knockout");
-  const [entrantType, setEntrantType] = useState("individual");
+  const [name, setName] = useState(builderSetup.name || builderTemplate?.name || "");
+  const [mode, setMode] = useState(builderTemplate?.matchplayMode || "knockout");
+  const [entrantType, setEntrantType] = useState(builderTemplate?.family === "team-event" || ["pairs","groups","societies"].includes(builderSetup.audience) ? "team" : "individual");
   const [sourceLeagueId, setSourceLeagueId] = useState("");
   const [selected, setSelected] = useState([]);
   const [playoffSize, setPlayoffSize] = useState(4);
   const [groupCount, setGroupCount] = useState(2);
-  const [qualifiers, setQualifiers] = useState(2);
-  const [legs, setLegs] = useState(1);
+  const twoLegged = builderTemplate?.id === "champions-league";
+  const [qualifiers, setQualifiers] = useState(twoLegged ? 1 : 2);
+  const [legs, setLegs] = useState(twoLegged ? 2 : 1);
   const [winPoints, setWinPoints] = useState(3);
   const [drawPoints, setDrawPoints] = useState(1);
   const [lossPoints, setLossPoints] = useState(0);
   const [roundTimeLimitDays, setRoundTimeLimitDays] = useState(21);
   const [handicapSource, setHandicapSource] = useState("competition-start");
-  const [handicapAllowance, setHandicapAllowance] = useState(100);
+  const [handicapAllowance, setHandicapAllowance] = useState(twoLegged ? 90 : 100);
   const group = manageable.find((item) => item.id === groupId),
     leagues = standardLeagues(state).filter(
       (item) => item.societyId === groupId,
@@ -123,15 +133,25 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
     .filter(Boolean);
   const teamSource =
     source || leagues.find((item) => (item.teams || []).length);
+  const builderTeams = builderTemplate?.entrantRule?.sides
+    ? ["A", "B"].map((side) => ({
+        id: `builder-side-${side.toLowerCase()}`,
+        name: `Side ${side}`,
+        memberIds: (builderSetup.assignments || []).filter((item) => item.side === side).map((item) => item.playerId),
+      }))
+    : Array.isArray(builderSetup.assignments)
+      ? builderSetup.assignments.filter(Array.isArray).map((memberIds, index) => ({ id: `builder-team-${index + 1}`, name: `Team ${index + 1}`, memberIds }))
+      : [];
+  const builderEntrants = new Set(builderSetup.entrantIds || []);
   const choices =
     entrantType === "team"
-      ? (teamSource?.teams || []).map((team) => ({
+      ? (builderTeams.length ? builderTeams : (teamSource?.teams || [])).map((team) => ({
           ...team,
           id: team.id,
           name: team.name,
           memberIds: team.memberIds || [],
         }))
-      : players.map((player) => ({
+      : players.filter((player) => !builderEntrants.size || builderEntrants.has(player.id)).map((player) => ({
           id: player.id,
           name: player.name,
           memberIds: [player.id],
@@ -152,6 +172,8 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
     );
   function create() {
     try {
+      if (!group || (builderSetup.societyId && group.id !== builderSetup.societyId))
+        throw new Error("Choose a group you can manage.");
       const entrants = choices
         .filter((item) => selected.includes(item.id))
         .map((item, index) => ({ ...item, seed: index + 1 }));
@@ -159,7 +181,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
         mode === "playoff" || handicapSource !== "competition-end"
           ? handicapSource
           : "competition-start";
-      const record = buildMatchplayRecord({
+      const built = buildMatchplayRecord({
         name: name.trim() || "Matchplay",
         societyId: groupId,
         mode,
@@ -170,6 +192,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
         groupCount,
         qualifiersPerGroup: qualifiers,
         legs,
+        knockoutLegs: twoLegged ? 2 : 1,
         points: { winPoints, drawPoints, lossPoints },
         roundTimeLimitDays,
         handicapSettings: {
@@ -182,7 +205,19 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
         createdBy: me?.id,
         state,
       });
-      onCreate(record);
+      onCreate({
+        ...built,
+        builderTemplateId: builderTemplate?.id || null,
+        course: builderSetup.courseId || null,
+        tee: builderSetup.teeName || null,
+        courseSnapshot: builderSetup.courseId && builderSetup.teeName
+          ? buildCourseSnapshot(state.courses.find((course) => course.id === builderSetup.courseId), builderSetup.teeName)
+          : null,
+        eventFormat: ["4bbb-match", "fourball-match", "foursomes-match"].includes(builderTemplate?.defaultFormat)
+          ? builderTemplate.defaultFormat
+          : null,
+        eventRules: builderTemplate?.rules || null,
+      });
     } catch (error) {
       alert(error.message || "Could not create this matchplay competition.");
     }
@@ -190,13 +225,14 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
   return (
     <div className="matchplayCreate">
       <p className="muted">
-        Create a knockout, football-style League, World Cup-style group stage,
+        Create a knockout, round-robin league, group stage with a knockout,
         or attach a playoff to an existing League.
       </p>
       <label>
         Group
         <select
           value={groupId}
+          disabled={!!builderSetup.societyId}
           onChange={(event) => {
             setGroupId(event.target.value);
             setSourceLeagueId("");
@@ -219,7 +255,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
       </label>
       <label>
         Structure
-        <select value={mode} onChange={(event) => {
+        <select value={mode} disabled={twoLegged} onChange={(event) => {
           const nextMode = event.target.value;
           setMode(nextMode);
           if (nextMode !== "playoff" && handicapSource === "competition-end")
@@ -276,6 +312,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
             Entrants
             <select
               value={entrantType}
+              disabled={twoLegged}
               onChange={(event) => {
                 const nextType = event.target.value;
                 setEntrantType(nextType);
@@ -350,7 +387,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
                 </label>
               </div>
               <label>
-                Fixtures
+                Group / league fixtures
                 <select
                   value={legs}
                   onChange={(event) => setLegs(+event.target.value)}
@@ -359,6 +396,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, onCreate }) {
                   <option value="2">Home and away / twice</option>
                 </select>
               </label>
+              {twoLegged && <p className="muted">Each knockout tie is two 18-hole legs. The pair that wins the most holes across both legs advances. A tied aggregate goes to sudden death.</p>}
             </>
           )}
           {mode === "group-stage" && (
@@ -454,17 +492,19 @@ function Fixture({
       )
     : "";
   const open = ["scheduled", "live", "sudden-death"].includes(fixture.status);
+  const leg = nextKnockoutLeg(series, fixture);
+  const order = leg === 2 ? [b, a] : [a, b];
   function result() {
-    const aw = Number(prompt(`${a} — holes won`, "0")),
-      bw = Number(prompt(`${b} — holes won`, "0"));
-    if (!Number.isFinite(aw) || !Number.isFinite(bw)) return;
-    onChange(
-      recordFixtureResult(series, fixture.id, {
-        holesWonA: aw,
-        holesWonB: bw,
-        holesPlayed: Math.max(aw + bw, 1),
-      }),
-    );
+    const first = prompt(`${order[0]} — holes won`, "0");
+    if (first === null) return;
+    const second = prompt(`${order[1]} — holes won`, "0");
+    if (second === null) return;
+    const holesWonA = Number(first), holesWonB = Number(second);
+    if (![holesWonA, holesWonB].every(value => Number.isInteger(value) && value >= 0)) return;
+    const score = { holesWonA, holesWonB, holesPlayed: leg ? 18 : Math.max(holesWonA + holesWonB, 1) };
+    try {
+      onChange(leg ? recordKnockoutLeg(series, fixture.id, leg, score) : recordFixtureResult(series, fixture.id, score));
+    } catch (error) { alert(error.message); }
   }
   function concede() {
     if (
@@ -492,17 +532,18 @@ function Fixture({
   return (
     <div className={`matchFixture ${fixture.status}`}>
       <span className="matchRound">
-        {fixtureStageLabel(series, fixture).toUpperCase()}
+        {fixtureStageLabel(series, fixture).toUpperCase()}{leg ? ` · LEG ${leg} OF 2` : series.legs === 2 ? ` · LEG ${fixture.leg}` : ""}
       </span>
       <div>
-        <b>{a}</b>
+        <b>{order[0]}</b>
         <em>v</em>
-        <b>{b}</b>
+        <b>{order[1]}</b>
       </div>
       <small>
         {scoreText(fixture) || fixture.status.replace("-", " ")}
         {competition ? ` · ${competition.status || "scorecard"} scorecard` : ""}
       </small>
+      <LegScores fixture={fixture} />
       {open && fixture.expiresAt && <small>{deadlineText(fixture)}</small>}
       {open && (
         <div className="matchFixtureActions">
@@ -512,7 +553,7 @@ function Fixture({
               onClick={() =>
                 onScorecard(
                   competition ||
-                    fixtureCompetitionPreset(record, fixture, state),
+                    fixtureCompetitionPreset(record, fixture, state, leg),
                   !!competition,
                 )
               }
@@ -522,7 +563,7 @@ function Fixture({
           )}
           {isAdmin && fixture.status !== "sudden-death" && (
             <button className="mini secondary" onClick={result}>
-              RECORD RESULT
+              {leg ? `RECORD LEG ${leg}` : "RECORD RESULT"}
             </button>
           )}
           {isAdmin && fixture.status === "sudden-death" && (
@@ -532,7 +573,7 @@ function Fixture({
           )}
           {participant && fixture.status !== "sudden-death" && (
             <button className="mini danger" onClick={concede}>
-              CONCEDE MATCH
+              {leg ? "CONCEDE TIE" : "CONCEDE MATCH"}
             </button>
           )}
         </div>
@@ -541,12 +582,21 @@ function Fixture({
   );
 }
 
+function LegScores({ fixture }) {
+  if (!fixture.legResults?.length) return null;
+  return <small>{fixture.legResults.map(score =>
+    `Leg ${score.leg}: ${score.holesWonA}–${score.holesWonB}`).join(" · ")}
+    {fixture.legResults.length === 2 && fixture.score?.method !== "concession" && ` · Aggregate ${fixture.score.holesWonA}–${fixture.score.holesWonB}`}
+  </small>;
+}
+
 function FixtureSummary({ fixture, series }) {
   return (
     <div className={`matchFixture ${fixture.status}`}>
       <span className="matchRound">{fixtureStageLabel(series, fixture).toUpperCase()}</span>
       <div><b>{entrantName(series, fixture.entrantAId)}</b><em>v</em><b>{entrantName(series, fixture.entrantBId)}</b></div>
       <small>{scoreText(fixture) || fixture.status.replace("-", " ")}</small>
+      <LegScores fixture={fixture} />
       {["scheduled", "live", "sudden-death"].includes(fixture.status) && fixture.expiresAt && (
         <small>{deadlineText(fixture)}</small>
       )}
@@ -594,6 +644,7 @@ export function MatchplayFixtures({ records = [], state, setState, me, isAdmin =
   );
   useEffect(() => {
     const changed = resolvedRecords.filter((resolved) => {
+      if (resolved.builderTemplateId === "champions-league" && !isAdmin) return false;
       const original = records.find((record) => record.id === resolved.id);
       return original && shouldPersistResolved(original, resolved);
     });
@@ -619,7 +670,8 @@ export function MatchplayFixtures({ records = [], state, setState, me, isAdmin =
       me={me}
       isAdmin={isAdmin}
       onChange={(matchplay) => updateSeries(record.id, matchplay)}
-      competition={(state.comps || []).find((comp) => comp.matchplaySeriesId === record.id && comp.matchplayFixtureId === fixture.id)}
+      competition={(state.comps || []).find((comp) => comp.matchplaySeriesId === record.id && comp.matchplayFixtureId === fixture.id &&
+        (comp.matchplayLeg || null) === nextKnockoutLeg(record.matchplay, fixture))}
       onScorecard={onScorecard}
     />
   );
@@ -633,6 +685,8 @@ export function MatchplayFixtures({ records = [], state, setState, me, isAdmin =
 }
 
 export function MatchplayEdit({ record, state, onSave, onDelete }) {
+  const resolvedGroupStage = record.matchplay?.type === "group-stage"
+    ? currentMatchplayRecord(record, state).matchplay : null;
   const settings = matchplayHandicapSettings(record, state),
     linked = isLeaguePlayoffRecord(record),
     hasScorecards = (state.comps || []).some(
@@ -800,11 +854,11 @@ export function MatchplayEdit({ record, state, onSave, onDelete }) {
           finalised.
         </p>
       )}
-      {record.matchplay?.type === "group-stage" && record.matchplay.fixtures?.length > 0 && record.matchplay.fixtures.every((fixture) => fixture.status === "complete") && (
+      {record.matchplay?.type === "group-stage" && resolvedGroupStage?.fixtures.length > 0 && resolvedGroupStage.fixtures.every((fixture) => fixture.status === "complete") && (
         <button className="secondary" onClick={() => {
           if (!confirm("Lock these group tables and create the knockout stage?")) return;
-          const knockout = qualifyGroupStage(record.matchplay, { id: `${record.matchplay.id}-knockout`, name: `${record.name} Knockout` });
-          onSave({ ...record, matchplay: knockout, completedGroupStage: record.matchplay, structure: "group-stage-knockout", updatedAt: nowIso() });
+          const knockout = qualifyGroupStage(resolvedGroupStage, { id: `${record.matchplay.id}-knockout`, name: `${record.name} Knockout` });
+          onSave({ ...record, matchplay: knockout, completedGroupStage: resolvedGroupStage, structure: "group-stage-knockout", updatedAt: nowIso() });
         }}><Trophy /> LOCK GROUPS &amp; CREATE KNOCKOUT</button>
       )}
       <button className="primary" onClick={save}>
@@ -825,6 +879,8 @@ export function MatchplayResults({
 }) {
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
+    if (record.builderTemplateId === "champions-league" &&
+      !(me?.id && (group?.ownerId === me.id || group?.admins?.includes(me.id)))) return;
     const timer = setInterval(() => setClock(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);

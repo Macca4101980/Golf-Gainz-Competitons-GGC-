@@ -6,22 +6,27 @@ const selectedIndexes=(c,holes)=>c.holesMode==='front9'?holes.map((_,i)=>i).filt
 const cardsFor=(c,state)=>(state.cards||[]).filter(card=>card.compId===c.id&&state.players.some(p=>p.id===card.playerId));
 const resultLabel=(up,played,total)=>{const left=total-played,decided=played>0&&(left===0||Math.abs(up)>left);if(up===0)return decided?'Match halved':'All Square';return decided&&left>0?`${Math.abs(up)} & ${left}`:`${Math.abs(up)} UP`};
 
-export function teamPlayingHandicap(ids,c,state){
+export function rawTeamPlayingHandicap(ids,c,state){
  const{tee,par}=competitionCourse(c,state);const values=ids.map(id=>courseHandicap(state.players.find(p=>p.id===id)?.hi??0,tee,par)).sort((a,b)=>a-b);
  if(!values.length)return 0;
- if(c.format==='foursomes'||c.format==='foursomes-match')return whsRound(values.reduce((a,n)=>a+n,0)*.5);
- if(['greensomes','gruesomes','pinehurst'].includes(c.format))return whsRound((values[0]||0)*.6+(values[1]||0)*.4);
- if(c.format==='pairs-scramble')return whsRound((values[0]||0)*.35+(values[1]||0)*.15);
- return whsRound(values.reduce((a,n)=>a+n,0));
+ if(c.format==='foursomes'||c.format==='foursomes-match')return values.reduce((a,n)=>a+n,0)*.5;
+ if(['greensomes','gruesomes','pinehurst'].includes(c.format))return (values[0]||0)*.6+(values[1]||0)*.4;
+ if(c.format==='pairs-scramble')return (values[0]||0)*.35+(values[1]||0)*.15;
+ return values.reduce((a,n)=>a+n,0);
 }
 
+export function teamPlayingHandicap(ids,c,state){return whsRound(rawTeamPlayingHandicap(ids,c,state))}
+
 export function matchPlayResult(c,state,{stopWhenDecided=true}={}){
- const cards=cardsFor(c,state).slice(0,2);if(cards.length!==2)return null;const{holes}=competitionCourse(c,state);const indexes=selectedIndexes(c,holes);
+ const entrants=(c.entries||[]).length===2?c.entries:[...new Set(cardsFor(c,state).map(card=>card.playerId))].sort();
+ if(entrants.length!==2)return null;
+ const cards=entrants.map(id=>cardsFor(c,state).filter(card=>card.playerId===id&&!card.mergedIntoCardId).sort((a,b)=>(Date.parse(b.updatedAt||b.submittedAt)||0)-(Date.parse(a.updatedAt||a.submittedAt)||0)||String(a.id).localeCompare(String(b.id)))[0]);
+ if(cards.some(card=>!card))return null;const{holes}=competitionCourse(c,state);const indexes=selectedIndexes(c,holes);
  const rows=cards.map(card=>scoreCard(card,{...c,format:'stroke',handicapAllowance:100},state));
- const playing=rows.map(r=>r.playingHandicap),low=Math.min(...playing),relativeHandicaps=playing.map(h=>Math.max(0,whsRound((h-low)*((c.handicapAllowance??100)/100))));
+ const playing=rows.map(r=>r.courseHandicap),low=Math.min(...playing),relativeHandicaps=playing.map(h=>Math.max(0,whsRound((h-low)*((c.handicapAllowance??100)/100))));
  let diff=0;const detail=[];
  for(const i of indexes){const values=cards.map(card=>card.gross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(stopWhenDecided&&Math.abs(diff)>indexes.length-detail.length)break}
- const played=detail.length,remaining=indexes.length-played,complete=played>0&&(remaining===0||Math.abs(diff)>remaining);
+ const played=detail.length,remaining=indexes.length-played,complete=played>0&&(remaining===0||(!c.matchplayLeg&&Math.abs(diff)>remaining));
  return{rows,relativeHandicaps,diff,played,remaining,complete,winner:diff>0?0:diff<0?1:null,label:resultLabel(diff,played,indexes.length),holes:detail};
 }
 
@@ -51,7 +56,7 @@ export function splitSixesResult(c,state){
 }
 
 export function sharedBallMatchResult(c,state){
- const teams=(c.roundGroups||[]).filter(g=>(g.playerIds||[]).length===2).slice(0,2);if(teams.length!==2)return null;const{holes}=competitionCourse(c,state),indexes=selectedIndexes(c,holes),handicaps=teams.map(team=>Number.isFinite(+team.teamPlayingHandicap)?+team.teamPlayingHandicap:teamPlayingHandicap(team.playerIds,c,state)),low=Math.min(...handicaps),relativeHandicaps=handicaps.map(h=>Math.max(0,h-low));let diff=0;const detail=[];
+ const teams=(c.roundGroups||[]).filter(g=>(g.playerIds||[]).length===2).slice(0,2);if(teams.length!==2)return null;const{holes}=competitionCourse(c,state),indexes=selectedIndexes(c,holes),handicaps=teams.map(team=>Number.isFinite(team.teamHandicapUnrounded)?team.teamHandicapUnrounded:Number.isFinite(+team.teamPlayingHandicap)?+team.teamPlayingHandicap:rawTeamPlayingHandicap(team.playerIds,c,state)),low=Math.min(...handicaps),relativeHandicaps=handicaps.map(h=>Math.max(0,whsRound(h-low)));let diff=0;const detail=[];
  for(const i of indexes){const values=teams.map(team=>team.teamGross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(Math.abs(diff)>indexes.length-detail.length)break}
  const played=detail.length,remaining=indexes.length-played;return{teams,relativeHandicaps,diff,played,remaining,complete:played>0&&(remaining===0||Math.abs(diff)>remaining),winner:diff>0?0:diff<0?1:null,label:resultLabel(diff,played,indexes.length),holes:detail};
 }

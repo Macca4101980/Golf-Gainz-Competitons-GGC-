@@ -7,6 +7,8 @@ await mkdir(dir, { recursive: true });
 for (const name of [
   "publicLeaderboard.js",
   "leagueDisplay.js",
+  "seasonCompetition.js",
+  "resultVisibility.js",
   "scoring.js",
   "winterLeague.js",
   "groupScoring.js",

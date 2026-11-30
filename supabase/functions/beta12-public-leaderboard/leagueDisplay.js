@@ -1,4 +1,5 @@
 import {winterLeagueTable} from './winterLeague.js';
+import {seasonStandings} from './seasonCompetition.js';
 
 export function publicVisibility(c,now=Date.now()){
  const e=c?.resultsEmbargo,release=Date.parse(e?.releaseAt);
@@ -9,6 +10,10 @@ export function publicVisibility(c,now=Date.now()){
 
 // One display projection for the app and public page; official scoring stays separate.
 export function leagueDisplayTable(league,state,now=Date.now()){
+ if(league.seasonRules){
+  const season=seasonStandings(league,state,{now});
+  return {...season,provisional:false,visibleThrough:18,weekly:[],table:season.rows.map(row=>({...row,id:row.playerId,name:row.player.name,finalCut:0,counting:row.results.filter(result=>row.countingCompetitionIds.includes(result.competitionId)).map(result=>({...result,points:result.value}))}))};
+ }
  const visibility=new Map((state.comps||[]).filter(c=>c.leagueId===league.id).map(c=>[c.id,publicVisibility(c,now)]));
  const masked={...state,cards:(state.cards||[]).map(card=>{
   const view=visibility.get(card.compId);

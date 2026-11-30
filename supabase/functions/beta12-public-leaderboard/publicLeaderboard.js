@@ -77,7 +77,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
   let rows = [];
   if (through) {
     const league = (state.leagues || []).find(
-      (l) => l.id === c.leagueId && (l.teams || []).length,
+      (l) => l.id === c.leagueId && !l.seasonRules && (l.teams || []).length,
     );
     if (league) {
       const week = winterLeagueTable(league, masked, new Date(now)).weekly.find(
@@ -267,7 +267,7 @@ export function buildPublicLeagueLeaderboard(league, state, now = Date.now()) {
       badgeImage: typeof team.badgeImage === "string" ? team.badgeImage : "",
       memberNames: (r.memberIds || []).map((id) => state.players.find((p) => p.id === id)?.name || "?"),
       position: i + 1,
-      result: String(r.total ?? 0) + " pts",
+      result: String(r.total ?? 0) + (weeks.rules?.scoring==='aggregate-gross'?' gross':weeks.lowerWins?' net':' pts'),
       complete: 18,
       totalHoles: 18,
       played: Number(r.played) || 0,

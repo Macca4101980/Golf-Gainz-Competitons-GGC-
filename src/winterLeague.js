@@ -1,4 +1,4 @@
-import{playingHandicap,scoreCard,whsRound}from'./scoring.js';
+import{playingHandicap,scoreCard,whsRound,FORMAT_RULES}from'./scoring.js';
 import{competitionCourse}from'./competitionCourse.js';
 
 export const WL_DEFAULTS={mode:'team',allowance:90,bestCount:8,target:36,netParTarget:0,cutPerPoint:.5,giveBackPerPoint:0,direction:'down',teamAdjustment:'split',adjustFromNext:true,lockStartingHandicaps:true};
@@ -15,6 +15,7 @@ export function leagueCompetitionLifecycle(comp,now=new Date()){
 }
 
 export function leagueHandicapSettings(league){
+ if(league?.seasonRules)return {...WL_DEFAULTS,mode:'fixed',allowance:league.handicapSettings?.allowance??FORMAT_RULES[league.format]?.defaultAllowance??95,...(league.handicapSettings||{})};
  const legacy=league?.wlSettings||{};
  return{...WL_DEFAULTS,...legacy,...(league?.handicapSettings||{}),
   target:+(league?.handicapSettings?.target??legacy.target??((legacy.cutStart??37)-1)??36),

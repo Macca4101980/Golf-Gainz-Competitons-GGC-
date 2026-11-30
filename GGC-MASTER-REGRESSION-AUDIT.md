@@ -2,6 +2,14 @@
 
 Status: 🔵 changed/tested this build · 🟢 retained and regression-tested · 🟠 requires live/device verification · 🔴 broken/missing · ⚫ regression.
 
+## Competition Builder organiser and two-leg matchplay
+
+- 🔵 Team event management preserves published sessions, checks organiser permissions, supports resting golfers and can publish an individual session.
+- 🔵 Two-leg knockout uses separate 18-hole cards, reverses pair order, waits for both legs and resolves tied aggregates by sudden death.
+- 🟠 Authenticated organiser save/reopen, participant submission and a second signed-in session on the isolated site require live verification.
+- 🔵 Chrome QA confirmed draft reserve-session save/reopen preserves both assigned golfers and leaves the published session locked. Existing draft fields now survive organiser edits.
+- 🟠 Isolated database roster sync restored. A fresh group and its eight memberships saved, but the Builder's first post-save refresh needed protection against concurrent sync. Retest the full new-placeholder path.
+
 ## V4 Beta 1 scope / current audit
 - 🔵 BUILD-V4B1 — visible/package build identity moved to V4 Beta 1 / 4.0.0-beta.1.
 - 🔵 GOLF-GAIN-001 — Golf Gain companion App Store card added using the supplied icon and App Store destination.
@@ -528,3 +536,8 @@ Automated/static result for Build 3.6.0: **39 passed, 0 failed**.
 - 🔵 Automated: launch/foreground clears the icon badge and delivered OS notifications without changing the in-app unread feed.
 - 🔵 Automated: personal dismissals are scoped to the signed-in golfer; group-wide admin deletion remains separate.
 - 🟠 Live: verify swipe, reload, second golfer's visibility, and physical iOS/Android launcher badge on isolated test deployment before production promotion.
+
+### 26 November 2026 — builder decision path
+- 🔵 Automated: Stroke Play / Stableford wording; automatically infer single available style/structure; present short template lists directly.
+- 🔵 Automated: selected template determines actual style and structure even when an intermediate question is skipped.
+- 🟠 Live: verify skipped paths, Back and Start Again in the isolated browser before promotion.

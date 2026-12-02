@@ -1,3 +1,4 @@
+import {presetPairCandidates,presetPairEntries} from './presetPairing.js';
 import InterClubResults from './InterClubResults.jsx';
 import {createInterClubSeries,decideInterClubPlayoff,isInterClubSeries} from './interClubCompetition.js';
 import SeasonMoneyManager from './SeasonMoneyManager.jsx';
@@ -863,6 +864,7 @@ function CompModal({
   const liveExisting = existing
     ? state.comps.find((c) => c.id === existing.id) || existing
     : null;
+  const availablePairGolfers=presetPairCandidates(state,liveExisting,chosenSociety,pairs,selectedLeague);
   const totalPct = Object.values(payouts).reduce((a, v) => a + (+v || 0), 0),
     splitPct = Object.values(overallSplit).reduce((a, v) => a + (+v || 0), 0);
   function balanced(obj, k, v) {
@@ -955,7 +957,7 @@ function CompModal({
     const joiningLeague =
       !!selectedLeague && existing?.leagueId !== selectedLeague.id;
     const inheritedEntries = selectedLeague
-      ? [
+      ? liveExisting?.seasonQualification ? [...(liveExisting.entries||[])] : [
           ...new Set([
             ...(liveExisting?.entries || preset?.entries || []),
             ...(selectedLeague.memberIds || []),
@@ -1015,9 +1017,9 @@ function CompModal({
       overallSplit,
       starts: starts.toISOString(),
       ends: ends.toISOString(),
-      entries: selectedLeague
+      entries: presetPairEntries(selectedLeague
         ? inheritedEntries || []
-        : liveExisting?.entries || preset?.entries || [],
+        : liveExisting?.entries || preset?.entries || [],isPairCompetition(format)?(inheritedPairs||pairs):[]),
       invites: liveExisting?.invites || [],
       pairs: inheritedPairs || pairs,
       roundGroups,
@@ -1668,7 +1670,7 @@ function CompModal({
         </small>
       </label>
       {existing && isPairCompetition(format) && format !== "blind-pairs" && (
-        <div className="card">
+        <div className="card competitionPairings">
           <h3>PAIRINGS</h3>
           <label>
             Pairing setup
@@ -1693,43 +1695,18 @@ function CompModal({
           <div className="inviteRow">
             <select value={pairA} onChange={(e) => setPairA(e.target.value)}>
               <option value="">Golfer 1…</option>
-              {(liveExisting?.entries || [])
-                .filter((id) => !pairs.flatMap((p) => p.ids || []).includes(id))
-                .map((id) => {
-                  const p = state.players.find((x) => x.id === id);
-                  return (
-                    p && (
-                      <option key={id} value={id}>
-                        {p.name}
-                      </option>
-                    )
-                  );
-                })}
+              {availablePairGolfers.filter(p=>p.id!==pairB).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <select value={pairB} onChange={(e) => setPairB(e.target.value)}>
               <option value="">Golfer 2…</option>
-              {(liveExisting?.entries || [])
-                .filter(
-                  (id) =>
-                    id !== pairA &&
-                    !pairs.flatMap((p) => p.ids || []).includes(id),
-                )
-                .map((id) => {
-                  const p = state.players.find((x) => x.id === id);
-                  return (
-                    p && (
-                      <option key={id} value={id}>
-                        {p.name}
-                      </option>
-                    )
-                  );
-                })}
+              {availablePairGolfers.filter(p=>p.id!==pairA).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <button
               type="button"
               className="secondary"
+              disabled={!pairA||!pairB||pairA===pairB}
               onClick={() => {
-                if (!pairA || !pairB) return;
+                if (!pairA || !pairB || pairA===pairB || ![pairA,pairB].every(id=>availablePairGolfers.some(p=>p.id===id))) return;
                 setPairs((x) => [
                   ...x,
                   { id: uid(), name: pairName.trim(), ids: [pairA, pairB] },
@@ -1756,7 +1733,7 @@ function CompModal({
               </button>
             </div>
           ))}
-          <small>Save Changes after editing pairings.</small>
+          <small>Save Changes after editing pairings. Golfers assigned to a pair are added to this competition.</small>
         </div>
       )}
       {existing && format === "blind-pairs" && (

@@ -1243,3 +1243,5 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .updateSwipe .updateSummary{touch-action:pan-y}
 .updatePersonalActions{display:flex;justify-content:flex-end;padding:8px 0}
 .updatePersonalActions button{border:0;background:transparent;color:#e47b7b;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}
+
+.modal .competitionPairings.card{background:#0d150f;color:#f6f8f4;border:1px solid #314238}.modal .competitionPairings label,.modal .competitionPairings small{color:#d5ded6}.modal .competitionPairings .muted{color:#b5c3b8}

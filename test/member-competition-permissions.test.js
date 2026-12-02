@@ -18,9 +18,9 @@ test('ordinary members keep competition pair definitions unchanged when starting
  visit(parsed.program);
  assert.equal(guards.length,1,'pair reassignment must have one explicit permission guard');
  const guard=guards[0];
- const mayChangePairs=new Function('admin','pairFormat','fixedLeagueTeams','ids',`return (${main.slice(guard.start,guard.end)});`);
- for(const admin of [false,true])for(const pairFormat of [false,true])for(const fixedLeagueTeams of [false,true])for(const size of [1,2,4]){
-  assert.equal(mayChangePairs(admin,pairFormat,fixedLeagueTeams,Array(size).fill('golfer')),admin&&pairFormat&&!fixedLeagueTeams&&size>=2,
+ const mayChangePairs=new Function('admin','pairFormat','fixedLeagueTeams','ids','rosterPolicy','c',`return (${main.slice(guard.start,guard.end)});`);
+ for(const admin of [false,true])for(const pairFormat of [false,true])for(const fixedLeagueTeams of [false,true])for(const size of [1,2,4])for(const readOnly of [false,true])for(const preset of [false,true]){
+  assert.equal(mayChangePairs(admin,pairFormat,fixedLeagueTeams,Array(size).fill('golfer'),{readOnly},{pairingMode:preset?'preset':'on-day'}),admin&&pairFormat&&!fixedLeagueTeams&&!readOnly&&!preset&&size>=2,
    `admin=${admin}, pairs=${pairFormat}, fixed League teams=${fixedLeagueTeams}, golfers=${size}`);
  }
  assert.match(main.replace(/\s+/g,''),/pairs=\(c\.pairs\|\|\[\]\)\.filter\(\(pair\)=>!\(pair\.ids\|\|\[\]\)\.some\(\(id\)=>selected\.has\(id\)\),?\)/);

@@ -1,4 +1,6 @@
-import {presetPairCandidates,presetPairEntries} from './presetPairing.js';
+import CompetitionRosterEditor from './CompetitionRosterEditor.jsx';
+import {competitionRosterPolicy,competitionRosterPlayers,competitionCreationRoster,competitionPlayingRosterError} from './competitionRoster.js';
+import {presetPairCandidates} from './presetPairing.js';
 import InterClubResults from './InterClubResults.jsx';
 import {createInterClubSeries,decideInterClubPlayoff,isInterClubSeries} from './interClubCompetition.js';
 import SeasonMoneyManager from './SeasonMoneyManager.jsx';
@@ -574,7 +576,7 @@ return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicato
  try{if(CLOUD&&auth?.access_token)await saveCloud(next,setCloud,auth.access_token);await sendBuilderGroupInvites(record.societyId,inviteIds)}
  catch{alert('Group invites were held because the Matchplay cloud save failed. Send them from Groups once the event is saved.')}
  })()}}/></Modal>}
-{modal==='newleague'&&canManageAny&&<NewLeagueStart state={state} me={currentMe} setSocId={setSocId} close={()=>setModal(null)} onChoose={sid=>{setSocId(sid);localStorage.setItem('ggc-society',sid);sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:'',target:10,weekDates:[]}));setModal(null);setTab('leaguecreate')}}/>} {modal==='leaguecomp'&&editComp&&<CompModal state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} onSaved={r=>{if(r?.batchMode&&r?.leagueId){setLeagueCreatedId(r.leagueId);setModal('leaguecreated');setTab('comps')}}} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='leaderboard'&&editComp&&<Modal close={()=>{setModal(null);setEditComp(null)}} title={`${editComp.name} leaderboard`}><Leaderboard c={editComp} state={state} setState={setState} auth={auth} setCloud={setCloud}/></Modal>} {modal==='editcomp'&&editComp&&adminGroupIds.has(editComp.societyId)&&<CompModal state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} existing={editComp} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='buildercomp'&&editComp&&<CompModal state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} onCloudSaved={()=>sendBuilderGroupInvites(editComp.societyId,editComp.builderGroupInviteIds)} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='player'&&<PlayerModal close={()=>setModal(null)} add={addPlayer}/>} {modal==='matchplaycomp'&&editComp&&<CompModal state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='comp'&&canManageAny&&<CompModal state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} close={()=>setModal(null)}/>} {modal==='switchsoc'&&<SocietySwitchModal state={state} me={currentMe} society={society} setSocId={setSocId} close={()=>setModal(null)}/>} {modal==='society'&&<SocietyModal state={state} setState={setState} me={currentMe} setSocId={setSocId} auth={auth} setCloud={setCloud} onAuthoritativeGroup={acceptAuthoritativeGroup} close={()=>setModal(null)}/>} {modal==='share'&&<ShareModal society={society} close={()=>setModal(null)}/>}
+{modal==='newleague'&&canManageAny&&<NewLeagueStart state={state} me={currentMe} setSocId={setSocId} close={()=>setModal(null)} onChoose={sid=>{setSocId(sid);localStorage.setItem('ggc-society',sid);sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:'',target:10,weekDates:[]}));setModal(null);setTab('leaguecreate')}}/>} {modal==='leaguecomp'&&editComp&&<CompModal onAuthoritativeGroup={acceptAuthoritativeGroup} state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} onSaved={r=>{if(r?.batchMode&&r?.leagueId){setLeagueCreatedId(r.leagueId);setModal('leaguecreated');setTab('comps')}}} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='leaderboard'&&editComp&&<Modal close={()=>{setModal(null);setEditComp(null)}} title={`${editComp.name} leaderboard`}><Leaderboard c={editComp} state={state} setState={setState} auth={auth} setCloud={setCloud}/></Modal>} {modal==='editcomp'&&editComp&&adminGroupIds.has(editComp.societyId)&&<CompModal onAuthoritativeGroup={acceptAuthoritativeGroup} state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} existing={editComp} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='buildercomp'&&editComp&&<CompModal onAuthoritativeGroup={acceptAuthoritativeGroup} state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} onCloudSaved={()=>sendBuilderGroupInvites(editComp.societyId,editComp.builderGroupInviteIds)} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='player'&&<PlayerModal close={()=>setModal(null)} add={addPlayer}/>} {modal==='matchplaycomp'&&editComp&&<CompModal onAuthoritativeGroup={acceptAuthoritativeGroup} state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} preset={editComp} close={()=>{setModal(null);setEditComp(null)}}/>} {modal==='comp'&&canManageAny&&<CompModal onAuthoritativeGroup={acceptAuthoritativeGroup} state={state} setState={setState} society={society} me={currentMe} auth={auth} setCloud={setCloud} close={()=>setModal(null)}/>} {modal==='switchsoc'&&<SocietySwitchModal state={state} me={currentMe} society={society} setSocId={setSocId} close={()=>setModal(null)}/>} {modal==='society'&&<SocietyModal state={state} setState={setState} me={currentMe} setSocId={setSocId} auth={auth} setCloud={setCloud} onAuthoritativeGroup={acceptAuthoritativeGroup} close={()=>setModal(null)}/>} {modal==='share'&&<ShareModal society={society} close={()=>setModal(null)}/>}
 {updateReady&&<div className="updateBanner" role="status"><div><b>GGC HAS BEEN UPDATED</b><span>A new version is ready. Finish anything important, then update when you're ready.</span></div><button onClick={applyUpdate}>UPDATE NOW</button><button className="updateLater" aria-label="Dismiss update" onClick={()=>setUpdateReady(false)}>LATER</button></div>}{modal==='howto'&&<Modal className="howtoModal" close={()=>setModal(null)} title="How to use GGC"><HowToSlideshow onClose={()=>setModal(null)}/></Modal>}{modal==='formatguide'&&<Modal className="formatGuideModal" close={()=>setModal(null)} title="Competition formats"><CompetitionGuide formats={formats} rules={FORMAT_RULES}/></Modal>}</div>
 }
 
@@ -638,6 +640,7 @@ function CompModal({
   preset = null,
   onSaved = null,
   onCloudSaved = null,
+  onAuthoritativeGroup = null,
 }) {
   const batchDates = !existing ? preset?.batchDates || [] : [];
   const batchMode = batchDates.length > 0;
@@ -725,7 +728,7 @@ function CompModal({
   const [pairs, setPairs] = useState(
     existing?.pairs || preset?.pairs || preset?.batchPairs || [],
   );
-  const [roundGroups] = useState(
+  const [roundGroups,setRoundGroups] = useState(
     existing?.roundGroups || preset?.roundGroups || [],
   );
   const [pairingMode, setPairingMode] = useState(
@@ -733,8 +736,12 @@ function CompModal({
   );
   const [twoClub, setTwoClub] = useState(!!existing?.twoClub);
   const [twoFee, setTwoFee] = useState(existing?.twoFee ?? 2);
+  const pendingGuestRef=useRef(null),guestBusyRef=useRef(false);
+  const [guestBusy,setGuestBusy]=useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestHi, setGuestHi] = useState("");
+  const initialEntrantIds=useRef(existing?.entries||preset?.entries||[]);
+  const [entrantIds,setEntrantIds]=useState(existing?.entries||preset?.entries||[]);
   const [pairA, setPairA] = useState("");
   const [pairB, setPairB] = useState("");
   const [pairName, setPairName] = useState("");
@@ -748,7 +755,7 @@ function CompModal({
       : splitMode === "top2"
         ? { first: 70, second: 30, third: 0 }
         : { first: 100, second: 0, third: 0 };
-  const draftKey = existing || preset?.builderTemplateId ? null : `ggc-comp-draft-${me?.id || "anon"}`;
+  const draftKey = existing || preset ? null : `ggc-comp-draft-${me?.id || "anon"}`;
   const skipDraftWrite = useRef(true);
   useEffect(() => {
     if (!draftKey) return;
@@ -779,6 +786,7 @@ function CompModal({
       setTwoClub(d.twoClub ?? twoClub);
       setTwoFee(d.twoFee ?? twoFee);
       setShowLiveLeaderboard(d.showLiveLeaderboard ?? showLiveLeaderboard);
+      setLeagueId(d.leagueId??leagueId);setEntrantIds(d.entrantIds??entrantIds);setPairs(d.pairs??pairs);setRoundGroups(d.roundGroups??roundGroups);setPairingMode(d.pairingMode??pairingMode);
     } catch {}
   }, []);
   useEffect(() => {
@@ -790,6 +798,7 @@ function CompModal({
     const d = {
       name,
       compSocietyId,
+      leagueId,entrantIds,pairs,roundGroups,pairingMode,
       format,
       handicapAllowance,
       maxScoreMode,
@@ -818,6 +827,7 @@ function CompModal({
     draftKey,
     name,
     compSocietyId,
+    leagueId,entrantIds,pairs,roundGroups,pairingMode,
     format,
     handicapAllowance,
     maxScoreMode,
@@ -855,7 +865,7 @@ function CompModal({
     state.societies.find((s) => s.id === compSocietyId) || society;
   const availableLeagues = (state.leagues || []).filter(
     (l) =>
-      l.recordType !== "matchplay-series" &&
+      l.recordType !== "matchplay-series" && !["team-event","interclub-series"].includes(l.recordType) &&
       l.societyId === chosenSociety?.id &&
       !(state.deletedLeagueIds || []).includes(l.id),
   );
@@ -864,7 +874,10 @@ function CompModal({
   const liveExisting = existing
     ? state.comps.find((c) => c.id === existing.id) || existing
     : null;
-  const availablePairGolfers=presetPairCandidates(state,liveExisting,chosenSociety,pairs,selectedLeague);
+  const rosterContext={...(liveExisting||preset||{}),entries:liveExisting?.entries||(preset?.societyId===chosenSociety?.id?preset?.entries||[]:[]),format,societyId:chosenSociety?.id,leagueId:leagueId||null};
+  const rosterPolicy=competitionRosterPolicy(rosterContext,state,{league:selectedLeague,group:chosenSociety});
+  const rosterPlayers=competitionRosterPlayers(rosterContext,state,{league:selectedLeague,group:chosenSociety});
+  const availablePairGolfers=presetPairCandidates(state,rosterContext,chosenSociety,pairs,selectedLeague);
   const totalPct = Object.values(payouts).reduce((a, v) => a + (+v || 0), 0),
     splitPct = Object.values(overallSplit).reduce((a, v) => a + (+v || 0), 0);
   function balanced(obj, k, v) {
@@ -954,26 +967,8 @@ function CompModal({
           ...(selectedLeague.oomSettings || {}),
         }
       : null;
-    const joiningLeague =
-      !!selectedLeague && existing?.leagueId !== selectedLeague.id;
-    const inheritedEntries = selectedLeague
-      ? liveExisting?.seasonQualification ? [...(liveExisting.entries||[])] : [
-          ...new Set([
-            ...(liveExisting?.entries || preset?.entries || []),
-            ...(selectedLeague.memberIds || []),
-          ]),
-        ]
-      : null;
-    const inheritedPairs =
-      selectedLeague && (!existing || joiningLeague)
-        ? ((selectedLeague.teams || []).length ? selectedLeague.teams : (selectedLeague.batchPairs||[]).map(pair=>({...pair,memberIds:pair.ids}))).map((t) => ({
-            id: t.id,
-            name: t.name,
-            badge: t.badge,
-            badgeImage: t.badgeImage || null,
-            ids: [...(t.memberIds || [])],
-          }))
-        : null;
+    let roster;
+    try{roster=competitionCreationRoster(rosterContext,state,{league:selectedLeague,group:chosenSociety,entries:[...new Set([...entrantIds,...(liveExisting?.entries||[]).filter(id=>!initialEntrantIds.current.includes(id))])],pairs,roundGroups,pairingMode,format})}catch(error){return alert(error.message)}
     const selectedCourse = state.courses.find((x) => x.id === course),
       courseSnapshot =
         buildCourseSnapshot(selectedCourse, tee) ||
@@ -1017,13 +1012,11 @@ function CompModal({
       overallSplit,
       starts: starts.toISOString(),
       ends: ends.toISOString(),
-      entries: presetPairEntries(selectedLeague
-        ? inheritedEntries || []
-        : liveExisting?.entries || preset?.entries || [],isPairCompetition(format)?(inheritedPairs||pairs):[]),
+      entries: roster.entries,
       invites: liveExisting?.invites || [],
-      pairs: inheritedPairs || pairs,
-      roundGroups,
-      pairingMode: selectedLeague ? "preset" : pairingMode,
+      pairs: roster.pairs,
+      roundGroups:roster.roundGroups,
+      pairingMode:roster.pairingMode,
       twoClub,
       twoFee: twoClub ? Math.max(0, +twoFee || 0) : 0,
       showLiveLeaderboard,
@@ -1083,7 +1076,7 @@ function CompModal({
             starts: st.toISOString(),
             ends: en.toISOString(),
             status: "scheduled",
-            pairs: preset?.batchPairs || pairs || [],
+            pairs: roster.pairs,
             invites: [],
           };
         })
@@ -1161,73 +1154,38 @@ function CompModal({
       await saveCloud(next, setCloud, auth.access_token);
   }
   async function addGuest() {
-    if (!existing) return;
+    if (!existing||guestBusyRef.current) return;
+    if(rosterPolicy.restricted)return alert('Add golfers through the league or fixture organiser setup.');
     if (!guestName.trim()) return alert("Enter the golfer’s name.");
     const hi = Number(guestHi);
     if (!Number.isFinite(hi) || hi < -10 || hi > 54)
       return alert(
         "Enter a valid Handicap Index. Use a negative number for a plus handicap, e.g. -2.4 = +2.4.",
       );
-    const g = {
-      id: "unclaimed-" + uid(),
-      name: guestName.trim(),
-      hi,
-      unclaimed: true,
-      placeholder: true,
-      guest: false,
-      claimToken: null,
-      authUserId: null,
-      createdBy: me?.id || null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    const next = {
-      ...state,
-      players: [...state.players, g],
-      societies: state.societies.map((s) =>
-        s.id === existing.societyId
-          ? { ...s, members: [...new Set([...(s.members || []), g.id])] }
-          : s,
-      ),
-      comps: state.comps.map((c) => {
-        const leagueId = existing.leagueId;
-        return c.id === existing.id || (leagueId && c.leagueId === leagueId)
-          ? {
-              ...c,
-              entries: [...new Set([...(c.entries || []), g.id])],
-              updatedAt: new Date().toISOString(),
-            }
-          : c;
-      }),
-      leagues: (state.leagues || []).map((l) =>
-        l.id === existing.leagueId
-          ? {
-              ...l,
-              memberIds: [...new Set([...(l.memberIds || []), g.id])],
-              updatedAt: new Date().toISOString(),
-            }
-          : l,
-      ),
-    };
-    setState(next);
-    setGuestName("");
-    setGuestHi("");
-    if (CLOUD && auth?.access_token)
-      await saveCloud(next, setCloud, auth.access_token);
+    const previous=pendingGuestRef.current;
+    const g=previous&&previous.name===guestName.trim()&&previous.hi===hi?previous:{id:'unclaimed-'+uid(),name:guestName.trim(),hi,unclaimed:true,placeholder:true,guest:false,claimToken:null,authUserId:null,createdBy:me?.id||null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+    pendingGuestRef.current=g;guestBusyRef.current=true;setGuestBusy(true);
+    try{
+      if(CLOUD&&auth?.access_token){
+        await saveCloud({...state,players:state.players.some(p=>p.id===g.id)?state.players:[...state.players,g]},setCloud,auth.access_token);
+        setState(previous=>({...previous,players:previous.players.some(p=>p.id===g.id)?previous.players:[...previous.players,g]}));
+        const result=await runGroupAction('ggc_group_add_temporary_golfer',{p_group_id:existing.societyId,p_player_id:g.id},setCloud);
+        if(!result.group)throw Error('GGC_GROUP_REFRESH_DEFERRED');
+        if(onAuthoritativeGroup){const refreshed=await onAuthoritativeGroup(result.group);if(!refreshed?.members?.includes(g.id))throw Error('GGC_GROUP_REFRESH_DEFERRED')}
+      }else setState(previous=>({...previous,players:previous.players.some(p=>p.id===g.id)?previous.players:[...previous.players,g],societies:previous.societies.map(s=>s.id===existing.societyId?{...s,members:[...new Set([...(s.members||[]),g.id])]}:s)}));
+      setEntrantIds(previous=>[...new Set([...previous,g.id])]);setGuestName('');setGuestHi('');pendingGuestRef.current=null;
+    }catch(error){alert('Could not finish adding this golfer. Retry to continue with the same profile. '+groupActionMessage(error))}
+    finally{guestBusyRef.current=false;setGuestBusy(false)}
   }
   async function shareUnclaimed(p) {
-    const url = `${location.origin}/?claim=${encodeURIComponent(p.claimToken)}`;
-    const text = `Join Golf Gain Comps as ${p.name}. Claim the player profile already created for you: ${url}`;
-    try {
-      if (navigator.share)
-        await navigator.share({ title: "Golf Gain Comps", text, url });
-      else {
-        await navigator.clipboard.writeText(text);
-        alert("Claim invite copied.");
-      }
-    } catch (e) {
-      if (e?.name !== "AbortError") prompt("Copy this invite:", text);
-    }
+    try{
+      let token=p.claimToken;
+      if(CLOUD&&auth?.access_token){const{data,error}=await supabase.rpc('ggc_prepare_golfer_signup_link',{p_player_id:p.id});if(error)throw error;token=data?.token}
+      if(!token)throw Error('Connect to GGC to prepare this signup link.');
+      const url=`${location.origin}/?claim=${encodeURIComponent(token)}`,text=`Join Golf Gain Comps as ${p.name}. Claim the player profile already created for you: ${url}`;
+      if(navigator.share)await navigator.share({title:'Golf Gain Comps',text,url});else{await navigator.clipboard.writeText(text);alert('Claim invite copied.')}
+      if(CLOUD&&auth?.access_token){const{error}=await supabase.rpc('ggc_mark_golfer_signup_link_shared',{p_player_id:p.id,p_token:token});if(error)throw error}
+    }catch(error){if(error?.name!=='AbortError')alert(error?.message||'Could not prepare the signup link. Please retry.')}
   }
   const selectedFormat = formats.find((f) => f[0] === format);
   return (
@@ -1241,9 +1199,9 @@ function CompModal({
           value={compSocietyId}
           onChange={(e) => {
             setCompSocietyId(e.target.value);
-            setLeagueId("");
+            setLeagueId("");setPairs([]);setRoundGroups([]);setEntrantIds([]);
           }}
-          disabled={!!existing || !!preset?.builderTemplateId}
+          disabled={!!existing || !!preset?.builderTemplateId || rosterPolicy.fixture || !!preset?.leagueId || batchMode}
         >
           <option value="">Choose a group</option>
           {availableSocieties.map((s) => (
@@ -1262,7 +1220,7 @@ function CompModal({
       </label>
       <label>
         League
-        <select value={leagueId} onChange={(e) => setLeagueId(e.target.value)}>
+        <select value={leagueId} disabled={rosterPolicy.fixture||!!(existing?.leagueId&&rosterPolicy.fixedLeague)} onChange={(e) => {const next=e.target.value;setLeagueId(next);setPairs([]);setRoundGroups([]);setEntrantIds(next?(state.leagues.find(l=>l.id===next)?.memberIds||[]):[])}}>
           <option value="">None</option>
           {availableLeagues.map((l) => (
             <option key={l.id} value={l.id}>
@@ -1300,8 +1258,10 @@ function CompModal({
         <div className="inviteRow">
           <select
             value={format}
+            disabled={rosterPolicy.fixture}
             onChange={(e) => {
               const v = e.target.value;
+              if(!rosterPolicy.readOnly&&!rosterPolicy.started){if(isPairCompetition(v)!==isPairCompetition(format))setPairs([]);if(isGroupFormat(v)!==isGroupFormat(format)||isPairCompetition(v)!==isPairCompetition(format))setRoundGroups([])}
               setFormat(v);
               setHandicapAllowance(FORMAT_RULES[v]?.defaultAllowance ?? 100);
               setShowFormatInfo(false);
@@ -1669,13 +1629,16 @@ function CompModal({
           .
         </small>
       </label>
-      {existing && isPairCompetition(format) && format !== "blind-pairs" && (
+      {rosterPolicy.readOnly&&<div className="card competitionPairings"><h3>{rosterPolicy.source==='league'?'TEAMS SET BY LEAGUE':'GOLFERS & TEAMS SET BY FIXTURE'}</h3><p className="muted">{rosterPolicy.source==='league'?'These teams come from the league setup. Manage team membership there; existing rounds keep their saved teams after play starts.':'Manage the assigned line-up in the fixture or event organiser screen.'}</p>{(rosterPolicy.pairs.length?rosterPolicy.pairs:rosterPolicy.roundGroups).map(t=><p key={t.id}><b>{t.name||pairDisplayName({ids:t.ids||t.playerIds},state)}</b><small>{(t.ids||t.playerIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(' + ')}</small></p>)}{!rosterPolicy.pairs.length&&!rosterPolicy.roundGroups.length&&<p>{rosterPlayers.map(p=>p.name).join(', ')}</p>}</div>}
+      {!rosterPolicy.readOnly&&<CompetitionRosterEditor players={rosterPlayers} entries={[...new Set([...entrantIds,...(isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[])])]} assignedIds={isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[]} onEntries={setEntrantIds} teams={roundGroups} onTeams={setRoundGroups} teamFormat={isGroupFormat(format)&&!isPairCompetition(format)} format={format} started={rosterPolicy.started} pairingMode={pairingMode} onMode={value=>{setPairingMode(value);if(value==='on-day'&&!rosterPolicy.started)setRoundGroups([])}}/>}
+      {!rosterPolicy.readOnly&&isPairCompetition(format) && format !== "blind-pairs" && (
         <div className="card competitionPairings">
           <h3>PAIRINGS</h3>
           <label>
             Pairing setup
             <select
               value={pairingMode}
+              disabled={rosterPolicy.started}
               onChange={(e) => setPairingMode(e.target.value)}
             >
               <option value="on-day">Pair on the day</option>
@@ -1704,7 +1667,7 @@ function CompModal({
             <button
               type="button"
               className="secondary"
-              disabled={!pairA||!pairB||pairA===pairB}
+              disabled={rosterPolicy.started||!pairA||!pairB||pairA===pairB}
               onClick={() => {
                 if (!pairA || !pairB || pairA===pairB || ![pairA,pairB].every(id=>availablePairGolfers.some(p=>p.id===id))) return;
                 setPairs((x) => [
@@ -1727,6 +1690,7 @@ function CompModal({
               <button
                 type="button"
                 className="mini danger"
+                disabled={rosterPolicy.started}
                 onClick={() => setPairs((x) => x.filter((_, j) => j !== i))}
               >
                 REMOVE
@@ -1745,7 +1709,7 @@ function CompModal({
           </p>
         </div>
       )}
-      {existing && (
+      {existing && !rosterPolicy.restricted && (
         <div className="card">
           <h3>ADD GOLFER</h3>
           <p className="muted">
@@ -1772,7 +1736,7 @@ function CompModal({
               />
             </label>
           </div>
-          <button type="button" className="secondary" onClick={addGuest}>
+          <button type="button" className="secondary" disabled={guestBusy} onClick={addGuest}>
             <UserPlus /> ADD GOLFER
           </button>
           {(liveExisting?.entries || [])
@@ -1795,41 +1759,10 @@ function CompModal({
                   type="button"
                   className="mini danger"
                   onClick={async () => {
-                    const removedCards = state.cards.filter(
-                      (x) => x.playerId === p.id,
-                    );
-                    const next = {
-                      ...state,
-                      deletedCardIds: [
-                        ...new Set([
-                          ...(state.deletedCardIds || []),
-                          ...removedCards.map((card) => card.id),
-                        ]),
-                      ],
-                      players: state.players.filter((x) => x.id !== p.id),
-                      cards: state.cards.filter((x) => x.playerId !== p.id),
-                      comps: state.comps.map((c) =>
-                        c.id === existing.id
-                          ? {
-                              ...c,
-                              entries: (c.entries || []).filter(
-                                (id) => id !== p.id,
-                              ),
-                              pairs: (c.pairs || [])
-                                .map((pr) => ({
-                                  ...pr,
-                                  ids: (pr.ids || []).filter(
-                                    (id) => id !== p.id,
-                                  ),
-                                }))
-                                .filter((pr) => (pr.ids || []).length === 2),
-                            }
-                          : c,
-                      ),
-                    };
-                    setState(next);
-                    if (CLOUD && auth?.access_token)
-                      await saveCloud(next, setCloud, auth.access_token);
+                    if(rosterPolicy.started)return alert('This round has started. Keep its golfers unchanged.');
+                    setEntrantIds(ids=>ids.filter(id=>id!==p.id));
+                    setPairs(items=>items.filter(pair=>!(pair.ids||[]).includes(p.id)));
+                    setRoundGroups(items=>items.filter(team=>!(team.playerIds||[]).includes(p.id)));
                   }}
                 >
                   REMOVE
@@ -1838,7 +1771,7 @@ function CompModal({
             ))}
         </div>
       )}
-      {existing && (
+      {existing && !rosterPolicy.restricted && (
         <>
           <h3>INVITE PLAYERS</h3>
           {known.length ? (
@@ -2229,20 +2162,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   useEffect(() => {
     if (setup) sessionStorage.setItem(groupDraftKey, JSON.stringify(groupIds));
   }, [groupDraftKey, setup, groupIds]);
-  const candidateIds = [
-    ...new Set(
-      [
-        me.id,
-        ...(society?.members || []),
-        ...(society?.admins || []),
-        society?.ownerId,
-        ...(c.entries || []),
-      ].filter(Boolean).map(resolvePlayerId),
-    ),
-  ];
-  const candidates = state.players.filter(
-    (p) => !p.mergedInto && candidateIds.includes(resolvePlayerId(p.id)),
-  );
+  const candidateIds=competitionRosterPolicy(c,state).eligibleIds.map(resolvePlayerId);
+  const candidates=state.players.filter(p=>!p.mergedInto&&candidateIds.includes(resolvePlayerId(p.id)));
   const compCards = (state.cards || []).filter((card) => card.compId === c.id);
   const groupedPlayerIds = new Set(
     (c.roundGroups || []).flatMap((g) => g.playerIds || []),
@@ -2364,9 +2285,9 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       return alert("Skins needs at least two golfers.");
     if (["4bbb-match", "fourball-match"].includes(c.format) && ids.length !== 4)
       return alert("Pairs Matchplay needs four golfers.");
-    const fixedLeagueTeams = (state.leagues || []).some(
-      (l) => l.id === c.leagueId && (l.teams || []).length > 0,
-    );
+    const rosterPolicy=competitionRosterPolicy(c,state);
+    const rosterError=competitionPlayingRosterError(c,state,ids);if(rosterError)return alert(rosterError);
+    const fixedLeagueTeams = rosterPolicy.fixedLeague;
     if (pairFormat && !fixedLeagueTeams) {
       const error = scoreGroupStartError(c.format, ids);
       if (error) return alert(error);
@@ -2402,7 +2323,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       }
     }
     let pairs = c.pairs || [];
-    if (admin && pairFormat && !fixedLeagueTeams && ids.length >= 2) {
+    if (admin && pairFormat && !fixedLeagueTeams && !rosterPolicy.readOnly && c.pairingMode!=="preset" && ids.length >= 2) {
       const selected = new Set(ids);
       pairs = (c.pairs || []).filter(
         (pair) => !(pair.ids || []).some((id) => selected.has(id)),

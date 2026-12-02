@@ -1,3 +1,4 @@
+import {competitionLeagueTeams} from './competitionRoster.js';
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Trophy } from "lucide-react";
 import {
@@ -132,7 +133,7 @@ export function MatchplayCreate({ state, me, initialSocietyId, preset = null, on
     .map((id) => state.players.find((player) => player.id === id))
     .filter(Boolean);
   const teamSource =
-    source || leagues.find((item) => (item.teams || []).length);
+    source || (!builderSetup.assignments?.length?leagues.find((item) => competitionLeagueTeams(item).length):null);
   const builderTeams = builderTemplate?.entrantRule?.sides
     ? ["A", "B"].map((side) => ({
         id: `builder-side-${side.toLowerCase()}`,
@@ -145,11 +146,11 @@ export function MatchplayCreate({ state, me, initialSocietyId, preset = null, on
   const builderEntrants = new Set(builderSetup.entrantIds || []);
   const choices =
     entrantType === "team"
-      ? (builderTeams.length ? builderTeams : (teamSource?.teams || [])).map((team) => ({
+      ? (source?competitionLeagueTeams(source):builderTeams.length?builderTeams:competitionLeagueTeams(teamSource)).map((team) => ({
           ...team,
           id: team.id,
           name: team.name,
-          memberIds: team.memberIds || [],
+          memberIds: team.memberIds || team.ids || [],
         }))
       : players.filter((player) => !builderEntrants.size || builderEntrants.has(player.id)).map((player) => ({
           id: player.id,

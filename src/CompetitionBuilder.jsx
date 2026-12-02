@@ -43,15 +43,15 @@ function ChoiceList({ title, help, items, value, onChange }) {
   );
 }
 
-function RulesDialog({ template, onClose }) {
+function RulesDialog({ template, onClose, context = [] }) {
   if (!template) return null;
-  const text = builderRulesText(template);
+  const text = [builderRulesText(template), ...(context.length ? ["", "YOUR CURRENT SETUP", ...context.map(([label, value]) => `${label}: ${value}`)] : [])].join("\n");
   const printRules = () => {
     const win = window.open("", "_blank");
     if (!win) return alert("Allow pop-ups to open the printable rules.");
     win.opener = null;
     const escape = (value) => String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-    win.document.write(`<!doctype html><html><head><title>${escape(template.name)} rules</title><style>body{font:16px system-ui;max-width:760px;margin:48px auto;padding:0 24px;color:#142319}h1{font-size:30px}li{margin:10px 0}.note{padding:16px;background:#eef5ef;border-radius:12px}@media print{button{display:none}}</style></head><body><h1>${escape(template.name)}</h1><p>${escape(template.summary)}</p><p>${escape(template.overview)}</p><h2>Default rules</h2><ul>${template.rules.map((rule) => `<li>${escape(rule)}</li>`).join("")}</ul><div class="note"><b>GGC automation</b><p>Handicaps, team allocations and fixtures are calculated from the final setup. The selected course and tee are saved with the competition.</p></div><button onclick="window.print()">PRINT / SAVE AS PDF</button></body></html>`);
+    win.document.write(`<!doctype html><html><head><title>${escape(template.name)} rules</title><style>body{font:16px system-ui;max-width:760px;margin:48px auto;padding:0 24px;color:#142319}h1{font-size:30px}li{margin:10px 0}.note{padding:16px;background:#eef5ef;border-radius:12px}@media print{button{display:none}}</style></head><body><h1>${escape(template.name)}</h1><p>${escape(template.summary)}</p><p>${escape(template.overview)}</p>${context.length ? `<h2>Your current setup</h2><dl>${context.map(([label,value]) => `<dt><b>${escape(label)}</b></dt><dd>${escape(value)}</dd>`).join("")}</dl>` : ""}<h2>Default rules</h2><ul>${template.rules.map((rule) => `<li>${escape(rule)}</li>`).join("")}</ul><div class="note"><b>GGC automation</b><p>Handicaps, team allocations and fixtures are calculated from the final setup. The selected course and tee are saved with the competition.</p></div><button onclick="window.print()">PRINT / SAVE AS PDF</button></body></html>`);
     win.document.close();
     win.focus();
     win.print();
@@ -72,7 +72,8 @@ function RulesDialog({ template, onClose }) {
         <h2>{template.name}</h2>
         <p>{template.summary}</p>
         <p className="muted">{template.overview}</p>
-        <h3>DEFAULT RULES</h3>
+        {context.length > 0 && <><h3>YOUR CURRENT SETUP</h3><dl>{context.map(([label, value]) => <div key={label}><dt><b>{label}</b></dt><dd style={{margin: "4px 0 12px"}}>{value}</dd></div>)}</dl></>}
+        <h3>DEFAULT RULES (may be customised later)</h3>
         <ul>{template.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
         <div className="builderInfoActions">
           <button className="secondary" onClick={downloadText}><Download /> DOWNLOAD RULES</button>
@@ -244,11 +245,46 @@ export default function CompetitionBuilder({
     answers.style && answers.style !== "unsure" && labels(BUILDER_STYLES, answers.style),
   ].filter(Boolean);
 
+  const scoringDescriptions = {
+    stableford: "Each golfer plays their own ball; nett hole scores earn Stableford points. Highest total wins.",
+    stroke: "Each golfer totals strokes less Playing Handicap. Lowest nett total wins.",
+    "gross-stroke": "Actual strokes count without handicap deductions. Lowest total wins.",
+    "4bbb-stableford": "Both partners play their own ball; the higher Stableford points on each hole count.",
+    "4bbb-stroke": "Both partners play their own ball; the lower nett score on each hole counts.",
+    "aggregate-stableford": "Both partners' Stableford points are added.",
+    "aggregate-stroke": "Both partners' nett stroke totals are added.",
+    "multiplier-stableford": "Multiply the partners' Stableford points on each hole.",
+    foursomes: "Partners alternate strokes with one ball and alternate tee shots.",
+    greensomes: "Both drive, choose a drive, then alternate strokes starting with the other partner.",
+    gruesomes: "Both drive; opponents choose the drive, then partners alternate strokes.",
+    pinehurst: "Partners drive, swap balls for second shots, choose a ball and alternate thereafter.",
+    "pairs-scramble": "Both partners play from the selected ball position until holed.",
+    scramble: "All team members play from the selected ball position until holed.",
+    florida: "After selecting a shot, its player sits out the next stroke.",
+    shamble: "Choose a team drive, then each golfer finishes with their own ball.",
+    best1: "The best individual Stableford score on each hole counts.",
+    best2: "The best two individual Stableford scores on each hole count.",
+    best3: "The best three individual Stableford scores on each hole count.",
+  };
+  const fixedFormat = template && ["matchplay", "team-event", "interclub"].includes(template.family);
+  const currentContext = template ? [
+    ["Competition name", name || template.name],
+    ["Competition structure", structureLabel],
+    ["Scoring", fixedFormat || template.id === "winter-league-farthingstone" ? template.overview : (scoringFormats.find(item => item.id === format)?.label || format || "Not selected") + (scoringDescriptions[format] ? " — " + scoringDescriptions[format] : ". See the format rules at final setup.")],
+    ["Entrants", roster.members + " selected; " + (validTarget ? targetCount + " planned" : "planned field not confirmed") + (invitees.length ? "; " + invitees.length + " pending invitations" : "") + (placeholderCount ? "; " + placeholderCount + " placeholders" : "")],
+    ["Teams", template.entrantRule?.sides ? sideA + " v " + sideB + " currently allocated" : answers.audience === "individual" ? "Individual golfers" : teamSize + " golfers per team; " + plannedAssignments.length + " currently allocated teams (including incomplete teams)" + (validTarget && targetCount % teamSize === 0 ? "; " + targetCount / teamSize + " full teams planned" : "")],
+    ...(template.id === "inter-club-season" ? [["Fixtures", legs === 2 ? "Home and away" : "Play each club once"]] : []),
+    ["Course and tees", (selectedCourse?.name || "Course not selected") + " / " + (teeName || "Tees not selected")],
+    ["Handicaps", format === "gross-stroke" && !fixedFormat ? "Gross scoring: no handicap deduction." : "Calculated from the applicable format and course; any configurable allowance is confirmed during final setup."],
+    ...(template.family === "league" ? [["Overall standings", template.overview + " Default events: " + (template.defaultRounds || "to be configured") + ". Final counting and qualification rules are confirmed in later setup."]] : []),
+  ] : [];
+
   return (
     <div className="competitionBuilder" data-ggc-dirty={saving ? "true" : undefined}>
       <div className="builderHeader">
         <button className="builderBack" aria-label="Back" disabled={saving} onClick={goBack}><ArrowLeft /></button>
         <div><small>COMPETITION BUILDER</small><b>{step < 4 ? "Let GGC build your competition" : template?.name || "Build your competition"}</b></div>
+        {step >= 4 && template && <button type="button" className="builderTemplateIcon" aria-label={`Information about ${template.name} and current setup`} onClick={() => setInfoId(template.id)}><Info /></button>}
         <span>Step {stage} of 5</span>
       </div>
       <div className="builderProgress"><i style={{ width: `${stage * 20}%` }} /></div>
@@ -377,7 +413,7 @@ export default function CompetitionBuilder({
         </section>
       )}
 
-      {infoId && <RulesDialog template={COMPETITION_TEMPLATES.find((item) => item.id === infoId)} onClose={() => setInfoId("")} />}
+      {infoId && <RulesDialog template={COMPETITION_TEMPLATES.find((item) => item.id === infoId)} context={step >= 4 && infoId === selectedId ? currentContext : []} onClose={() => setInfoId("")} />}
     </div>
   );
 }

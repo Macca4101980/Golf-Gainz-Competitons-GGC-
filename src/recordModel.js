@@ -1,3 +1,5 @@
+import {canonicalPlayerId} from './playerIdentity.js';
+
 /** Translate the in-memory app state to independent versioned records.
  * Collections retain their existing IDs. Root-level editable state is split
  * into small appFields records so changing one setting never writes the rest
@@ -34,6 +36,13 @@ function rootFieldRecords(state,{userId,mayAdministerSociety=()=>false}={}){
 export function toRecordSnapshot(state,options={}){
  const snapshot={};
  for(const kind of COLLECTIONS)snapshot[kind]=Array.isArray(state?.[kind])?clone(state[kind]):[];
+ // A locally retained scorecard can still carry a placeholder ID after that
+ // golfer has been claimed. Persist the card against the explicit canonical
+ // identity so same-group permissions and League scoring use one golfer.
+ snapshot.cards=snapshot.cards.map(card=>{
+  const playerId=canonicalPlayerId(state?.players,card.playerId,state?.identityLinks);
+  return playerId===card.playerId?card:{...card,playerId};
+ });
  snapshot.appFields=rootFieldRecords(state||{},options);
  // Tombstone IDs are control metadata used only while translating a local
  // deletion into the versioned row's deleted flag.

@@ -66,8 +66,8 @@ function RulesDialog({ template, onClose, context = [] }) {
   };
   return (
     <div className="builderInfoBackdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="builderInfo" role="dialog" aria-modal="true" aria-label={`${template.name} information`}>
-        <button className="builderInfoClose" aria-label="Close" onClick={onClose}><X /></button>
+      <section className="builderInfo" style={{maxHeight:"min(78dvh, 740px)",boxSizing:"border-box",paddingTop:20}} role="dialog" aria-modal="true" aria-label={`${template.name} information`}>
+        <button type="button" className="secondary" style={{width:"100%",marginBottom:16}} onClick={onClose}><ArrowLeft size={18} /> BACK TO COMPETITION BUILDER</button>
         <p className="builderEyebrow">COMPETITION OVERVIEW</p>
         <h2>{template.name}</h2>
         <p>{template.summary}</p>
@@ -284,7 +284,6 @@ export default function CompetitionBuilder({
       <div className="builderHeader">
         <button className="builderBack" aria-label="Back" disabled={saving} onClick={goBack}><ArrowLeft /></button>
         <div><small>COMPETITION BUILDER</small><b>{step < 4 ? "Let GGC build your competition" : template?.name || "Build your competition"}</b></div>
-        {step >= 4 && template && <button type="button" className="builderTemplateIcon" aria-label={`Information about ${template.name} and current setup`} onClick={() => setInfoId(template.id)}><Info /></button>}
         <span>Step {stage} of 5</span>
       </div>
       <div className="builderProgress"><i style={{ width: `${stage * 20}%` }} /></div>
@@ -332,11 +331,11 @@ export default function CompetitionBuilder({
         <section className="builderPersonalise">
           <p className="builderEyebrow">PERSONALISE</p><h2>Players and teams</h2>
           <label>Competition name<input value={name} onChange={(event) => setName(event.target.value)} /></label>
-          {template.family !== "matchplay" && template.family !== "team-event" && <label>Scoring format
-            <select value={format} onChange={(event) => setFormat(event.target.value)}>
+          {template.family !== "matchplay" && template.family !== "team-event" && <div style={{display:"grid",gap:6}}><label htmlFor="builder-scoring-format">Scoring format</label><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 44px",gap:8,alignItems:"center"}}>
+            <select id="builder-scoring-format" value={format} onChange={(event) => setFormat(event.target.value)}>
               {scoringFormats.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>}
+            </select><button type="button" className="secondary" style={{width:44,minHeight:44,padding:0,color:"var(--green)",display:"grid",placeItems:"center"}} aria-label={`Information about ${scoringFormats.find(item=>item.id===format)?.label || template.name} and current competition setup`} onClick={() => setInfoId(template.id)}><Info size={22}/></button></div><button type="button" className="textbtn" style={{justifySelf:"end",fontSize:12}} onClick={() => setInfoId(template.id)}>FORMAT & COMPETITION RULES</button></div>}
+          {["matchplay","team-event"].includes(template.family) && <button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>}
           {answers.audience === "groups" && <label>Golfers per team
             <select value={groupSize} onChange={(event) => {
               const size = Number(event.target.value);
@@ -386,7 +385,7 @@ export default function CompetitionBuilder({
 
       {step === 5 && template && (
         <section className="builderCourseStep">
-          <p className="builderEyebrow">COURSE & TEES</p><h2>Choose where you’re playing</h2>
+          <p className="builderEyebrow">COURSE & TEES</p><h2>Choose where you’re playing</h2><button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>
           <p className="muted">GGC saves a complete copy of the course and tee with the competition so later library changes cannot alter scoring.</p>
           <label>Golf course<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setTeeName(""); }}><option value="">Choose a course</option>{(state.courses || []).map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
           <label>Tees<select value={teeName} onChange={(event) => setTeeName(event.target.value)} disabled={!selectedCourse}><option value="">Choose tees</option>{(selectedCourse?.tees || []).map((tee) => <option value={tee.name} key={tee.id || tee.name}>{tee.name}{tee.rating ? ` · CR ${tee.rating} / ${tee.slope}` : ""}</option>)}</select></label>

@@ -48,7 +48,10 @@ export const BUILDER_SCORING_FORMATS = Object.freeze([
   { id: "yellow-ball", label: "Yellow Ball", audiences: ["groups"] },
 ]);
 
-export const builderScoringFormats = (audience) => BUILDER_SCORING_FORMATS.filter((format) => format.audiences.includes(audience));
+export const builderScoringFormats = (audience, templateId) => {
+  if(templateId === 'winter-league-farthingstone')return [{id:'stableford',label:'Individual Stableford · pairs Better Ball'}];
+  return BUILDER_SCORING_FORMATS.filter(format=>format.audiences.includes(audience) && (!['club-championship','the-open'].includes(templateId)||['stroke','gross-stroke'].includes(format.id)));
+};
 
 const t = (template) => Object.freeze(template);
 
@@ -377,7 +380,7 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
   }
   if (rule.multiple && count >= (rule.min || 1) && count % rule.multiple !== 0)
     issues.push({ level: "amber", code: "entrants-multiple", message: `This format works in groups of ${rule.multiple}. GGC will leave one golfer unassigned until another is added.` });
-  if (template.id !== "winter-league-farthingstone" && audience && !builderScoringFormats(audience).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event" && template.family !== "interclub")
+  if (template.id !== "winter-league-farthingstone" && audience && !builderScoringFormats(audience,template.id).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event" && template.family !== "interclub")
     issues.push({ level: "red", code: "format", message: "Choose a supported scoring format for these entrants." });
   const grouped = teamAssignments.length > 0 && Array.isArray(teamAssignments[0]);
   const bracketSize = grouped ? teamAssignments.length : count;

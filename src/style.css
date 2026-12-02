@@ -1245,3 +1245,10 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .updatePersonalActions button{border:0;background:transparent;color:#e47b7b;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}
 
 .modal .competitionPairings.card{background:#0d150f;color:#f6f8f4;border:1px solid #314238}.modal .competitionPairings label,.modal .competitionPairings small{color:#d5ded6}.modal .competitionPairings .muted{color:#b5c3b8}
+
+/* Shared scheduled-round venue setup. */
+.roundCourseFields .roundVenueCard,.competitionBuilder .builderRoundSummary{background:var(--panel);color:#f6f8f4;border:1px solid var(--line)}
+.roundCourseFields .roundVenueCard h3{margin:0 0 16px;font-size:1rem;color:#f6f8f4}
+.roundCourseFields label.roundSameCourse{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:.95rem;line-height:1.4}
+.roundCourseFields .roundSameCourse input[type=checkbox]{width:22px;height:22px;min-width:22px;margin:0;padding:0;accent-color:var(--green)}
+.roundCourseFields .roundVenueCard label{color:#d6ded8}

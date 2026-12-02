@@ -158,7 +158,7 @@ export default function CompetitionBuilder({
   const [groupSize, setGroupSize] = useState(draft.groupSize ?? 4);
   const [legs,setLegs]=useState(draft.legs ?? 1);
   useEffect(() => { sessionStorage.setItem('ggc-builder-draft', JSON.stringify({groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,placeholderPrefix,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs})); }, [groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs]);
-  const scoringFormats = template?.id === 'winter-league-farthingstone' ? [{id:'stableford',label:'Individual Stableford · pairs Better Ball'}] : builderScoringFormats(answers.audience);
+  const scoringFormats = builderScoringFormats(answers.audience,template?.id);
   const teamSize = template?.squadSize || (answers.audience === "groups" ? groupSize : 2);
   const plannedAssignments = useMemo(() => placeholderIds.length
     ? (()=>{const ids=assignments.flatMap(item=>Array.isArray(item)?item:[item.playerId]);return ids.length===plannedEntrantIds.length&&plannedEntrantIds.every(id=>ids.includes(id))?assignments:allocate(plannedEntrantIds)})()
@@ -214,9 +214,10 @@ export default function CompetitionBuilder({
     setSelectedId(id);
     setRoundCourses({sameCourse:true,rounds:resizeRoundCourses([],chosen?.family === "team-event" ? teamEventSessionPlan(id).length : chosen?.defaultRounds || 1,{course:courseId,tee:teeName})});
     setName(chosen?.name || "");
-    const chosenFormat = chosen?.id === 'winter-league-farthingstone' ? 'stableford' : scoringFormats.some((item) => item.id === chosen?.defaultFormat)
+    const chosenFormats = builderScoringFormats(answers.audience,chosen?.id);
+    const chosenFormat = chosen?.id === 'winter-league-farthingstone' ? 'stableford' : chosenFormats.some((item) => item.id === chosen?.defaultFormat)
       ? chosen.defaultFormat
-      : scoringFormats[0]?.id || chosen?.defaultFormat || "stableford";
+      : chosenFormats[0]?.id || chosen?.defaultFormat || "stableford";
     setFormat(chosenFormat);
     const ids = groupPlayers.map((player) => player.id);
     setEntrantIds(ids);
@@ -431,12 +432,12 @@ export default function CompetitionBuilder({
       {step === 6 && template && (
         <section className="builderReview">
           <p className="builderEyebrow">PREVIEW</p><h2>Review before creating</h2>
-          {multiVenue && <div className="card"><h3>{roundCourses.rounds.length} scheduled {sessionLabels ? 'sessions' : 'rounds'}</h3>{currentContext.filter(([label])=>label==='Venues'||sessionLabels?.includes(label)||roundCourses.rounds.some((_,i)=>roundLabel(template.id,i)===label)).map(([label,value])=><p key={label}><b>{label}</b>: {value}</p>)}</div>}
+          {multiVenue && <div className="card builderRoundSummary"><h3>{roundCourses.rounds.length} scheduled {sessionLabels ? 'sessions' : 'rounds'}</h3>{currentContext.filter(([label])=>label==='Venues'||sessionLabels?.includes(label)||roundCourses.rounds.some((_,i)=>roundLabel(template.id,i)===label)).map(([label,value])=><p key={label}><b>{label}</b>: {value}</p>)}</div>}
           <article className="builderPreviewCard"><small>{structureLabel}</small><h3>{name || template.name}</h3><p>{template.summary}</p><dl><div><dt>Creating in</dt><dd>{society?.name || "Choose a group"}</dd></div><div><dt>Entrants</dt><dd>{plannedEntrantIds.length}</dd></div>{template.family !== "matchplay" && template.family !== "team-event" && <div><dt>Scoring</dt><dd>{scoringFormats.find((item) => item.id === format)?.label || format}</dd></div>}{placeholderCount > 0 && <div><dt>New placeholders</dt><dd>{placeholderCount}</dd></div>}{invitees.length > 0 && <div><dt>Group invites</dt><dd>{invitees.map((id) => inviteable.get(id).name).join(", ")}</dd></div>}<div><dt>Course</dt><dd>{(multiVenue ? (state.courses||[]).find(c=>c.id===firstVenue?.course)?.name : selectedCourse?.name) || "Not selected"}</dd></div><div><dt>Tees</dt><dd>{(multiVenue ? firstVenue?.tee : teeName) || "Not selected"}</dd></div><div><dt>Handicaps</dt><dd>Automatic</dd></div>{template.entrantRule?.sides && <div><dt>Side sizes</dt><dd>{sideA} v {sideB}</dd></div>}
             {chosenAnswers.structure === "round-robin" && <div><dt>Fixtures per leg</dt><dd>{entrantCount * (entrantCount - 1) / 2}</dd></div>}
             {chosenAnswers.structure === "knockout" && entrantCount >= 2 && <div><dt>Bracket</dt><dd>{entrantCount - 1} matches · {2 ** Math.ceil(Math.log2(entrantCount)) - entrantCount} byes</dd></div>}
             {chosenAnswers.structure === "group-stage" && <div><dt>Stages</dt><dd>Group matches → Knockout</dd></div>}
-            {chosenAnswers.structure === "season" && <div><dt>Default events</dt><dd>{template.defaultRounds}</dd></div>}
+            {chosenAnswers.structure === "season" && <div><dt>Scheduled rounds</dt><dd>{roundCourses.rounds.length}</dd></div>}
             {chosenAnswers.structure === "team-event" && <div><dt>Draft matches</dt><dd>{plannedTeamEventMatchCount(template.id, Math.min(sideA, sideB))}</dd></div>}</dl></article>
           <div className="builderValidation">{invitees.length > 0 && blocked && <p className="muted">Pending invitations do not meet a format’s minimum entrant or team requirements.</p>}{validation.map((issue) => <div className={issue.level} key={issue.code}><span>{issue.level === "green" ? "✓" : issue.level === "amber" ? "!" : "×"}</span><p>{issue.message}</p></div>)}</div>
           <div className="builderFavouriteActions"><button className="secondary" onClick={() => onToggleFavourite?.(template.id, "personal")}><Star /> {personalFavourites.includes(template.id) ? "PERSONAL FAVOURITE SAVED" : "SAVE PERSONAL FAVOURITE"}</button><button className="secondary" onClick={() => onToggleFavourite?.(template.id, "group")}><Star /> {groupFavourites.includes(template.id) ? "GROUP FAVOURITE SAVED" : "SAVE FOR THIS GROUP"}</button></div>

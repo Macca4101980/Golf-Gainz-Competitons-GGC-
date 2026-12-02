@@ -4,7 +4,7 @@ import {resolveRoundCourses,resizeRoundCourses,snapshotRoundConfig,roundLabel} f
 import {competitionCourse} from '../src/competitionCourse.js';
 import {scoreCard,playingHandicap} from '../src/scoring.js';
 import {createTeamEvent,manageTeamEvent,teamEventSessionDraft} from '../src/teamEvent.js';
-import {templateById,validateBuilderSetup} from '../src/competitionBuilder.js';
+import {templateById,validateBuilderSetup,builderScoringFormats} from '../src/competitionBuilder.js';
 import {seasonRules,seasonStandings,applySeasonProgression,leagueCompetitionPreset} from '../src/seasonCompetition.js';
 import {toRecordSnapshot} from '../src/recordModel.js';
 import {competitionSetupSummary} from '../src/competitionSummary.js';
@@ -103,4 +103,15 @@ test('exported rules list actual round courses and tees',()=>{
 test('new Winter League setup remains Individual Stableford for the established team engine',()=>{
  const issues=validateBuilderSetup({template:templateById('winter-league-farthingstone'),entrantIds:['p0','p1'],courseId:'a',teeName:'Yellow',audience:'pairs',format:'stableford',state});
  assert.ok(!issues.some(i=>i.level==='red'));
+});
+
+test('championships offer gross and nett stroke play and reject other scoring methods',()=>{
+ for(const id of ['club-championship','the-open']){
+  assert.deepEqual(builderScoringFormats('individual',id).map(f=>f.id),['stroke','gross-stroke']);
+  assert.ok(validateBuilderSetup({template:templateById(id),entrantIds:['p0','p1'],courseId:'a',teeName:'Yellow',audience:'individual',format:'stableford',state}).some(i=>i.code==='format'));
+ }
+});
+test('team-event generation can consume saved venues without a local course library',()=>{
+ const created=createTeamEvent({template:templateById('ryder-solheim-cup'),setup:setup(),state:{...state,courses:[]},createdBy:'p0'});
+ assert.equal(created.competitions.at(-1).tee,'White');
 });

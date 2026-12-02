@@ -1,6 +1,6 @@
 import{matchPlayResult}from'./advancedScoring.js';
 import{fourballMatchResult}from'./scoring.js';
-import{fixtureResultFromMatchplay,nextKnockoutLeg,recordFixtureResult,recordKnockoutLeg}from'./matchplayTournament.js';
+import{correctFixtureResult,fixtureResultFromMatchplay,nextKnockoutLeg,recordFixtureResult,recordKnockoutLeg}from'./matchplayTournament.js';
 
 function fourballFixtureResult(match,entrantAId,entrantBId){
  let holesWonA=0,holesWonB=0;
@@ -8,12 +8,12 @@ function fourballFixtureResult(match,entrantAId,entrantBId){
  return{holesWonA,holesWonB,holesPlayed:match?.holes?.length||0,winnerId:match?.up>0?entrantAId:match?.up<0?entrantBId:null};
 }
 
-export function syncMatchplayCompetitionResult(state,competition,{completedAt=new Date().toISOString()}={}){
+export function syncMatchplayCompetitionResult(state,competition,{completedAt=new Date().toISOString(),allowCorrection=false}={}){
  if(!competition?.matchplaySeriesId||!competition?.matchplayFixtureId)return state;
  const index=(state.leagues||[]).findIndex(item=>item.id===competition.matchplaySeriesId&&item.recordType==='matchplay-series'&&item.matchplay);
  if(index<0)return state;
  const record=state.leagues[index],series=record.matchplay,fixture=series.fixtures.find(item=>item.id===competition.matchplayFixtureId);
- if(!fixture||!['scheduled','live'].includes(fixture.status))return state;
+ if(!fixture||!['scheduled','live',...(allowCorrection?['complete']:[])].includes(fixture.status))return state;
  const leg = competition.matchplayLeg || null;
  if (nextKnockoutLeg(series, fixture) !== leg || (leg && competition.holesMode && competition.holesMode !== "18")) return state;
  let result=null;
@@ -30,9 +30,11 @@ export function syncMatchplayCompetitionResult(state,competition,{completedAt=ne
   if(!match?.complete)return state;
   result=fixtureResultFromMatchplay(match,fixture.entrantAId,fixture.entrantBId);
  }
- const matchplay=leg
+ const startedFixtureIds=(state.comps||[]).filter(c=>c.matchplaySeriesId===record.id&&((state.cards||[]).some(card=>card.compId===c.id&&(card.gross||[]).some(v=>v!==''&&v!=null))||(c.roundGroups||[]).some(g=>(g.teamGross||[]).some(v=>v!==''&&v!=null)))).map(c=>c.matchplayFixtureId);
+ const matchplay=fixture.status==='complete'&&!leg?correctFixtureResult(series,fixture.id,{...result,completedAt},{startedFixtureIds}):leg
   ?recordKnockoutLeg(series,fixture.id,leg,{...result,completedAt})
   :recordFixtureResult(series,fixture.id,{...result,completedAt});
+ if(matchplay===series)return state;
  const leagues=[...state.leagues];
  leagues[index]={...record,matchplay,updatedAt:completedAt};
  return{...state,leagues};

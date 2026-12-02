@@ -8,4 +8,4 @@ test('Beta.13 temporary golfers have no claim token until invited',()=>assert.ma
 test('personal signup token is saved on the server before sharing and marked sent after success',()=>{const share=main.slice(main.indexOf('async function shareClaimInvite'),main.indexOf('async function emailClaimInvite'));assert.ok(share.indexOf('ggc_prepare_golfer_signup_link')<share.indexOf('navigator.share'));assert.ok(share.indexOf('await markSharedInviteSent')>share.indexOf('navigator.share'));});
 test('Beta.13 mobile competition group header uses name plus count only',()=>{assert.match(main,/groupCompName/);assert.match(main,/groupCompCount/);assert.doesNotMatch(main,/\{active\.length\} live \/ upcoming/)});
 test('Beta.13 scheduled go-live text has spacing',()=>assert.match(css,/\.goLiveAt\{display:inline-block;margin-left:14px/));
-test('V5 build marker',()=>{assert.equal(pkg.version,'5.0.0');assert.match(main,/APP_VERSION_LABEL/)});
+test('V5 build marker',()=>{assert.equal(pkg.version,'5.1.0');assert.match(main,/APP_VERSION_LABEL/)});

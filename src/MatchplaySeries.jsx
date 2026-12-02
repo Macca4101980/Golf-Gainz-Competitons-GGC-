@@ -644,7 +644,7 @@ export function MatchplayFixtures({ records = [], state, setState, me, isAdmin =
   );
   useEffect(() => {
     const changed = resolvedRecords.filter((resolved) => {
-      if (resolved.builderTemplateId === "champions-league" && !isAdmin) return false;
+      if (!isAdmin) return false;
       const original = records.find((record) => record.id === resolved.id);
       return original && shouldPersistResolved(original, resolved);
     });
@@ -891,7 +891,7 @@ export function MatchplayResults({
     series = resolved.matchplay,
     group = state.societies.find((item) => item.id === record.societyId);
   useEffect(() => {
-    if (!shouldPersistResolved(record, resolved)) return;
+    if (!(me?.id&&(group?.ownerId===me.id||group?.admins?.includes(me.id)))||!shouldPersistResolved(record, resolved)) return;
     setState((previous) => persistResolvedMatchplay(previous, [resolved]));
   }, [resolved, record, setState]);
   const table =
@@ -910,6 +910,7 @@ export function MatchplayResults({
   const handicaps = matchplayHandicapSettings(record, state);
   return (
     <div className="matchplayResult">
+      {record.matchplay?.resultReview&&<p className="autherror" role="alert">{record.matchplay.resultReview.message}</p>}
       <div className="matchplayHeader">
         <Trophy />
         <span>

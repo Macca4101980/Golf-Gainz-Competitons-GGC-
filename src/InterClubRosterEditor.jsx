@@ -1,0 +1,4 @@
+import React from 'react';
+export default function InterClubRosterEditor({assignments,names,onNames,onAssignments,players}){
+ return <details className="card" open><summary>CLUB NAMES & SQUADS</summary>{assignments.map((ids,index)=><details className="card" key={index}><summary>{names[index]||`Club ${index+1}`} · {ids.length} golfers</summary><label>Club name<input value={names[index]||`Club ${index+1}`} onChange={e=>{const next=[...names];next[index]=e.target.value;onNames(next)}}/></label>{ids.map((id,slot)=><label key={slot}>Golfer {slot+1}<select value={id} onChange={e=>{const next=structuredClone(assignments),value=e.target.value;for(const team of next){const position=team.indexOf(value);if(position>=0)team[position]=id}next[index][slot]=value;onAssignments(next)}}>{assignments.flat().map(id=><option key={id} value={id}>{players.find(p=>p.id===id)?.name||'New golfer'}</option>)}</select></label>)}</details>)}</details>;
+}

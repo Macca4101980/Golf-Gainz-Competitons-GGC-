@@ -120,7 +120,7 @@ export function expireKnockoutSeries(source,{at=new Date().toISOString()}={}){
 
 export function createLeaguePlayoff({id,name,leagueId,societyId,standings,size=4,entrantType='team',leagueComplete=false,createdAt,rules}={}){
  const requested=Math.max(2,Math.min(64,Math.floor(asNumber(size,4))));
- const entrants=(standings||[]).map((row,index)=>({id:entrantId(row),name:row.name||row.teamName||row.player?.name,seed:asNumber(row.position,index+1)})).filter(row=>row.id).sort((a,b)=>a.seed-b.seed).slice(0,requested).map((row,index)=>({...row,seed:index+1}));
+ const entrants=(standings||[]).map((row,index)=>({id:entrantId(row),memberIds:row.memberIds,name:row.name||row.teamName||row.player?.name,seed:asNumber(row.position,index+1)})).filter(row=>row.id).sort((a,b)=>a.seed-b.seed).slice(0,requested).map((row,index)=>({...row,seed:index+1}));
  if(entrants.length<2)throw new Error('The League does not have enough ranked entrants for a playoff.');
  const series=createKnockout({id,name:name||`Top ${entrants.length} Playoff`,societyId,entrants,entrantType,sourceLeagueId:leagueId,createdAt,rules:{qualificationSize:entrants.length,...rules}});
  series.qualificationStatus=leagueComplete?'qualified':'forecasted';
@@ -170,7 +170,7 @@ export function createGroupStage({id=`matchplay-${Date.now()}`,name='Matchplay G
  seeded.forEach((entrant,index)=>{const block=Math.floor(index/count),offset=index%count,groupIndex=block%2===0?offset:count-1-offset;groups[groupIndex].entrantIds.push(entrant.id);});
  const qualify=Math.floor(asNumber(qualifiersPerGroup,2));
  if(qualify<1||groups.some(group=>qualify>=group.entrantIds.length))throw new Error('Each group must retain at least one non-qualifying entrant.');
- if (points.knockoutLegs === 2) {
+ {
   const field = count * qualify;
   if (count % 2 || field > 64 || (field & (field - 1)))
    throw new Error('Choose an even number of groups that produce 2, 4, 8, 16, 32 or 64 qualifiers.');
@@ -334,3 +334,20 @@ export function entrantFixtureSummary(series,id){
  return{entrantId:id,played:complete.length,remaining:fixtures.length-complete.length,completedFixtures:complete.map(fixture=>fixture.id),remainingFixtures:fixtures.filter(fixture=>!TERMINAL.has(fixture.status)).map(fixture=>fixture.id),playedOpponentIds:complete.map(fixture=>fixture.entrantAId===id?fixture.entrantBId:fixture.entrantAId).filter(Boolean),remainingOpponentIds:fixtures.filter(fixture=>!TERMINAL.has(fixture.status)).map(fixture=>fixture.entrantAId===id?fixture.entrantBId:fixture.entrantAId).filter(Boolean)};
 }
 
+
+/** Corrections retain downstream cards. A changed qualifier is held for review once a later match has started. */
+export function correctFixtureResult(source,fixtureId,result,{startedFixtureIds=[]}={}){
+ const fixture=source.fixtures.find(f=>f.id===fixtureId);if(!fixture||fixture.status!=='complete')return source;
+ const winner=result.winnerId||(result.holesWonA>result.holesWonB?fixture.entrantAId:result.holesWonB>result.holesWonA?fixture.entrantBId:null);
+ if(fixture.winnerId===winner&&fixture.score?.holesWonA===result.holesWonA&&fixture.score?.holesWonB===result.holesWonB)return source;
+ const descendants=new Set();let grew=true;while(grew){grew=false;for(const f of source.fixtures)if(!descendants.has(f.id)&&f.sourceFixtureIds?.some(id=>id===fixtureId||descendants.has(id))){descendants.add(f.id);grew=true}}
+ if(source.type==='knockout'&&winner!==fixture.winnerId&&[...descendants].some(id=>startedFixtureIds.includes(id))){
+  const message='A corrected result changes a qualifier after a later match started. Existing rounds are retained; an organiser must review the bracket.';
+  if(source.resultReview?.fixtureId===fixtureId&&source.resultReview?.proposedWinnerId===winner)return source;
+  return {...source,resultReview:{fixtureId,proposedWinnerId:winner,message}};
+ }
+ const series=clone(source);delete series.resultReview;
+ const changed=series.fixtures.find(f=>f.id===fixtureId);changed.status='scheduled';changed.winnerId=null;changed.loserId=null;changed.suddenDeath=null;
+ if(source.type==='knockout'&&winner!==fixture.winnerId){series.championId=null;series.runnerUpId=null;series.status='live';for(const f of series.fixtures)if(descendants.has(f.id))Object.assign(f,{status:'pending',entrantAId:null,entrantBId:null,winnerId:null,loserId:null,score:null,legResults:[],activatedAt:null,expiresAt:null})}
+ return recordFixtureResult(series,fixtureId,result);
+}

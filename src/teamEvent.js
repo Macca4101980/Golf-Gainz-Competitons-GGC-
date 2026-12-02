@@ -1,3 +1,4 @@
+import { publicVisibility } from "./resultVisibility.js";
 import { buildCourseSnapshot } from "./competitionCourse.js";
 import { fourballMatchResult } from "./scoring.js";
 import { matchPlayResult, sharedBallMatchResult } from "./advancedScoring.js";
@@ -93,17 +94,21 @@ function sessionLineups(session, sideA, sideB, requested = {}) {
   return { A: a, B: b };
 }
 
-export function createTeamEvent({ template, setup, state, createdBy, now = new Date() }) {
+export function createTeamEvent({ template, setup, state, createdBy, now = new Date(), id=uid() }) {
   if (!template || template.family !== "team-event") throw new Error("Choose a team-event template.");
   const sideA = sidePlayers(setup.assignments, "A");
   const sideB = sidePlayers(setup.assignments, "B");
+  const assigned = [...sideA,...sideB];
+  if(new Set(assigned).size!==assigned.length || assigned.some(id=>!(setup.entrantIds||assigned).includes(id))) throw new Error("Each golfer must belong to exactly one side.");
   const minimum = template.entrantRule?.perSide || 4;
   if (sideA.length < minimum || sideB.length < minimum) throw new Error(`Each side needs at least ${minimum} golfers.`);
+  const exact=template.id==='county-handicap-league'?12:template.id==='hollingsworth-trophy'?10:null;
+  if(exact&&(sideA.length!==exact||sideB.length!==exact))throw new Error(`This template needs exactly ${exact} golfers per side.`);
   if (sideA.length !== sideB.length) throw new Error("Balance the two sides before creating the event.");
   const course = (state.courses || []).find((item) => item.id === setup.courseId);
-  const courseSnapshot = buildCourseSnapshot(course, setup.teeName);
+  const courseSnapshot = setup.courseSnapshot || buildCourseSnapshot(course, setup.teeName);
   if (!courseSnapshot) throw new Error("Choose a complete course and tee.");
-  const eventId = uid();
+  const eventId = id;
   const createdAt = now.toISOString();
   const ends = new Date(now.getTime() + 21 * 86400000).toISOString();
   const fixtures = [];
@@ -133,7 +138,7 @@ export function createTeamEvent({ template, setup, state, createdBy, now = new D
       courseSnapshot,
       fee: 0,
       days: 21,
-      holesMode: "18",
+      holesMode: setup.holesMode || "18",
       starts: createdAt,
       ends,
       entries: [...aIds, ...bIds],
@@ -199,7 +204,7 @@ export function teamEventSessionDraft(record, sessionId, state) {
 }
 
 export function manageTeamEvent(state, eventId, actorId, change, now = new Date()) {
-  const record = teamEventRecords(state).find(item => item.id === eventId);
+  let record = teamEventRecords(state).find(item => item.id === eventId);
   const group = record && state.societies.find(item => item.id === record.societyId);
   if (!group || !actorId || (group.ownerId !== actorId && !group.admins?.includes(actorId)))
     throw new Error("Only group organisers can manage this event.");
@@ -207,6 +212,12 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
     throw new Error("The event has changed. Reopen the organiser screen.");
   const at = now.toISOString();
   const event = structuredClone(record.teamEvent);
+  if(change.courseId&&(change.courseId!==record.course||change.teeName!==record.tee)){
+    if(event.sessions.some(session=>teamEventSessionDraft(record,session.id,state).locked))throw new Error('The venue is locked because a session has been published.');
+    const course=state.courses.find(c=>c.id===change.courseId),snapshot=buildCourseSnapshot(course,change.teeName);
+    if(!snapshot)throw new Error('Choose a complete course and tee.');
+    record={...record,course:change.courseId,tee:change.teeName,courseSnapshot:snapshot};
+  }
   let comps = state.comps;
   let removed = [];
   if (change.sideNames) {
@@ -252,6 +263,7 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
           fee: 0, days: 21, holesMode: "18", starts: at, ends: new Date(+now + 21 * 86400000).toISOString(),
           invites: [], showLiveLeaderboard: true,
           ...previousComp,
+          course:record.course,tee:record.tee,courseSnapshot:record.courseSnapshot,
           name: `${record.name} · ${session.name.trim()} ${index + 1}`,
           format: format.format, handicapAllowance: format.handicapAllowance,
           entries: [...a, ...b], pairs, pairingMode: "preset", status: "draft",
@@ -284,22 +296,32 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
   };
 }
 
-export function teamEventFixtureResult(fixture, competition, state) {
+export function teamEventFixtureResult(fixture, competition, state, {aggregate=false,now=Date.now()}={}) {
   if (!competition) return { status: "not-created", pointsA: 0, pointsB: 0, label: "Not created" };
   if (["draft", "cancelled", "deleted"].includes(competition.status))
     return { status: competition.status, pointsA: 0, pointsB: 0, label: competition.status };
+  if(publicVisibility(competition,now).provisional)return {status:"open",pointsA:0,pointsB:0,label:"Awaiting results release"};
+  const ids=[...fixture.sideAPlayerIds,...fixture.sideBPlayerIds];
+  const shared=competition.format==='foursomes-match';
+  const ready=shared ? [fixture.sideAPlayerIds,fixture.sideBPlayerIds].every(ids=>competition.roundGroups?.some(g=>g.submitted&&ids.length===g.playerIds?.length&&ids.every(id=>g.playerIds.includes(id)))) : ids.every(id=>state.cards.some(c=>c.compId===competition.id&&c.playerId===id&&!c.deleted&&!c.mergedIntoCardId&&c.submitted));
+  if(!ready)return {status:"open",pointsA:0,pointsB:0,label:"Awaiting submitted rounds"};
   let result = null;
   if (["4bbb-match", "fourball-match"].includes(competition.format) && competition.pairs?.length === 2) {
-    const match = fourballMatchResult(competition.pairs[0], competition.pairs[1], competition, state);
-    result = { complete: match.decided, winner: match.up > 0 ? 0 : match.up < 0 ? 1 : null, label: match.text, holeDifference: match.up };
+    const match = fourballMatchResult(competition.pairs[0], competition.pairs[1], competition, state,{stopWhenDecided:!aggregate});
+    result = { complete: match.decided, winner: match.up > 0 ? 0 : match.up < 0 ? 1 : null, label: match.text, holeDifference: match.up,played:match.played };
   } else if (competition.format === "foursomes-match") {
     const roundGroups = [fixture.sideAPlayerIds, fixture.sideBPlayerIds].map(ids =>
       competition.roundGroups?.find(group => group.playerIds?.length === ids.length && ids.every(id => group.playerIds.includes(id))));
-    if (roundGroups.every(Boolean)) result = sharedBallMatchResult({...competition, roundGroups}, state);
+    if (roundGroups.every(Boolean)) result = sharedBallMatchResult({...competition, roundGroups}, state,{stopWhenDecided:!aggregate});
   } else {
     const ids = [fixture.sideAPlayerIds[0], fixture.sideBPlayerIds[0]];
     const cards = ids.map(id => state.cards.find(card => card.compId === competition.id && card.playerId === id)).filter(Boolean);
-    result = matchPlayResult({...competition,entries:ids}, {...state, cards});
+    result = matchPlayResult({...competition,entries:ids}, {...state, cards},{stopWhenDecided:!aggregate});
+  }
+  const expected=competition.holesMode==='front9'||competition.holesMode==='back9'?9:(competition.courseSnapshot?.tee?.holes?.length||18);
+  if(aggregate&&Number(result?.played??result?.holesPlayed??0)!==expected&&result?.complete){
+    // Four-ball exposes its played count through the projected result below.
+    return {status:"open",pointsA:0,pointsB:0,label:"All scheduled holes are required for aggregate holes-up"};
   }
   if (!result?.complete) return { status: "open", pointsA: 0, pointsB: 0, label: result?.label || "Awaiting result" };
   const holeDifference = Number(result.holeDifference ?? result.diff ?? 0);
@@ -307,10 +329,10 @@ export function teamEventFixtureResult(fixture, competition, state) {
   return { status: "complete", pointsA: result.winner === 0 ? 1 : 0, pointsB: result.winner === 1 ? 1 : 0, holeDifference, label: result.label };
 }
 
-export function teamEventScore(record, state) {
+export function teamEventScore(record, state, now=Date.now()) {
   const fixtures = (record?.teamEvent?.fixtures || []).map((fixture) => {
     const competition = (state.comps || []).find((item) => item.id === fixture.competitionId);
-    return { ...fixture, competition, result: teamEventFixtureResult(fixture, competition, state) };
+    return { ...fixture, competition, result: teamEventFixtureResult(fixture, competition, state,{aggregate:record?.teamEvent?.resultMode==='aggregate-holes-up',now}) };
   });
   const win = Number(record?.teamEvent?.pointsForWin ?? 1);
   const half = Number(record?.teamEvent?.pointsForHalf ?? 0.5);
@@ -324,6 +346,7 @@ export function teamEventScore(record, state) {
     pointsA,
     pointsB,
     aggregateHolesUp,
+    complete: fixtures.length>0&&fixtures.every(f=>f.result.status==='complete'),
     winnerSide: resultMode === "aggregate-holes-up"
       ? aggregateHolesUp > 0 ? "A" : aggregateHolesUp < 0 ? "B" : null
       : pointsA > pointsB ? "A" : pointsB > pointsA ? "B" : null,

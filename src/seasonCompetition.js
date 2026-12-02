@@ -61,7 +61,7 @@ export function leagueCompetitionPreset(league) {
  const pairs=(league.teams||[]).length?league.teams.map(team=>({...team,ids:[...(team.memberIds||[])]})):(league.batchPairs||[]);
  return {leagueId:league.id,societyId:league.societyId,course:league.course||'',tee:league.tee||'',format:league.format||'stableford',
   handicapAllowance:league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
-  batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
+  handicapSnapshot:league.seasonRules&&league.handicapSettings?.lockStartingHandicaps!==false?league.startingHandicaps||null:null,batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
 }
 
 export function effectiveSeasonRules(record) {
@@ -108,6 +108,9 @@ function eventResults(record,competition,state) {
       if(!ready.length||(aggregate&&ready.length!==ids.length))return [];
       const scored={...projected,cards:projected.cards.filter(card=>card.compId!==competition.id||ready.includes(card))};
       const row=pairScore(pair,competition,scored);
+      const results=ready.map(card=>scoreCard(card,competition,scored));
+      const totals=key=>indexes.reduce((n,i)=>{const values=results.filter(r=>r.holes[i]?.gross>0).map(r=>r.holes[i][key]);return n+(values.length?(aggregate?values.reduce((n,v)=>n+v,0):Math.min(...values)):0)},0);
+      row.gross=totals('gross');row.net=totals('net');
       if(row.complete!==target)return [];
       if(competition.format.includes('stroke')&&indexes.some(i=>!ready.some(card=>Number(card.gross?.[i])>0)||(aggregate&&ready.some(card=>Number(card.gross?.[i])<=0))))return [];
       const id=pair.id||[...ids].sort().join(':');
@@ -129,17 +132,19 @@ function eventWeight(rules, competition, index, total) {
 export function seasonEventRows(record, competition, state, eventIndex = 0, totalEvents = 1, now=Date.now()) {
   const rules = effectiveSeasonRules(record);
   if(['draft','cancelled','deleted'].includes(competition.status)||publicVisibility(competition,now).provisional)return [];
-  const rows = eventResults(record,competition,state);
-  const lowerWins = rules.scoring === "aggregate-gross" || rules.scoring === "aggregate-nett" || FORMAT_RULES[competition.format]?.lowerWins;
-  rows.sort(lowerWins
-    ? (a, b) => asNumber(rules.scoring === "aggregate-gross" ? a.gross : a.rankValue) - asNumber(rules.scoring === "aggregate-gross" ? b.gross : b.rankValue)
-    : (a, b) => asNumber(b.rankValue) - asNumber(a.rankValue));
+  let rows = eventResults(record,competition,state);
+  if(['aggregate-gross','aggregate-nett','nett-par'].includes(rules.scoring)){
+   const projected=canonicalSeasonState(competition,state),indexes=holeIndexes(competition,state);
+   rows=rows.filter(row=>isGroupFormat(competition.format)?!row.noReturn:isPairCompetition(competition.format)?indexes.every(i=>{const cards=row.memberIds.map(id=>projected.cards.find(c=>c.compId===competition.id&&c.playerId===id)).filter(Boolean);return competition.format.startsWith('aggregate')?cards.length===row.memberIds.length&&cards.every(c=>Number(c.gross?.[i])>0):cards.some(c=>Number(c.gross?.[i])>0)}):indexes.every(i=>Number(projected.cards.find(c=>c.compId===competition.id&&c.playerId===row.playerId)?.gross?.[i])>0));
+  }
+  const lowerWins = ['aggregate-gross','aggregate-nett','nett-par'].includes(rules.scoring) || (rules.scoring==='position-points'&&FORMAT_RULES[competition.format]?.lowerWins);
+  const score=row=>rules.scoring==='aggregate-gross'?row.gross:['aggregate-nett','nett-par'].includes(rules.scoring)?row.net:rules.scoring==='stableford-total'?row.points:row.rankValue;
+  rows.sort((a,b)=>(lowerWins?1:-1)*(asNumber(score(a))-asNumber(score(b))));
   const field=rows.reduce((n,row)=>n+row.memberIds.length,0);
   const points = record.oomSettings?.positionPreset==='fixed'
     ? (record.oomSettings.positionPoints||[10,8,6,4,2])
     : (oomPointsForField(field).length?oomPointsForField(field):[10,8,6,4,2]);
   const weight = eventWeight(rules, competition, eventIndex, totalEvents);
-  const score=row=>rules.scoring==='aggregate-gross'?row.gross:row.rankValue;
   return rows.map((row, index) => {
     const start=rows.findIndex(item=>score(item)===score(row)),ties=rows.filter(item=>score(item)===score(row)).length;
     const award=Array.from({length:ties},(_,i)=>asNumber(points[start+i])).reduce((a,b)=>a+b,0)/ties;
@@ -157,7 +162,7 @@ export function seasonEventRows(record, competition, state, eventIndex = 0, tota
         ? asNumber(row.net)
         : rules.scoring === "stableford-total"
           ? asNumber(row.points)
-          : rules.scoring==='nett-par' ? asNumber(row.net)-holeIndexes(competition,state).reduce((sum,i)=>sum+(competitionCourse(competition,state).holes[i]?.par||0),0)
+          : rules.scoring==='nett-par' ? asNumber(row.net)-holeIndexes(competition,state).reduce((sum,i)=>sum+(competitionCourse(competition,state).holes[i]?.par||0),0)*(competition.format.startsWith('aggregate')?row.memberIds.length:1)
           : award * weight,
     weight,
   });});
@@ -257,12 +262,15 @@ export function applySeasonProgression(record, state) {
     if (completed(next)) continue;
     const started=(state.cards||[]).some(card=>card.compId===next.id&&(card.gross||[]).some(value=>value!==''&&value!=null));
     if(started)continue;
-    const entries = qualification.playerIds;
+    const teams=[...(record.teams||[]),...(record.batchPairs||[]),...(record.roundGroups||[])];
+    const entries = [...new Set(qualification.playerIds.flatMap(id=>{const team=teams.find(t=>t.id===id);return team?.memberIds||team?.ids||team?.playerIds||[id]}))];
     if (JSON.stringify(next.entries || []) === JSON.stringify(entries)) continue;
     changed = true;
     updated.set(next.id, {
       ...next,
       entries,
+      pairs:(next.pairs||[]).filter(p=>(p.ids||[]).every(id=>entries.includes(id))),
+      roundGroups:(next.roundGroups||[]).filter(g=>(g.playerIds||[]).every(id=>entries.includes(id))),
       invites: (next.invites || []).filter((id) => entries.includes(id)),
       seasonQualification: qualification,
       updatedAt: new Date().toISOString(),
@@ -271,4 +279,26 @@ export function applySeasonProgression(record, state) {
   }
   if (!changed) return state;
   return { ...state, comps: (state.comps || []).map((competition) => updated.get(competition.id) || competition) };
+}
+
+export function validateSeasonRules(rules,record,state){
+ const total=Math.max(record.targetCompetitions||0,(state.comps||[]).filter(c=>c.leagueId===record.id&&c.status!=='deleted').length);
+ const stages=[rules.cut,...(rules.playoffs||[])].filter(Boolean).sort((a,b)=>a.afterRound-b.afterRound),seen=new Set();
+ for(const stage of stages){if(!Number.isInteger(stage.afterRound)||stage.afterRound<1||stage.afterRound>=total||!Number.isInteger(stage.fieldSize)||stage.fieldSize<1||seen.has(stage.afterRound))throw Error('Each cut needs a unique event before the final and a positive whole field size.');seen.add(stage.afterRound)}
+ if(stages.some((s,i)=>i&&s.fieldSize>stages[i-1].fieldSize))throw Error('Playoff fields must stay the same size or reduce.');
+ if([rules.finalEventWeight||1,...Object.values(rules.eventWeights||{})].some(w=>!Number.isFinite(w)||w<=0||w>100))throw Error('Points weights must be greater than zero and no more than 100.');
+ const old=record.seasonRules||{};
+ if(JSON.stringify([old.cut,old.playoffs])!==JSON.stringify([rules.cut,rules.playoffs])){
+  const scheduled=(state.comps||[]).filter(c=>c.leagueId===record.id).sort(eventOrder);
+  const first=Math.min(...[old.cut,...(old.playoffs||[]),...stages].filter(Boolean).map(s=>s.afterRound));
+  if(scheduled.slice(first).some(c=>(state.cards||[]).some(card=>card.compId===c.id&&(card.gross||[]).some(v=>v!==''&&v!=null))||(c.roundGroups||[]).some(g=>(g.teamGross||[]).some(v=>v!==''&&v!=null))))throw Error('Qualification rules are locked because a later round has started.');
+ }
+ return rules;
+}
+
+export function seasonScoringModes(league){
+ const format=league.format||'stableford',rule=GROUP_FORMAT_RULES[format];
+ if(rule?.mode==='team-gross')return ['automatic','position','gross-total','nett-total','nett-par'];
+ if(rule||format==='multiplier-stableford')return ['automatic','position','stableford-total'];
+ return ['automatic','position','stableford-total','nett-par','gross-total','nett-total'];
 }

@@ -13,6 +13,8 @@ export default function TeamEventManager({ record, state, onSave }) {
       formatId: formats.find(format => format.format === session.format)?.id || "fourball",
       lineups: { A, B } };
   }));
+  const [courseId,setCourseId]=useState(record.course),[teeName,setTeeName]=useState(record.tee);
+  const venueLocked=sessions.some(s=>s.locked);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const playerNames = new Map(state.players.map(player => [player.id, player.name]));
@@ -37,7 +39,7 @@ export default function TeamEventManager({ record, state, onSave }) {
     setPending(true);
     setError("");
     try {
-      await onSave({ sideNames: names, sessions, publish, expectedUpdatedAt });
+      await onSave({ sideNames: names, sessions, publish, expectedUpdatedAt,courseId,teeName });
     } catch (failure) {
       setError(failure.message || "Could not save the event.");
     } finally {
@@ -48,6 +50,7 @@ export default function TeamEventManager({ record, state, onSave }) {
   return <div className="teamEventManager">
     <p className="muted">Choose the golfers for each match. Anyone left out rests that session. Publishing opens its scorecards.</p>
     <fieldset disabled={pending}>
+      <fieldset disabled={venueLocked}><legend>Fixture venue</legend><label>Course<select value={courseId} onChange={e=>{setCourseId(e.target.value);setTeeName('')}}>{state.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Tees<select value={teeName} onChange={e=>setTeeName(e.target.value)}><option value="">Choose tees</option>{state.courses.find(c=>c.id===courseId)?.tees.map(t=><option key={t.name} value={t.name}>{t.name}</option>)}</select></label></fieldset>
       {names.map((name, index) => <label key={index}>Side {sideKeys[index]} name
         <input value={name} onChange={event => setNames(previous => previous.map((value, i) => i === index ? event.target.value : value))} />
       </label>)}

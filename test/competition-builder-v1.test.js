@@ -22,7 +22,7 @@ const tee = {
 const state = { courses: [{ id: "farthingstone", name: "Farthingstone", tees: [tee] }] };
 
 test("existing template IDs resolve with descriptive golf names", () => {
-  assert.equal(COMPETITION_TEMPLATES.length, 17);
+  assert.equal(COMPETITION_TEMPLATES.length, 19);
   assert.equal(templateById("winter-league-farthingstone").name, "Pairs Winter League");
   assert.equal(templateById("hollingsworth-trophy").name, "Inter-Club Foursomes Match");
   assert.match(templateById("ryder-solheim-cup").summary, /\(The Ryder Cup\)/);
@@ -37,7 +37,7 @@ test("recommendations require matching scoring and structure, even for favourite
   );
   assert.deepEqual(
     recommendTemplates({ audience: "societies", style: "head-to-head" }).map((item) => item.id),
-    ["county-handicap-league", "hollingsworth-trophy", "ryder-solheim-cup", "presidents-cup"],
+    ["inter-club-cup", "county-handicap-league", "inter-club-season", "hollingsworth-trophy", "ryder-solheim-cup", "presidents-cup"],
   );
 });
 
@@ -159,9 +159,9 @@ test("builder skips automatic choices and directly offers short template lists",
   assert.equal(BUILDER_STYLES[0].label,"Stroke Play / Stableford");
   assert.equal(builderNextQuestion({audience:"individual"},0).step,1);
   const large=builderNextQuestion({audience:"societies"},0);
-  assert.equal(large.step,3);
+  assert.equal(large.step,2);
   assert.equal(large.answers.style,"head-to-head");
-  assert.equal(large.answers.structure,"team-event");
+  assert.equal(large.answers.structure,undefined);
   assert.deepEqual(builderStyleChoices("groups").map(x=>x.id),["course"]);
   assert.equal(builderNextQuestion({audience:"groups"},0).step,3);
   const match=builderNextQuestion({audience:"individual",style:"head-to-head"},1);

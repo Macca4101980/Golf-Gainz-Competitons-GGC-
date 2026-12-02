@@ -1,3 +1,4 @@
+import {seasonMoneyLedger} from './seasonMoney.js';
 import {winterLeagueTable} from './winterLeague.js';
 import {completedPlayoffPlacings,entrantPrizeShares,leaguePrizeForecast,linkedPrizePlayoffs,seasonPrizePots} from './leagueMoneyModel.js';
 
@@ -6,6 +7,7 @@ const status=(comp,now=Date.now())=>{if(comp?.status==='cancelled'||comp?.status
 const embargoed=(comp,now=Date.now())=>{const release=Date.parse(comp?.resultsEmbargo?.releaseAt);return !!(comp?.resultsEmbargo?.enabled&&Number.isFinite(release)&&now<release)};
 
 export function leagueMoneyLedger(state,league,now=Date.now()){
+ if(league.seasonRules)return seasonMoneyLedger(state,league,now);
  const cfg={entryFee:12,twosFee:8,weeklyPrizePerPlayer:10,finalFirst:60,...(league?.moneySettings||{})};
  const members=(league?.memberIds||[]).map(id=>(state.players||[]).find(p=>p.id===id)).filter(Boolean),payouts=[];
  let wl=null;try{wl=winterLeagueTable(league,state,new Date(now))}catch{}
@@ -36,5 +38,5 @@ export function leagueMoneyLedger(state,league,now=Date.now()){
 }
 
 export function playerMoneySummaries(state,playerId,now=Date.now()){
- return(state.leagues||[]).filter(l=>l.recordType!=='matchplay-series'&&(l.memberIds||[]).includes(playerId)).map(league=>{const ledger=leagueMoneyLedger(state,league,now),balance=ledger.balances.get(playerId);return{league,entryPaid:!!ledger.entryPaid[playerId],entryDuePence:ledger.entryDuePence,earnedPence:balance?.earnedPence||0,paidPence:balance?.paidPence||0,owedPence:balance?.owedPence||0,prizes:balance?.prizes||[],history:balance?.history||[]};});
+ return(state.leagues||[]).filter(l=>!['matchplay-series','team-event','interclub-series'].includes(l.recordType)&&(l.memberIds||[]).includes(playerId)).map(league=>{const ledger=leagueMoneyLedger(state,league,now),balance=ledger.balances.get(playerId);return{league,entryPaid:!!ledger.entryPaid[playerId],entryDuePence:ledger.entryDuePence,earnedPence:balance?.earnedPence||0,paidPence:balance?.paidPence||0,owedPence:balance?.owedPence||0,prizes:balance?.prizes||[],history:balance?.history||[]};});
 }

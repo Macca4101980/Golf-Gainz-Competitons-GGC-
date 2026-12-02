@@ -45,7 +45,7 @@ test("organiser can rest golfers, change formats and publish one session while p
   assert.throws(() => manageTeamEvent(next, record.id, "admin", {...setup,
     expectedUpdatedAt: next.leagues[0].updatedAt, sessions: setup.sessions.slice(1)}), /cannot be removed/);
   const comp = next.comps[0];
-  const cards = ["p6", "p2"].map(id => ({compId: comp.id, playerId: id, gross: holes.map(() => id === "p2" ? 4 : 5)}));
+  const cards = ["p6", "p2"].map(id => ({compId: comp.id, playerId: id, submitted:true, gross: holes.map(() => id === "p2" ? 4 : 5)}));
   assert.equal(teamEventScore(next.leagues[0], {...next, cards}).winnerSide, "A");
 });
 

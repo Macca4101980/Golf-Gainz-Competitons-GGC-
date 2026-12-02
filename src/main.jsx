@@ -1,3 +1,6 @@
+import InterClubResults from './InterClubResults.jsx';
+import {createInterClubSeries,decideInterClubPlayoff,isInterClubSeries} from './interClubCompetition.js';
+import SeasonMoneyManager from './SeasonMoneyManager.jsx';
 import LeaderboardPayoutSummary from './LeaderboardPayoutSummary.jsx';
 import CrossCourseFixtures from './CrossCourseFixtures.jsx';
 import {usePullToRefresh} from './pullToRefresh.js';
@@ -489,6 +492,12 @@ async function useBuilderTemplate(template,setup){
   sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:template.defaultRounds||10,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[]}));
   setModal(null);setTab('leaguecreate');return;
  }
+ if(template.family==='interclub'){
+  const current=latestStateRef.current,created=createInterClubSeries({template,setup,state:current,createdBy:currentMe.id});
+  const next={...current,leagues:[...current.leagues,...created.records],comps:[...current.comps,...created.competitions]};
+  if(CLOUD&&auth?.access_token)await saveCloud(next,setCloud,auth.access_token);
+  setState(next);setModal(null);setTab('results');void sendBuilderGroupInvites(sid,setup.inviteIds);return;
+ }
  if(teamEvent){
   const current=latestStateRef.current;
   const next={...current,leagues:[...(current.leagues||[]),teamEvent.record],comps:[...(current.comps||[]),...teamEvent.competitions],audit:[...(current.audit||[]),{id:uid(),societyId:sid,action:'CREATE TEAM EVENT FROM TEMPLATE',editedById:currentMe?.id,editedByName:currentMe?.name||'Unknown',at:new Date().toISOString(),after:{teamEventId:teamEvent.record.id,templateId:template.id,competitionIds:teamEvent.competitions.map(comp=>comp.id)}}]};
@@ -538,9 +547,11 @@ return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicato
  const groupLeagues=standardLeagues(state).filter(l=>l.societyId===s.id&&!(state.deletedLeagueIds||[]).includes(l.id)&&((l.teams||[]).length||(state.comps||[]).some(c=>c.leagueId===l.id)));
  const series=matchplaySeries(state).filter(item=>item.societyId===s.id);
  const teamEvents=teamEventRecords(state).filter(item=>item.societyId===s.id);
+ const clubSeries=state.leagues.filter(item=>isInterClubSeries(item)&&item.societyId===s.id);
  const standaloneSeries=series.filter(record=>!record.sourceLeagueId||!groupLeagues.some(league=>league.id===record.sourceLeagueId));
- if(!groupLeagues.length&&!series.length&&!teamEvents.length)return null;
+ if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length)return null;
  return <section key={s.id}><SectionTitle a={s.name.toUpperCase()} b={`${groupLeagues.length} league${groupLeagues.length===1?'':'s'} · ${series.length} matchplay · ${teamEvents.length} team event${teamEvents.length===1?'':'s'}`}/>
+  {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
   {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><span><b>{record.name}</b><small>Team-event scoreboard</small></span><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
   {standaloneSeries.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><span><b>{record.name}</b><small>Matchplay results</small></span><strong>›</strong></summary><MatchplayResults record={record} state={state} me={currentMe} setState={setState}/></details>)}
   {groupLeagues.map((l,i)=><details className="wlSeasonTwirl" key={l.id} defaultOpen={(() => {try {const saved=sessionStorage.getItem(`ggc-results-league-${l.id}`);return saved===null?i===0:saved==='true'}catch{return i===0}})()} onToggle={e=>{try{sessionStorage.setItem(`ggc-results-league-${l.id}`,String(e.currentTarget.open))}catch{}}}><summary><span><b>{l.name}</b><small>League results</small></span><strong>›</strong></summary><HistoricalLeagueResults league={l} state={state} isAdmin={adminGroupIds.has(s.id)} playoffs={series.filter(record=>record.sourceLeagueId===l.id)} me={currentMe} setState={setState}/></details>)}
@@ -1018,7 +1029,7 @@ function CompModal({
       matchplayFixtureId: liveExisting?.matchplayFixtureId || preset?.matchplayFixtureId || null,
       matchplayLeg: liveExisting?.matchplayLeg || preset?.matchplayLeg || null,
       handicapSource: liveExisting?.handicapSource || preset?.handicapSource || null,
-      handicapSnapshot: liveExisting?.handicapSnapshot || preset?.handicapSnapshot || null,
+      handicapSnapshot: liveExisting?.handicapSnapshot || preset?.handicapSnapshot || (selectedLeague?.seasonRules&&selectedLeague.handicapSettings?.lockStartingHandicaps!==false?selectedLeague.startingHandicaps:null) || null,
       handicapAdjustments: liveExisting?.handicapAdjustments || preset?.handicapAdjustments || null,
       excludeLeagueAdjustments: liveExisting?.excludeLeagueAdjustments ?? preset?.excludeLeagueAdjustments ?? false,
       status,
@@ -3193,6 +3204,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
         <p className="muted">No League with players in this Group.</p>
       </div>
     );
+  if(league.seasonRules)return <><label>Season<select value={leagueId} onChange={e=>setLeagueId(e.target.value)}>{leagues.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label><SeasonMoneyManager state={state} setState={setState} league={league} me={me}/></>;
   const cfg = {
       entryFee: 12,
       twosFee: 8,

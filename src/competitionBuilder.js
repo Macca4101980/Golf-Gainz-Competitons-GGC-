@@ -52,6 +52,8 @@ export const builderScoringFormats = (audience) => BUILDER_SCORING_FORMATS.filte
 const t = (template) => Object.freeze(template);
 
 export const COMPETITION_TEMPLATES = Object.freeze([
+  t({id:"inter-club-season",name:"Inter-Club Four-Ball Season",family:"interclub",audiences:["societies"],durations:["series"],styles:["head-to-head"],summary:"Several club squads play a complete home or home-and-away league.",overview:"Twelve golfers per club play six Four-Ball matches per fixture. Aggregate holes up decides each fixture and updates the league table.",defaultFormat:"4bbb-match",squadSize:12,rules:["2 to 16 club squads","Six pairs per fixture","Single or double round robin","3 points for a win, 1 for a draw","Aggregate holes-up and automatic standings"],entrantRule:{min:24,multiple:12}}),
+  t({id:"inter-club-cup",name:"Inter-Club Four-Ball Knockout",family:"interclub",audiences:["societies"],durations:["series"],styles:["head-to-head"],summary:"Club squads play a knockout cup with automatic advancement.",overview:"Six Four-Ball matches decide each club tie on aggregate holes up. A tied knockout needs a played playoff before the next round opens.",defaultFormat:"4bbb-match",squadSize:12,rules:["2 to 16 club squads","Automatic byes and advancement","Six Four-Ball matches per tie","Playoff required for tied aggregate"],entrantRule:{min:24,multiple:12}}),
   t({
     id: "traditional-golf-day",
     name: "Traditional Golf Day",
@@ -255,7 +257,7 @@ export const COMPETITION_TEMPLATES = Object.freeze([
     summary: "Club-v-club fixtures using six Four-Ball pairs and aggregate holes-up.",
     overview: "Designed from the county Handicap League pattern: 12 players per side, six 4BBB matches and a fixture result from aggregate holes-up.",
     defaultFormat: "4bbb-match",
-    rules: ["12 players per side", "Six Four-Ball matches", "Aggregate holes-up", "League fixture table"],
+    rules: ["12 players per side", "Six Four-Ball matches", "Aggregate holes-up", "Single inter-club fixture"],
     entrantRule: { min: 24, sides: 2, perSide: 12 },
   }),
   t({
@@ -293,6 +295,7 @@ export function templateById(id) {
 
 // Keep existing template IDs for saved favourites and competition records.
 const availableStructures = {
+  "inter-club-season":"season", "inter-club-cup":"knockout",
   "traditional-golf-day": "day",
   "club-championship": "season",
   "golf-tour": "season",
@@ -315,7 +318,7 @@ export function recommendTemplates(answers = {}, favourites = []) {
   return COMPETITION_TEMPLATES.filter((template) => {
     const structure = availableStructures[template.id];
     if (!structure || !template.audiences.includes(answers.audience || "individual")) return false;
-    if (answers.audience === "societies" && structure !== "team-event") return false;
+    if (answers.audience === "societies" && structure !== "team-event" && template.family!=="interclub") return false;
     if (answers.style && answers.style !== "unsure" && !template.styles.includes(answers.style)) return false;
     if (answers.duration && answers.duration !== "unsure" && !template.durations.includes(answers.duration)) return false;
     return !answers.structure || structure === answers.structure;
@@ -373,7 +376,7 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
   }
   if (rule.multiple && count >= (rule.min || 1) && count % rule.multiple !== 0)
     issues.push({ level: "amber", code: "entrants-multiple", message: `This format works in groups of ${rule.multiple}. GGC will leave one golfer unassigned until another is added.` });
-  if (audience && !builderScoringFormats(audience).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event")
+  if (audience && !builderScoringFormats(audience).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event" && template.family !== "interclub")
     issues.push({ level: "red", code: "format", message: "Choose a supported scoring format for these entrants." });
   const grouped = teamAssignments.length > 0 && Array.isArray(teamAssignments[0]);
   const bracketSize = grouped ? teamAssignments.length : count;
@@ -394,9 +397,12 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
       issues.push({ level: "red", code: "side-balance", message: `The sides contain ${sides[0]} and ${sides[1]} golfers. Balance them before launch.` });
     else if (sides[0] % 2 !== 0)
       issues.push({ level: "red", code: "side-pairs", message: "Each side needs an even number of golfers to form complete pairs." });
+    else if(template.id==='county-handicap-league'&&sides[0]!==12)
+      issues.push({level:'red',code:'county-side-size',message:'Choose exactly 12 golfers per side for six Four-Ball matches.'});
     else if (template.id === "hollingsworth-trophy" && sides[0] !== 10)
       issues.push({ level: "red", code: "foursomes-side-size", message: "Choose exactly 10 golfers per side for five Foursomes matches." });
   }
+  if(template.family==='interclub'&&(teamAssignments.length<2||teamAssignments.length>16||teamAssignments.some(ids=>!Array.isArray(ids)||ids.length!==template.squadSize)))issues.push({level:'red',code:'club-squads',message:`Choose 2 to 16 complete squads of ${template.squadSize} golfers.`});
   const course = (state?.courses || []).find((item) => item.id === courseId);
   const tee = course?.tees?.find((item) => item.name === teeName || item.id === teeName);
   if (!courseId) issues.push({ level: "red", code: "course", message: "Choose or add the golf course before creating the competition." });

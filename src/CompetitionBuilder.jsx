@@ -1,3 +1,4 @@
+import InterClubRosterEditor from './InterClubRosterEditor.jsx';
 import React, { useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Download, Info, Shuffle, Star, X } from "lucide-react";
 import {
@@ -115,6 +116,7 @@ export default function CompetitionBuilder({
   const [courseId, setCourseId] = useState("");
   const [teeName, setTeeName] = useState("");
   const [assignments, setAssignments] = useState([]);
+  const [clubNames,setClubNames]=useState([]);
   const [showCourses, setShowCourses] = useState(false);
   const society = groups.find((group) => group.id === groupId);
   const groupFavourites = society?.competitionBuilderFavourites || [];
@@ -145,10 +147,11 @@ export default function CompetitionBuilder({
   const plannedEntrantIds = [...entrantIds, ...placeholderIds];
   const selectedCourse = (state.courses || []).find((course) => course.id === courseId);
   const [groupSize, setGroupSize] = useState(4);
+  const [legs,setLegs]=useState(1);
   const scoringFormats = builderScoringFormats(answers.audience);
-  const teamSize = answers.audience === "groups" ? groupSize : 2;
+  const teamSize = template?.squadSize || (answers.audience === "groups" ? groupSize : 2);
   const plannedAssignments = useMemo(() => placeholderIds.length
-    ? allocate(plannedEntrantIds)
+    ? (()=>{const ids=assignments.flatMap(item=>Array.isArray(item)?item:[item.playerId]);return ids.length===plannedEntrantIds.length&&plannedEntrantIds.every(id=>ids.includes(id))?assignments:allocate(plannedEntrantIds)})()
     : assignments, [placeholderIds, assignments, entrantIds, template, teamSize, answers.audience]);
   const [sideA, sideB] = ["A", "B"].map((side) => plannedAssignments.filter((item) => item.side === side).length);
   const entrantCount = answers.audience === "individual" ? plannedEntrantIds.length : plannedAssignments.length;
@@ -222,7 +225,7 @@ export default function CompetitionBuilder({
     setSaving(true);
     setSetupError("");
     try {
-      await onUseTemplate(template, {
+      await onUseTemplate(template, {legs,clubNames,
         name: name || template.name, societyId: society.id, audience: answers.audience,
         structure: chosenAnswers.structure, style: chosenAnswers.style, entrantIds: plannedEntrantIds,
         courseId, teeName, format, assignments: plannedAssignments, placeholderIds, inviteIds: invitees,
@@ -305,6 +308,7 @@ export default function CompetitionBuilder({
               setAssignments(allocate(entrantIds, template, size));
             }}><option value={3}>3</option><option value={4}>4</option></select>
           </label>}
+          {template.id==='inter-club-season'&&<label>Club fixtures<select value={legs} onChange={e=>setLegs(+e.target.value)}><option value="1">Play each club once</option><option value="2">Home and away</option></select></label>}
           <div className="builderSelectAll"><b>ENTRANTS</b><button className="textbtn" onClick={() => updateEntrants(groupPlayers.map((player) => player.id))}>SELECT ALL</button></div>
           <div className="builderEntrants">{groupPlayers.map((player) => <label key={player.id}><input type="checkbox" checked={entrantIds.includes(player.id)} onChange={() => toggleEntrant(player.id)} /><span><b>{player.name}</b><small>HI {Number(player.hi || 0).toFixed(1)}</small></span></label>)}</div>
           <label>How many golfers are you planning for?
@@ -338,6 +342,7 @@ export default function CompetitionBuilder({
             {fillPlaceholders && <p className="muted">Edit their names, handicaps and emails under Groups, then send their GGC invites. GGC adds the placeholders to the group when you continue from the review. Their initial Handicap Index is 0.0.</p>}
           </fieldset>}
           {(answers.audience !== "individual" || template.entrantRule?.sides) && <><button className="secondary builderRandomise" onClick={() => setAssignments(allocate(entrantIds))}><Shuffle /> RANDOMISE {template.entrantRule?.sides ? "SIDES" : "TEAMS"}</button><div className="builderAssignments">{template.entrantRule?.sides ? ["A", "B"].map((side) => <div key={side}><b>SIDE {side}</b><span>{assignments.filter((item) => item.side === side).map((item) => state.players.find((player) => player.id === item.playerId)?.name).filter(Boolean).join(", ") || "No golfers"}</span></div>) : assignments.map((ids, index) => <div key={index}><b>TEAM {index + 1}</b><span>{ids.map((id) => state.players.find((player) => player.id === id)?.name).filter(Boolean).join(" + ")}</span></div>)}</div></>}
+          {template.family==='interclub'&&<InterClubRosterEditor assignments={plannedAssignments} names={clubNames} onNames={setClubNames} onAssignments={setAssignments} players={state.players}/>}
           {placeholderLimitExceeded && <p className="autherror" role="alert">Create up to 1,000 placeholder golfers at a time.</p>}
           <button className="primary" disabled={!validTarget || tooManySelected || placeholderLimitExceeded} onClick={() => setStep(5)}>COURSE & TEES <ChevronRight /></button>
         </section>

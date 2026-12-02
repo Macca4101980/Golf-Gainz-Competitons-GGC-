@@ -14,7 +14,7 @@ const nowIso = () => new Date().toISOString();
 export const isMatchplaySeries = (record) =>
   record?.recordType === "matchplay-series" && record?.matchplay;
 export const standardLeagues = (state) =>
-  (state?.leagues || []).filter((record) => !isMatchplaySeries(record) && record?.recordType !== "team-event");
+  (state?.leagues || []).filter((record) => !isMatchplaySeries(record) && !["team-event","interclub-series"].includes(record?.recordType));
 export const matchplaySeries = (state) =>
   (state?.leagues || []).filter(isMatchplaySeries);
 export const isLeaguePlayoffRecord = (record) =>
@@ -84,13 +84,14 @@ export function matchplayHandicapSettings(record, state) {
 
 function sourceLeagueStandings(league, state, at = new Date()) {
   return leagueDisplayTable(league, state, at.getTime())
-    .table.filter((row) => row.position)
+    .table.filter((row) => row.position && row.eligible!==false)
     .map((row) => ({
       teamId: row.id,
       id: row.id,
       name: row.name,
       position: row.position,
       total: row.total,
+      memberIds:row.memberIds||[row.playerId||row.id],
     }));
 }
 
@@ -154,7 +155,7 @@ export function currentMatchplayRecord(record, state, at = new Date()) {
           societyId: record.societyId,
           standings,
           size: record.matchplay.qualificationSize || 4,
-          entrantType: (league.teams || []).length ? "team" : "individual",
+          entrantType: ([...(league.teams||[]),...(league.batchPairs||[]),...(league.roundGroups||[])]).length ? "team" : "individual",
           leagueComplete: complete,
           createdAt: complete ? at.toISOString() : record.createdAt,
           rules: record.matchplay.rules,
@@ -228,7 +229,7 @@ export function buildMatchplayRecord({
         new Date(createdAt),
       ),
       size: playoffSize,
-      entrantType: (sourceLeague.teams || []).length ? "team" : "individual",
+      entrantType: ([...(sourceLeague.teams||[]),...(sourceLeague.batchPairs||[]),...(sourceLeague.roundGroups||[])]).length ? "team" : "individual",
       leagueComplete: leagueFinished(sourceLeague, state, new Date(createdAt)),
       createdAt,
       rules: { roundTimeLimitDays },
@@ -446,7 +447,7 @@ export function editMatchplayRecord(
       societyId: record.societyId,
       standings: sourceLeagueStandings(league, state),
       size,
-      entrantType: (league.teams || []).length ? "team" : "individual",
+      entrantType: ([...(league.teams||[]),...(league.batchPairs||[]),...(league.roundGroups||[])]).length ? "team" : "individual",
       leagueComplete: false,
       createdAt: record.createdAt,
       rules: matchplay.rules,

@@ -7,7 +7,7 @@ const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 test('temporary golfers only join the selected Group after the authoritative RPC succeeds',()=>{
  const save=main.slice(main.indexOf('async function saveNewGolfer'),main.indexOf('async function editUnclaimedGolfer'));
  assert.match(save,/await saveCloud\(playerState,setCloud,auth\.access_token\);setState\(playerState\);const result=await runGroupAction\('ggc_group_add_temporary_golfer'/);
- assert.match(save,/if\(result\.group&&onAuthoritativeGroup\)await onAuthoritativeGroup\(result\.group\)/);
+ assert.match(save,/if\(\(linked\.group\|\|result\.group\)&&onAuthoritativeGroup\)await onAuthoritativeGroup\(linked\.group\|\|result\.group\)/);
  assert.doesNotMatch(save,/const next=\{\.\.\.state,players:\[\.\.\.state\.players,p\],societies:/);
  assert.doesNotMatch(save,/location\.reload/);
 });

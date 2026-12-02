@@ -1,5 +1,5 @@
 {
-  "productionCommit": "5d82994698e1d80e6dcee1f153568cc0733423b6",
-  "productionDeployment": "dpl_FXNPyysL3eYaPg84GmTjMoi3bSCn",
-  "note": "Verified Beta 11.1 serving golfgainzcomps.co.uk on 2026-10-27. Beta 12 work is isolated; production is unchanged."
+  "productionCommit": "03a1d5d8124b9b8fe0e85c7482b2a61909dba4e3",
+  "productionDeployment": "dpl_J4tBzhoyefug96boKXPtKW3PqL2m",
+  "note": "Verified golfgainzcomps.co.uk on 2026-12-02 before immediate Group invitation changes."
 }

@@ -61,7 +61,7 @@ export function leagueCompetitionPreset(league) {
  const pairs=(league.teams||[]).length?league.teams.map(team=>({...team,ids:[...(team.memberIds||[])]})):(league.batchPairs||[]);
  return {leagueId:league.id,societyId:league.societyId,course:league.course||'',tee:league.tee||'',format:league.format||'stableford',
   handicapAllowance:league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
-  handicapSnapshot:league.seasonRules&&league.handicapSettings?.lockStartingHandicaps!==false?league.startingHandicaps||null:null,batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
+  roundCourses:league.roundCourses || null,handicapSnapshot:league.seasonRules&&league.handicapSettings?.lockStartingHandicaps!==false?league.startingHandicaps||null:null,batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
 }
 
 export function effectiveSeasonRules(record) {

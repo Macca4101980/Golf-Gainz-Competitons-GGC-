@@ -1,3 +1,5 @@
+import RoundCourseFields from './RoundCourseFields.jsx';
+import {resolveRoundCourses, roundLabel} from './roundCourses.js';
 import CompetitionRosterEditor from './CompetitionRosterEditor.jsx';
 import {competitionRosterPolicy,competitionRosterPlayers,competitionCreationRoster,competitionPlayingRosterError} from './competitionRoster.js';
 import {presetPairCandidates} from './presetPairing.js';
@@ -244,7 +246,7 @@ function mergeLiveState(local,remote){
  const societyInvites=byId(local.societyInvites||[],remote.societyInvites||[],newer);
  return {...remote,players,societies,courses,cards,audit,comps,leagues,societyInvites,identityLinks,deletedCompIds,deletedCardIds,deletedSocietyIds,deletedCourseIds,deletedLeagueIds,contacts,hiddenContacts};
 }
-function App(){const params=new URLSearchParams(location.search),claimToken=params.get('claim')||'';const[state,dispatchState]=useState(()=>{try{return migrate(JSON.parse(localStorage.getItem(K))||JSON.parse(localStorage.getItem('ggc-build1')))}catch{return clone(seed)}});const[tab,setTab]=useState(params.get('tab')==='updates'?'updates':'home');const[cloud,setCloud]=useState(CLOUD?'Connecting…':'Local only');const[modal,setModal]=useState(null);const[builderGroupId,setBuilderGroupId]=useState("");const[creatingBuilderGroup,setCreatingBuilderGroup]=useState(false);const[me,setMe]=useState(()=>localStorage.getItem('ggc-me')||'');const[auth,setAuth]=useState(()=>readAuth());const[passwordRecovery,setPasswordRecovery]=useState(false);const[authReady,setAuthReady]=useState(!CLOUD);const[profileReady,setProfileReady]=useState(()=>!CLOUD||!!readAuth());const[activeComp,setActiveComp]=useState(()=>localStorage.getItem('ggc-active-comp')||null);const[editComp,setEditComp]=useState(null);const[editMatchplay,setEditMatchplay]=useState(null);const[leagueCreatedId,setLeagueCreatedId]=useState(null);const[socId,setSocId]=useState(()=>localStorage.getItem('ggc-society')||'default-society');const[hiddenGroups,setHiddenGroups]=useState(()=>{try{return JSON.parse(localStorage.getItem('ggc-hidden-groups')||'[]')}catch{return[]}});const[updateReady,setUpdateReady]=useState(false);const[waitingWorker,setWaitingWorker]=useState(null);const[serverGroupInvites,setServerGroupInvites]=useState([]);const[identityError,setIdentityError]=useState('');const[scorecardRecordReady,setScorecardRecordReady]=useState(false);const[appRecordReadyUser,setAppRecordReadyUser]=useState(null);const appRecordReady=!!auth?.user?.id&&appRecordReadyUser===auth.user.id;const recordSession=useMemo(()=>RECORD_STORE_ENABLED?createAppRecordSession(supabase):null,[auth?.user?.id]);const scorecardRecordStore=recordSession?.store;const scorecardRecordCoordinator=recordSession?.coordinator;const remoteStateRef=useRef(false);const cloudHydratedRef=useRef(!CLOUD);const latestStateRef=useRef(state);const lastConflictNoticeRef=useRef('');const automaticUpdateKeysRef=useRef('');const[clockTick,setClockTick]=useState(0);function setState(update){commitStateUpdate(latestStateRef,dispatchState,update)}function showRecordConflict(result){const key=JSON.stringify(result?.conflictDetails||result?.conflicts||[]);if(lastConflictNoticeRef.current===key)return;lastConflictNoticeRef.current=key;const comp=latestStateRef.current.comps.find(c=>c.id===activeComp),playerId=localStorage.getItem('ggc-me');if(supabase&&comp&&playerId)void supabase.rpc('ggc_publish_automatic_update',{p_group_id:comp.societyId,p_event_key:`scorecard-issue:${playerId}:${Date.now()}`,p_title:'Your scorecard needs attention',p_body:'GGC detected a saving conflict. Open the scorecard and review the highlighted hole before continuing.',p_audience:'member',p_target_player_id:playerId});alert(buildRecordConflictMessage(result))}useEffect(()=>{const id=setInterval(()=>setClockTick(x=>x+1),30000);return()=>clearInterval(id)},[]);
+function App(){const params=new URLSearchParams(location.search),claimToken=params.get('claim')||'';const[state,dispatchState]=useState(()=>{try{return migrate(JSON.parse(localStorage.getItem(K))||JSON.parse(localStorage.getItem('ggc-build1')))}catch{return clone(seed)}});const[tab,setTab]=useState(params.get('tab')==='updates'?'updates':'home');const[cloud,setCloud]=useState(CLOUD?'Connecting…':'Local only');const[modal,setModal]=useState(null);const[builderGroupId,setBuilderGroupId]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('ggc-builder-draft')||'{}').groupId||''}catch{return ''}});const[creatingBuilderGroup,setCreatingBuilderGroup]=useState(false);const[me,setMe]=useState(()=>localStorage.getItem('ggc-me')||'');const[auth,setAuth]=useState(()=>readAuth());const[passwordRecovery,setPasswordRecovery]=useState(false);const[authReady,setAuthReady]=useState(!CLOUD);const[profileReady,setProfileReady]=useState(()=>!CLOUD||!!readAuth());const[activeComp,setActiveComp]=useState(()=>localStorage.getItem('ggc-active-comp')||null);const[editComp,setEditComp]=useState(null);const[editMatchplay,setEditMatchplay]=useState(null);const[leagueCreatedId,setLeagueCreatedId]=useState(null);const[socId,setSocId]=useState(()=>localStorage.getItem('ggc-society')||'default-society');const[hiddenGroups,setHiddenGroups]=useState(()=>{try{return JSON.parse(localStorage.getItem('ggc-hidden-groups')||'[]')}catch{return[]}});const[updateReady,setUpdateReady]=useState(false);const[waitingWorker,setWaitingWorker]=useState(null);const[serverGroupInvites,setServerGroupInvites]=useState([]);const[identityError,setIdentityError]=useState('');const[scorecardRecordReady,setScorecardRecordReady]=useState(false);const[appRecordReadyUser,setAppRecordReadyUser]=useState(null);const appRecordReady=!!auth?.user?.id&&appRecordReadyUser===auth.user.id;const recordSession=useMemo(()=>RECORD_STORE_ENABLED?createAppRecordSession(supabase):null,[auth?.user?.id]);const scorecardRecordStore=recordSession?.store;const scorecardRecordCoordinator=recordSession?.coordinator;const remoteStateRef=useRef(false);const cloudHydratedRef=useRef(!CLOUD);const latestStateRef=useRef(state);const lastConflictNoticeRef=useRef('');const automaticUpdateKeysRef=useRef('');const[clockTick,setClockTick]=useState(0);function setState(update){commitStateUpdate(latestStateRef,dispatchState,update)}function showRecordConflict(result){const key=JSON.stringify(result?.conflictDetails||result?.conflicts||[]);if(lastConflictNoticeRef.current===key)return;lastConflictNoticeRef.current=key;const comp=latestStateRef.current.comps.find(c=>c.id===activeComp),playerId=localStorage.getItem('ggc-me');if(supabase&&comp&&playerId)void supabase.rpc('ggc_publish_automatic_update',{p_group_id:comp.societyId,p_event_key:`scorecard-issue:${playerId}:${Date.now()}`,p_title:'Your scorecard needs attention',p_body:'GGC detected a saving conflict. Open the scorecard and review the highlighted hole before continuing.',p_audience:'member',p_target_player_id:playerId});alert(buildRecordConflictMessage(result))}useEffect(()=>{const id=setInterval(()=>setClockTick(x=>x+1),30000);return()=>clearInterval(id)},[]);
 useEffect(()=>{const manage=event=>{if(!event.detail)return;setEditMatchplay(event.detail);setModal('editmatchplay')};window.addEventListener('ggc-manage-matchplay',manage);return()=>window.removeEventListener('ggc-manage-matchplay',manage)},[]);
 useEffect(()=>{if(!('serviceWorker'in navigator))return;let reg=null;let timer=null;const offer=worker=>{if(worker&&navigator.serviceWorker.controller){setWaitingWorker(worker);setUpdateReady(true)}};const inspect=r=>{reg=r;if(r.waiting)offer(r.waiting);r.addEventListener('updatefound',()=>{const w=r.installing;if(!w)return;w.addEventListener('statechange',()=>{if(w.state==='installed')offer(w)})})};navigator.serviceWorker.ready.then(inspect).catch(()=>{});const check=()=>reg?.update().catch(()=>{});const visible=()=>{if(document.visibilityState==='visible')check()};window.addEventListener('focus',check);document.addEventListener('visibilitychange',visible);timer=setInterval(check,30*60*1000);return()=>{window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',visible);if(timer)clearInterval(timer)}},[]);
 function applyUpdate(){if(!waitingWorker)return;waitingWorker.postMessage({type:'SKIP_WAITING'});let reloaded=false;const reload=()=>{if(reloaded)return;reloaded=true;window.location.reload()};navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});setTimeout(reload,2500)}
@@ -492,7 +494,7 @@ async function useBuilderTemplate(template,setup){
  }
  if(template.family==='league'){
   setSocId(sid);localStorage.setItem('ggc-society',sid);
-  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:template.defaultRounds||10,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[]}));
+  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:setup.roundCount||template.defaultRounds||10,roundCourses:setup.roundCourses,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[]}));
   setModal(null);setTab('leaguecreate');return;
  }
  if(template.family==='interclub'){
@@ -643,6 +645,9 @@ function CompModal({
   onAuthoritativeGroup = null,
 }) {
   const batchDates = !existing ? preset?.batchDates || [] : [];
+  const batchVenueDraftKey = preset?.leagueId && batchDates.length ? `ggc-batch-round-courses-${preset.leagueId}` : null;
+  const [batchRoundCourses,setBatchRoundCourses] = useState(()=>{try{return (batchVenueDraftKey && JSON.parse(sessionStorage.getItem(batchVenueDraftKey)||'null')) || preset?.roundCourses || null}catch{return preset?.roundCourses||null}});
+  useEffect(()=>{if(batchVenueDraftKey && batchRoundCourses)sessionStorage.setItem(batchVenueDraftKey,JSON.stringify(batchRoundCourses))},[batchVenueDraftKey,batchRoundCourses]);
   const batchMode = batchDates.length > 0;
   const [name, setName] = useState(
     existing?.name || preset?.name || preset?.batchBaseName || "",
@@ -683,8 +688,10 @@ function CompModal({
   const [minimumDrivesPerPlayer, setMinimumDrivesPerPlayer] = useState(
     existing?.minimumDrivesPerPlayer ?? 0,
   );
-  const [course, setCourse] = useState(existing?.course || preset?.course || "");
-  const [tee, setTee] = useState(existing?.tee || preset?.tee || "");
+  const [singleCourse, setCourse] = useState(existing?.course || preset?.course || "");
+  const course = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.course || "" : singleCourse;
+  const [singleTee, setTee] = useState(existing?.tee || preset?.tee || "");
+  const tee = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.tee || "" : singleTee;
   const [fee, setFee] = useState(existing?.fee ?? 0);
   const [days, setDays] = useState(existing?.days || 1);
   const [durationChoice, setDurationChoice] = useState(
@@ -774,6 +781,7 @@ function CompModal({
       setMinimumDrivesPerPlayer(d.minimumDrivesPerPlayer ?? minimumDrivesPerPlayer);
       setCourse(d.course ?? course);
       setTee(d.tee ?? tee);
+      setBatchRoundCourses(d.batchRoundCourses ?? batchRoundCourses);
       setFee(d.fee ?? fee);
       setDurationChoice(d.durationChoice ?? durationChoice);
       setCustomDays(d.customDays ?? customDays);
@@ -917,6 +925,7 @@ function CompModal({
       return alert(
         "This format is listed in GGC, but its dedicated scoring workflow is not yet enabled. Choose a verified format for now.",
       );
+    if(batchMode && format === 'eclectic' && batchRoundCourses && !batchRoundCourses.sameCourse && batchRoundCourses.rounds.some(v=>v.course!==course||v.tee!==tee)) return alert('Eclectic requires the same course and tees for every round.');
     if (!course) return alert("Choose a course.");
     if (!tee) return alert("Choose a tee.");
     const duration =
@@ -971,9 +980,10 @@ function CompModal({
     try{roster=competitionCreationRoster(rosterContext,state,{league:selectedLeague,group:chosenSociety,entries:[...new Set([...entrantIds,...(liveExisting?.entries||[]).filter(id=>!initialEntrantIds.current.includes(id))])],pairs,roundGroups,pairingMode,format})}catch(error){return alert(error.message)}
     const selectedCourse = state.courses.find((x) => x.id === course),
       courseSnapshot =
-        buildCourseSnapshot(selectedCourse, tee) ||
-        liveExisting?.courseSnapshot ||
-        null;
+        (batchMode && batchRoundCourses?.rounds[0]?.courseSnapshot) ||
+        (liveExisting?.course === course && liveExisting?.tee === tee ? liveExisting.courseSnapshot : null) ||
+        (preset?.course === course && preset?.tee === tee ? preset.courseSnapshot : null) ||
+        buildCourseSnapshot(selectedCourse, tee) || null;
     if (!courseSnapshot)
       return alert(
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
@@ -1064,6 +1074,9 @@ function CompModal({
           : state.cards;
     let createdComps = [comp];
     if (batchMode) {
+      let venues;
+      try { venues=resolveRoundCourses(batchRoundCourses,batchDates.length,{course,tee,courseSnapshot},state); }
+      catch(error) { return alert(error.message); }
       createdComps = batchDates
         .map((d, i) => {
           const st = new Date(d);
@@ -1072,7 +1085,8 @@ function CompModal({
           return {
             ...comp,
             id: uid(),
-            name: `${name.trim() || "Competition"} (Week ${i + 1})`,
+            ...venues[i],
+            name: `${name.trim() || "Competition"} (${roundLabel(selectedLeague?.builderTemplateId, i)})`,
             starts: st.toISOString(),
             ends: en.toISOString(),
             status: "scheduled",
@@ -1095,6 +1109,7 @@ function CompModal({
         ]),
       ],
       cards: keptCards,
+      leagues: batchMode && batchRoundCourses ? state.leagues.map(l=>l.id===leagueId ? {...l,roundCourses:{sameCourse:batchRoundCourses.sameCourse,rounds:createdComps.map(c=>({course:c.course,tee:c.tee,courseSnapshot:c.courseSnapshot}))},updatedAt:new Date().toISOString()} : l) : state.leagues,
       comps: existing
         ? state.comps.map((q) => (q.id === comp.id ? comp : q))
         : [...state.comps, ...createdComps],
@@ -1118,6 +1133,7 @@ function CompModal({
       ],
     };
     setState(next);
+    if(batchVenueDraftKey)sessionStorage.removeItem(batchVenueDraftKey);
     close();
     onSaved?.({ createdComps, batchMode, leagueId: leagueId || null });
     try {
@@ -1422,6 +1438,8 @@ function CompModal({
           </label>
         </>
       )}
+      {batchMode && batchRoundCourses && <div className="card"><h3>Round courses and tees</h3><RoundCourseFields courses={state.courses} value={batchRoundCourses} onChange={setBatchRoundCourses} templateId={selectedLeague?.builderTemplateId} fixedCount /></div>}
+      {!(batchMode && batchRoundCourses) && <>
       <label>
         Course
         <select
@@ -1454,6 +1472,7 @@ function CompModal({
             ))}
         </select>
       </label>
+      </>}
       <label>
         Holes
         <select

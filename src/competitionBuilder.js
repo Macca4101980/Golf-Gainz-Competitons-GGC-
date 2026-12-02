@@ -1,3 +1,4 @@
+import {resolveRoundCourses} from './roundCourses.js';
 export const BUILDER_AUDIENCES = Object.freeze([
   { id: "individual", label: "Individual golfers", detail: "One golfer, one score." },
   { id: "pairs", label: "Pairs", detail: "Teams of two golfers." },
@@ -363,7 +364,7 @@ export function builderRosterCounts(target, entrants, invitees) {
   };
 }
 
-export function validateBuilderSetup({ template, entrantIds = [], courseId, teeName, state, teamAssignments = [], audience, format } = {}) {
+export function validateBuilderSetup({ template, entrantIds = [], courseId, teeName, state, teamAssignments = [], audience, format, roundCourses } = {}) {
   const issues = [];
   if (!template) return [{ level: "red", code: "template", message: "Choose a competition template." }];
   const count = new Set(entrantIds).size;
@@ -376,7 +377,7 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
   }
   if (rule.multiple && count >= (rule.min || 1) && count % rule.multiple !== 0)
     issues.push({ level: "amber", code: "entrants-multiple", message: `This format works in groups of ${rule.multiple}. GGC will leave one golfer unassigned until another is added.` });
-  if (audience && !builderScoringFormats(audience).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event" && template.family !== "interclub")
+  if (template.id !== "winter-league-farthingstone" && audience && !builderScoringFormats(audience).some((item) => item.id === format) && template.family !== "matchplay" && template.family !== "team-event" && template.family !== "interclub")
     issues.push({ level: "red", code: "format", message: "Choose a supported scoring format for these entrants." });
   const grouped = teamAssignments.length > 0 && Array.isArray(teamAssignments[0]);
   const bracketSize = grouped ? teamAssignments.length : count;
@@ -403,7 +404,9 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
       issues.push({ level: "red", code: "foursomes-side-size", message: "Choose exactly 10 golfers per side for five Foursomes matches." });
   }
   if(template.family==='interclub'&&(teamAssignments.length<2||teamAssignments.length>16||teamAssignments.some(ids=>!Array.isArray(ids)||ids.length!==template.squadSize)))issues.push({level:'red',code:'club-squads',message:`Choose 2 to 16 complete squads of ${template.squadSize} golfers.`});
-  const course = (state?.courses || []).find((item) => item.id === courseId);
+  if(roundCourses)try{resolveRoundCourses(roundCourses,roundCourses.rounds.length,null,state)}catch(error){issues.push({level:'red',code:'round-venue',message:error.message})}
+  const snapshot=roundCourses?.rounds?.[0]?.courseSnapshot;
+  const course = (state?.courses || []).find((item) => item.id === courseId) || (snapshot && snapshot.id===courseId?{id:snapshot.id,tees:[snapshot.tee]}:null);
   const tee = course?.tees?.find((item) => item.name === teeName || item.id === teeName);
   if (!courseId) issues.push({ level: "red", code: "course", message: "Choose or add the golf course before creating the competition." });
   else if (!course) issues.push({ level: "red", code: "course-missing", message: "The selected course is no longer available." });

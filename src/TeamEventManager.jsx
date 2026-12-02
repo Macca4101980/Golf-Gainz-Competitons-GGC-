@@ -1,3 +1,4 @@
+import {CourseTeeFields} from './RoundCourseFields.jsx';
 import React, { useState } from "react";
 import { TEAM_SESSION_FORMATS, teamEventSessionDraft } from "./teamEvent.js";
 
@@ -9,7 +10,7 @@ export default function TeamEventManager({ record, state, onSave }) {
   const [names, setNames] = useState(() => record.teamEvent.sides.map(side => side.name));
   const [sessions, setSessions] = useState(() => record.teamEvent.sessions.map(session => {
     const { A, B, locked } = teamEventSessionDraft(record, session.id, state);
-    return { id: session.id, name: session.name, locked,
+    return { id: session.id, name: session.name, locked,course:session.course||record.course,tee:session.tee||record.tee,courseSnapshot:session.courseSnapshot||record.courseSnapshot,
       formatId: formats.find(format => format.format === session.format)?.id || "fourball",
       lineups: { A, B } };
   }));
@@ -50,7 +51,7 @@ export default function TeamEventManager({ record, state, onSave }) {
   return <div className="teamEventManager">
     <p className="muted">Choose the golfers for each match. Anyone left out rests that session. Publishing opens its scorecards.</p>
     <fieldset disabled={pending}>
-      <fieldset disabled={venueLocked}><legend>Fixture venue</legend><label>Course<select value={courseId} onChange={e=>{setCourseId(e.target.value);setTeeName('')}}>{state.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Tees<select value={teeName} onChange={e=>setTeeName(e.target.value)}><option value="">Choose tees</option>{state.courses.find(c=>c.id===courseId)?.tees.map(t=><option key={t.name} value={t.name}>{t.name}</option>)}</select></label></fieldset>
+      <fieldset disabled={venueLocked}><legend>Fixture venue</legend><label>Course<select value={courseId} onChange={e=>{setCourseId(e.target.value);setTeeName('');setSessions(previous=>previous.map(s=>({...s,course:e.target.value,tee:'',courseSnapshot:null})))}}>{state.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Tees<select value={teeName} onChange={e=>{setTeeName(e.target.value);setSessions(previous=>previous.map(s=>({...s,course:courseId,tee:e.target.value,courseSnapshot:null})))}}><option value="">Choose tees</option>{state.courses.find(c=>c.id===courseId)?.tees.map(t=><option key={t.name} value={t.name}>{t.name}</option>)}</select></label></fieldset>
       {names.map((name, index) => <label key={index}>Side {sideKeys[index]} name
         <input value={name} onChange={event => setNames(previous => previous.map((value, i) => i === index ? event.target.value : value))} />
       </label>)}
@@ -61,6 +62,7 @@ export default function TeamEventManager({ record, state, onSave }) {
           {!session.locked && <button type="button" className="mini secondary" disabled={sessions.length === 1} onClick={() => setSessions(previous => previous.filter(item => item.id !== session.id))}>Remove draft session</button>}
         </div>
         {!session.locked && <>
+          <CourseTeeFields courses={state.courses} value={session} label="Session course" onChange={venue=>update(session.id,item=>({...item,...venue,courseSnapshot:null}))} />
           <label>Session name<input value={session.name} onChange={event => update(session.id, item => ({ ...item, name: event.target.value }))} /></label>
           <label>Match format<select value={session.formatId} onChange={event => {
             const formatId = event.target.value;

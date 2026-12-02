@@ -1,5 +1,6 @@
+import {FORMAT_RULES} from './scoring.js';
 import InterClubRosterEditor from './InterClubRosterEditor.jsx';
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Download, Info, Shuffle, Star, X } from "lucide-react";
 import {
   BUILDER_AUDIENCES,
@@ -18,6 +19,10 @@ import {
   validateBuilderSetup,
 } from "./competitionBuilder.js";
 import { plannedTeamEventMatchCount } from "./teamEvent.js";
+
+import RoundCourseFields from './RoundCourseFields.jsx';
+import { resizeRoundCourses, roundLabel, resolveRoundCourses, snapshotRoundConfig } from './roundCourses.js';
+import { teamEventSessionPlan } from './teamEvent.js';
 
 const labels = (items, id) => items.find((item) => item.id === id)?.label || "Not chosen";
 
@@ -98,27 +103,30 @@ export default function CompetitionBuilder({
   courseManager,
   onClose,
 }) {
-  const [step, setStep] = useState(-1);
-  const [answers, setAnswers] = useState({ audience: "", style: "", structure: "" });
-  const [questionHistory, setQuestionHistory] = useState([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [draft] = useState(() => { try { const d = JSON.parse(sessionStorage.getItem('ggc-builder-draft') || '{}'); return d.groupId === groupId ? d : {}; } catch { return {}; } });
+  const [step, setStep] = useState(draft.step ?? -1);
+  const [answers, setAnswers] = useState(draft.answers ?? { audience: "", style: "", structure: "" });
+  const [questionHistory, setQuestionHistory] = useState(draft.questionHistory ?? []);
+  const [selectedId, setSelectedId] = useState(draft.selectedId ?? "");
   const [infoId, setInfoId] = useState("");
-  const [name, setName] = useState("");
-  const [format, setFormat] = useState("");
-  const [entrantIds, setEntrantIds] = useState([]);
-  const [target, setTarget] = useState("");
-  const [inviteGroupId, setInviteGroupId] = useState("");
-  const [inviteIds, setInviteIds] = useState([]);
-  const [fillPlaceholders, setFillPlaceholders] = useState(false);
-  const [placeholderPrefix] = useState(() => `unclaimed-${crypto.randomUUID()}`);
+  const [name, setName] = useState(draft.name ?? "");
+  const [format, setFormat] = useState(draft.format ?? "");
+  const [entrantIds, setEntrantIds] = useState(draft.entrantIds ?? []);
+  const [target, setTarget] = useState(draft.target ?? "");
+  const [inviteGroupId, setInviteGroupId] = useState(draft.inviteGroupId ?? "");
+  const [inviteIds, setInviteIds] = useState(draft.inviteIds ?? []);
+  const [fillPlaceholders, setFillPlaceholders] = useState(draft.fillPlaceholders ?? false);
+  const [placeholderPrefix] = useState(() => draft.placeholderPrefix || `unclaimed-${crypto.randomUUID()}`);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [setupError, setSetupError] = useState("");
-  const [courseId, setCourseId] = useState("");
-  const [teeName, setTeeName] = useState("");
-  const [assignments, setAssignments] = useState([]);
-  const [clubNames,setClubNames]=useState([]);
+  const [courseId, setCourseId] = useState(draft.courseId ?? "");
+  const [teeName, setTeeName] = useState(draft.teeName ?? "");
+  const [assignments, setAssignments] = useState(draft.assignments ?? []);
+  const [clubNames,setClubNames]=useState(draft.clubNames ?? []);
   const [showCourses, setShowCourses] = useState(false);
+  const [roundCourses, setRoundCourses] = useState(draft.roundCourses || { sameCourse: true, rounds: [{}] });
+
   const society = groups.find((group) => group.id === groupId);
   const groupFavourites = society?.competitionBuilderFavourites || [];
   const allFavourites = [...new Set([...personalFavourites, ...groupFavourites])];
@@ -147,9 +155,10 @@ export default function CompetitionBuilder({
     `${placeholderPrefix}-${groupId}-${index + 1}`), [placeholderCount, placeholderPrefix, groupId]);
   const plannedEntrantIds = [...entrantIds, ...placeholderIds];
   const selectedCourse = (state.courses || []).find((course) => course.id === courseId);
-  const [groupSize, setGroupSize] = useState(4);
-  const [legs,setLegs]=useState(1);
-  const scoringFormats = builderScoringFormats(answers.audience);
+  const [groupSize, setGroupSize] = useState(draft.groupSize ?? 4);
+  const [legs,setLegs]=useState(draft.legs ?? 1);
+  useEffect(() => { sessionStorage.setItem('ggc-builder-draft', JSON.stringify({groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,placeholderPrefix,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs})); }, [groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs]);
+  const scoringFormats = template?.id === 'winter-league-farthingstone' ? [{id:'stableford',label:'Individual Stableford · pairs Better Ball'}] : builderScoringFormats(answers.audience);
   const teamSize = template?.squadSize || (answers.audience === "groups" ? groupSize : 2);
   const plannedAssignments = useMemo(() => placeholderIds.length
     ? (()=>{const ids=assignments.flatMap(item=>Array.isArray(item)?item:[item.playerId]);return ids.length===plannedEntrantIds.length&&plannedEntrantIds.every(id=>ids.includes(id))?assignments:allocate(plannedEntrantIds)})()
@@ -164,15 +173,21 @@ export default function CompetitionBuilder({
     if (answers.audience === "individual") return [];
     return automaticAssignments(ids, { size });
   }
+  const multiVenue = template?.family === 'league' || (template?.family === 'team-event' && teamEventSessionPlan(template.id).length > 1);
+  const sessionLabels = template?.family === 'team-event' ? teamEventSessionPlan(template.id).map(s => s.name) : null;
+  const firstVenue = multiVenue ? roundCourses.rounds[0] : {course:courseId,tee:teeName};
+  let venueIssue = '';
+  if (multiVenue) try { resolveRoundCourses(roundCourses, roundCourses.rounds.length, null, state); } catch (e) { venueIssue = e.message; }
   const validation = validateBuilderSetup({
     template,
     entrantIds: plannedEntrantIds,
-    courseId,
-    teeName,
+    courseId: firstVenue?.course,
+    teeName: firstVenue?.tee,
     state,
     teamAssignments: answers.audience === "individual" ? [] : plannedAssignments,
     audience: answers.audience,
     format,
+    roundCourses:multiVenue?roundCourses:null,
   });
   const blocked = saving || !validTarget || tooManySelected || placeholderLimitExceeded || !society || validation.some((issue) => issue.level === "red");
   const stage = [1, 1, 1, 2, 3, 3, 4][step] || 1;
@@ -194,10 +209,12 @@ export default function CompetitionBuilder({
     else onClose();
   }
   function chooseTemplate(id) {
+    if(id === selectedId) { setStep(4); return; }
     const chosen = COMPETITION_TEMPLATES.find((item) => item.id === id);
     setSelectedId(id);
+    setRoundCourses({sameCourse:true,rounds:resizeRoundCourses([],chosen?.family === "team-event" ? teamEventSessionPlan(id).length : chosen?.defaultRounds || 1,{course:courseId,tee:teeName})});
     setName(chosen?.name || "");
-    const chosenFormat = scoringFormats.some((item) => item.id === chosen?.defaultFormat)
+    const chosenFormat = chosen?.id === 'winter-league-farthingstone' ? 'stableford' : scoringFormats.some((item) => item.id === chosen?.defaultFormat)
       ? chosen.defaultFormat
       : scoringFormats[0]?.id || chosen?.defaultFormat || "stableford";
     setFormat(chosenFormat);
@@ -229,8 +246,11 @@ export default function CompetitionBuilder({
       await onUseTemplate(template, {legs,clubNames,
         name: name || template.name, societyId: society.id, audience: answers.audience,
         structure: chosenAnswers.structure, style: chosenAnswers.style, entrantIds: plannedEntrantIds,
-        courseId, teeName, format, assignments: plannedAssignments, placeholderIds, inviteIds: invitees,
+        courseId: firstVenue?.course || courseId, teeName: firstVenue?.tee || teeName,
+        ...(multiVenue ? {roundCourses:snapshotRoundConfig(roundCourses,roundCourses.rounds.length,null,state),roundCount:roundCourses.rounds.length} : {}),
+        format, assignments: plannedAssignments, placeholderIds, inviteIds: invitees,
       });
+      sessionStorage.removeItem('ggc-builder-draft');
     } catch (error) {
       setSetupError(error?.message || "Could not finish this setup. Try again.");
     } finally {
@@ -265,18 +285,28 @@ export default function CompetitionBuilder({
     best1: "The best individual Stableford score on each hole counts.",
     best2: "The best two individual Stableford scores on each hole count.",
     best3: "The best three individual Stableford scores on each hole count.",
+    "cha-cha-cha": "Count the best 1, then 2, then 3 Stableford scores, repeating every three holes. Highest total wins.",
+    "irish-fourball": "Count best 1 on holes 1–6, best 2 on 7–12, best 3 on 13–17 and all 4 on 18. Highest points wins.",
+    bowmaker: "Count the best two Stableford scores on each hole. Highest total wins.",
+    alliance: "Count the best two Stableford scores on each hole. Highest total wins.",
+    "yellow-ball": "Rotate the yellow ball through the team each hole; its points plus the best other score count. Highest total wins.",
   };
   const fixedFormat = template && ["matchplay", "team-event", "interclub"].includes(template.family);
   const currentContext = template ? [
     ["Competition name", name || template.name],
     ["Competition structure", structureLabel],
-    ["Scoring", fixedFormat || template.id === "winter-league-farthingstone" ? template.overview : (scoringFormats.find(item => item.id === format)?.label || format || "Not selected") + (scoringDescriptions[format] ? " — " + scoringDescriptions[format] : ". See the format rules at final setup.")],
+    ["Scoring", fixedFormat || template.id === "winter-league-farthingstone" ? template.overview : (scoringFormats.find(item => item.id === format)?.label || format || "Not selected") + (scoringDescriptions[format] ? " — " + scoringDescriptions[format] : "") + " " + (FORMAT_RULES[format]?.result || "")],
     ["Entrants", roster.members + " selected; " + (validTarget ? targetCount + " planned" : "planned field not confirmed") + (invitees.length ? "; " + invitees.length + " pending invitations" : "") + (placeholderCount ? "; " + placeholderCount + " placeholders" : "")],
     ["Teams", template.entrantRule?.sides ? sideA + " v " + sideB + " currently allocated" : answers.audience === "individual" ? "Individual golfers" : teamSize + " golfers per team; " + plannedAssignments.length + " currently allocated teams (including incomplete teams)" + (validTarget && targetCount % teamSize === 0 ? "; " + targetCount / teamSize + " full teams planned" : "")],
     ...(template.id === "inter-club-season" ? [["Fixtures", legs === 2 ? "Home and away" : "Play each club once"]] : []),
-    ["Course and tees", (selectedCourse?.name || "Course not selected") + " / " + (teeName || "Tees not selected")],
-    ["Handicaps", format === "gross-stroke" && !fixedFormat ? "Gross scoring: no handicap deduction." : "Calculated from the applicable format and course; any configurable allowance is confirmed during final setup."],
-    ...(template.family === "league" ? [["Overall standings", template.overview + " Default events: " + (template.defaultRounds || "to be configured") + ". Final counting and qualification rules are confirmed in later setup."]] : []),
+    ...(multiVenue ? [["Scheduled rounds", String(roundCourses.rounds.length)], ["Venues", roundCourses.sameCourse ? "All rounds at the same course and tees" : "Individual courses and tees"],
+      ...roundCourses.rounds.map((r,i) => { const v=roundCourses.sameCourse?roundCourses.rounds[0]:r; return [sessionLabels?.[i] || roundLabel(template.id,i), ((state.courses||[]).find(c=>c.id===v?.course)?.name || v?.courseSnapshot?.name || 'Course not selected') + " / " + (v?.tee || "Tees not selected")]; }),
+      ["Round handicaps", "Each round uses its own saved Course Rating, Slope, pars and stroke indexes with the selected format allowance. Venue changes do not change scoring or overall aggregation."]]
+      : [["Course and tees", (selectedCourse?.name || "Course not selected") + " / " + (teeName || "Tees not selected")]]),
+    ["Handicaps", format === "gross-stroke" && !fixedFormat ? "Gross scoring: no handicap deduction." : template.id === 'winter-league-farthingstone' ? "90% starting allowance; team cuts split equally and carried forward. Each round uses its own course and tees." : fixedFormat ? "Match allowances use the selected session/fixture format, with shots relative to the lowest applicable handicap. Confirm the handicap basis in final setup." : `Course Handicap uses Handicap Index × Slope / 113 plus Course Rating minus par. The format's default allowance is ${FORMAT_RULES[format]?.defaultAllowance ?? 95}%; shared-ball formats use their team calculation. Review adjustable allowances in final setup.`],
+    ...(template.family === "league" ? [["Overall standings", template.overview + " Default events: " + (roundCourses.rounds.length || "to be configured") + ". Final counting and qualification rules are confirmed in later setup."]] : []),
+    ["Still to configure", validation.filter(i=>i.level === 'red').map(i=>i.message).join(' ') || (template.family === 'league' ? 'Review schedule, counting rounds, cuts, playoffs and prizes in final league setup.' : 'Review final competition settings before launch.')],
+    ...(['matchplay','interclub'].includes(template.family) ? [["Fixture venues", "Choose the venue and tees for each fixture in its competition setup; brackets and opponents determine the fixture list."]] : []),
   ] : [];
 
   return (
@@ -331,11 +361,11 @@ export default function CompetitionBuilder({
         <section className="builderPersonalise">
           <p className="builderEyebrow">PERSONALISE</p><h2>Players and teams</h2>
           <label>Competition name<input value={name} onChange={(event) => setName(event.target.value)} /></label>
-          {template.family !== "matchplay" && template.family !== "team-event" && <div style={{display:"grid",gap:6}}><label htmlFor="builder-scoring-format">Scoring format</label><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 44px",gap:8,alignItems:"center"}}>
+          {!fixedFormat && <div style={{display:"grid",gap:6}}><label htmlFor="builder-scoring-format">Scoring format</label><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 44px",gap:8,alignItems:"center"}}>
             <select id="builder-scoring-format" value={format} onChange={(event) => setFormat(event.target.value)}>
               {scoringFormats.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select><button type="button" className="secondary" style={{width:44,minHeight:44,padding:0,color:"var(--green)",display:"grid",placeItems:"center"}} aria-label={`Information about ${scoringFormats.find(item=>item.id===format)?.label || template.name} and current competition setup`} onClick={() => setInfoId(template.id)}><Info size={22}/></button></div><button type="button" className="textbtn" style={{justifySelf:"end",fontSize:12}} onClick={() => setInfoId(template.id)}>FORMAT & COMPETITION RULES</button></div>}
-          {["matchplay","team-event"].includes(template.family) && <button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>}
+          {fixedFormat && <button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>}
           {answers.audience === "groups" && <label>Golfers per team
             <select value={groupSize} onChange={(event) => {
               const size = Number(event.target.value);
@@ -387,18 +417,22 @@ export default function CompetitionBuilder({
         <section className="builderCourseStep">
           <p className="builderEyebrow">COURSE & TEES</p><h2>Choose where you’re playing</h2><button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>
           <p className="muted">GGC saves a complete copy of the course and tee with the competition so later library changes cannot alter scoring.</p>
+          {multiVenue ? <RoundCourseFields courses={state.courses || []} value={roundCourses} onChange={setRoundCourses} templateId={template.id} fixedCount={template.family === 'team-event'} labels={sessionLabels} /> : <>
           <label>Golf course<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setTeeName(""); }}><option value="">Choose a course</option>{(state.courses || []).map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
           <label>Tees<select value={teeName} onChange={(event) => setTeeName(event.target.value)} disabled={!selectedCourse}><option value="">Choose tees</option>{(selectedCourse?.tees || []).map((tee) => <option value={tee.name} key={tee.id || tee.name}>{tee.name}{tee.rating ? ` · CR ${tee.rating} / ${tee.slope}` : ""}</option>)}</select></label>
+          </>}
+          {venueIssue && <p role="alert">{venueIssue}</p>}
           <button className="secondary" onClick={() => setShowCourses(!showCourses)}>{showCourses ? "CLOSE COURSE MANAGEMENT" : "ADD / MANAGE COURSES & TEES"}</button>
           {showCourses && <div className="builderCourseManager">{courseManager}</div>}
-          <button className="primary" onClick={() => setStep(6)}>REVIEW SETUP <ChevronRight /></button>
+          <button className="primary" disabled={multiVenue && !!venueIssue} onClick={() => setStep(6)}>REVIEW SETUP <ChevronRight /></button>
         </section>
       )}
 
       {step === 6 && template && (
         <section className="builderReview">
           <p className="builderEyebrow">PREVIEW</p><h2>Review before creating</h2>
-          <article className="builderPreviewCard"><small>{structureLabel}</small><h3>{name || template.name}</h3><p>{template.summary}</p><dl><div><dt>Creating in</dt><dd>{society?.name || "Choose a group"}</dd></div><div><dt>Entrants</dt><dd>{plannedEntrantIds.length}</dd></div>{template.family !== "matchplay" && template.family !== "team-event" && <div><dt>Scoring</dt><dd>{scoringFormats.find((item) => item.id === format)?.label || format}</dd></div>}{placeholderCount > 0 && <div><dt>New placeholders</dt><dd>{placeholderCount}</dd></div>}{invitees.length > 0 && <div><dt>Group invites</dt><dd>{invitees.map((id) => inviteable.get(id).name).join(", ")}</dd></div>}<div><dt>Course</dt><dd>{selectedCourse?.name || "Not selected"}</dd></div><div><dt>Tees</dt><dd>{teeName || "Not selected"}</dd></div><div><dt>Handicaps</dt><dd>Automatic</dd></div>{template.entrantRule?.sides && <div><dt>Side sizes</dt><dd>{sideA} v {sideB}</dd></div>}
+          {multiVenue && <div className="card"><h3>{roundCourses.rounds.length} scheduled {sessionLabels ? 'sessions' : 'rounds'}</h3>{currentContext.filter(([label])=>label==='Venues'||sessionLabels?.includes(label)||roundCourses.rounds.some((_,i)=>roundLabel(template.id,i)===label)).map(([label,value])=><p key={label}><b>{label}</b>: {value}</p>)}</div>}
+          <article className="builderPreviewCard"><small>{structureLabel}</small><h3>{name || template.name}</h3><p>{template.summary}</p><dl><div><dt>Creating in</dt><dd>{society?.name || "Choose a group"}</dd></div><div><dt>Entrants</dt><dd>{plannedEntrantIds.length}</dd></div>{template.family !== "matchplay" && template.family !== "team-event" && <div><dt>Scoring</dt><dd>{scoringFormats.find((item) => item.id === format)?.label || format}</dd></div>}{placeholderCount > 0 && <div><dt>New placeholders</dt><dd>{placeholderCount}</dd></div>}{invitees.length > 0 && <div><dt>Group invites</dt><dd>{invitees.map((id) => inviteable.get(id).name).join(", ")}</dd></div>}<div><dt>Course</dt><dd>{(multiVenue ? (state.courses||[]).find(c=>c.id===firstVenue?.course)?.name : selectedCourse?.name) || "Not selected"}</dd></div><div><dt>Tees</dt><dd>{(multiVenue ? firstVenue?.tee : teeName) || "Not selected"}</dd></div><div><dt>Handicaps</dt><dd>Automatic</dd></div>{template.entrantRule?.sides && <div><dt>Side sizes</dt><dd>{sideA} v {sideB}</dd></div>}
             {chosenAnswers.structure === "round-robin" && <div><dt>Fixtures per leg</dt><dd>{entrantCount * (entrantCount - 1) / 2}</dd></div>}
             {chosenAnswers.structure === "knockout" && entrantCount >= 2 && <div><dt>Bracket</dt><dd>{entrantCount - 1} matches · {2 ** Math.ceil(Math.log2(entrantCount)) - entrantCount} byes</dd></div>}
             {chosenAnswers.structure === "group-stage" && <div><dt>Stages</dt><dd>Group matches → Knockout</dd></div>}

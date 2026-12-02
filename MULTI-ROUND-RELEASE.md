@@ -29,4 +29,13 @@ Recovery branch: `recovery/production-before-multi-round-2026-12-02`.
 
 ## Release gate
 
-Authenticated isolated cloud save/reopen and two-session verification still require a signed-in test account. Use only the disposable GGC E2E Test group. Do not promote to live production until these checks pass. No production database writes or migrations were performed during development.
+Authenticated cloud verification passed on the isolated test project using the disposable GGC E2E Test group and the exact application source in commit 2b7683e24aa716c0ee029d09b419ba6c564ba448.
+
+- Created a four-round Tour through the complete cloud flow: QA Par 72 / Green (72 / 113), Northampton / Green (68.7 / 125), Northampton Harlestone / White (71.4 / 133), Northampton Harlestone / Yellow (70.4 / 127).
+- A second authenticated browser tab received all four competitions and their individual venues.
+- Kept both tabs open, edited Round 1 from Session A and Round 2 from Session B, then saved both. Both edits and all course/tee selections survived full refresh in both sessions; cloud status returned to checked and synced.
+- Reopened the saved multi-venue league in Results and confirmed its standings structure retained all eligible rounds.
+- These checks exercised two application instances signed into the same test account, editing different competition records. They did not simulate two distinct users overwriting the same hole.
+- This release-note update changes documentation only; the verified application code remains identical.
+
+No production database writes or migrations were performed during development or cloud testing. Existing live records were not edited. Physical iPhone/Safari verification remains a limitation; responsive layout was checked in Chrome.

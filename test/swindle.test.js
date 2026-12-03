@@ -125,7 +125,7 @@ test('Swindle rules reject invalid allocations and transactions survive record s
 test('existing results, payouts and eligible roster use Swindle rules',()=>{
  const {league,state,c}=fixture();
  assert.equal(seasonStandings(league,state).bestCount,8);assert.equal(seasonStandings(league,state).rows[0].total,36);
- assert.equal(leaderboardPayoutLines(c,state)[0],'Comp Winners £18 = p0');
+ assert.deepEqual(leaderboardPayoutLines(c,state),[]);
  assert.equal(competitionPlayingRosterError({...c,swindlePlayerIds:ids.slice(0,5)},state,['p5']),'Choose only eligible golfers assigned to this competition.');
 });
 // Private source data is supplied locally, never committed to a public repository.

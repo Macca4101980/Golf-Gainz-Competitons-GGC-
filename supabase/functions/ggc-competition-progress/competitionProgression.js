@@ -8,7 +8,7 @@ import {publicVisibility} from './resultVisibility.js';
 // and their cards, owner IDs, locked handicaps and results are never rewritten.
 export function progressBuilderCompetitions(source,now=new Date()){
  let state=source;const at=now.toISOString();
- const seasons=(state.leagues||[]).filter(l=>l.seasonRules&&l.builderTemplateId);
+ const seasons=(state.leagues||[]).filter(l=>l.seasonRules&&l.builderTemplateId&&!l.historicalSwindle);
  const ids=new Set(seasons.map(l=>l.id));
  const comps=state.comps.map(c=>ids.has(c.leagueId)&&!['draft','cancelled','deleted','completed'].includes(c.status)&&Number.isFinite(Date.parse(c.ends))&&Date.parse(c.ends)<=+now?{...c,status:'completed',updatedAt:at}:c);
  if(comps.some((c,i)=>c!==state.comps[i]))state={...state,comps};

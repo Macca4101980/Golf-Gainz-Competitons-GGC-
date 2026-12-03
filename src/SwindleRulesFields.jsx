@@ -1,0 +1,16 @@
+import React from 'react';
+import {swindleRules} from './swindleRules.js';
+export default function SwindleRulesFields({value,onChange,disabled=false}){
+ const r=swindleRules({swindleRules:value});
+ const change=(key,value)=>onChange({...r,[key]:value});
+ const fields=[['bestCount','Best scores counting in each table'],['minAppearances','Appearances for celebration eligibility'],['minPlayers','Minimum attendance'],['maxMembers','Maximum members per event'],['maxGuests','Maximum guests per event'],['guestDeduction','Guest shots deducted'],['allowance','Starting handicap allowance (%)'],['winnerCut','Overall winner cut'],['clearWinnerCut','Clear winner cut'],['clearMargin','Points clear for larger cut'],['nineCut','Front/back winner cut'],['lowestIncrease','Lowest scorer shots back'],['lowScore','Low-score threshold (points)'],['lowIncrease','Low-score shots back'],['nearestPinHole','Nearest-pin hole']];
+ const money=[['entryPence','Regular entry'],['firstEntryPence','First entry (total)'],['seasonPence','Season contribution per visit'],['holeInOnePence','Hole-in-one contribution per visit'],['joiningPence','Joining contribution on first visit'],['charityPence','Charity contribution on first visit'],['blobPence','Fine per zero-point hole']];
+ return <fieldset disabled={disabled}><p>One prize and one associated cut per golfer. Guest adjustments do not carry forward. Countback uses the last 9, 6, 3 and 1 holes overall, or last 6, 3 and 1 within a nine. Identical countback requires an organiser decision.</p>
+ <div className="grid">{fields.map(([key,label])=><label key={key}>{label}<input type="number" min="0" step="1" value={r[key]} onChange={e=>change(key,Number(e.target.value))}/></label>)}</div>
+ <label>Tied results<select value={r.tiePolicy} onChange={e=>change('tiePolicy',e.target.value)}><option value="countback">Countback; organiser decides unresolved ties</option><option value="share">Share cash and apply adjustments to all tied golfers</option></select></label>
+ <label>Overlapping prizes<select value={r.prizeOverlap} onChange={e=>change('prizeOverlap',e.target.value)}><option value="pass-down">Pass to next eligible golfer</option><option value="unawarded">Leave overlapping prize unawarded</option></select></label>
+ <label>Equal front/back prizes<select value={r.ninePriority} onChange={e=>change('ninePriority',e.target.value)}><option value="front">Award front first</option><option value="back">Award back first</option></select></label>
+ <label>Lowest scorer also at/below threshold<select value={r.recoveryOverlap} onChange={e=>change('recoveryOverlap',e.target.value)}><option value="largest">Only the larger increase</option><option value="add">Add both increases</option></select></label>
+ <details><summary>Fees and funds</summary><div className="grid">{money.map(([key,label])=><label key={key}>{label} (£)<input type="number" min="0" step="0.01" value={r[key]/100} onChange={e=>change(key,Math.round(Number(e.target.value)*100))}/></label>)}{['overall','front','back'].map(category=><label key={category}>{category} prize share (%)<input type="number" min="0" max="100" value={r[category+'Percent']} onChange={e=>change(category+'Percent',Number(e.target.value))}/></label>)}</div></details>
+ </fieldset>;
+}

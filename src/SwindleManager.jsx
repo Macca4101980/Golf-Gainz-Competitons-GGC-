@@ -1,0 +1,28 @@
+import React,{useEffect,useState} from 'react';
+import SwindleRulesFields from './SwindleRulesFields.jsx';
+import {swindleRules,validateSwindleRules} from './swindleRules.js';
+import {swindleCompetitions,swindleHistory,swindleStarted,swindleDraw} from './swindle.js';
+
+export default function SwindleManager({league,state,disabled,onSaveLeague,onSaveCompetition}){
+ const [draft,setDraft]=useState(()=>swindleRules(league)),[error,setError]=useState('');
+ const comps=swindleCompetitions(league,state),[compId,setCompId]=useState(comps[0]?.id||'');
+ const c=comps.find(c=>c.id===compId),[ids,setIds]=useState([]),[guests,setGuests]=useState([]);
+ useEffect(()=>{setIds(c?.swindlePlayerIds||league.memberIds||[]);setGuests(c?.swindleGuestIds||[])},[c?.id,c?.swindlePlayerIds,c?.swindleGuestIds]);
+ const history=swindleHistory(league,state),event=history.events.find(e=>e.competition.id===c?.id),locked=comps.some(c=>swindleStarted(c,state)),eventLocked=c&&swindleStarted(c,state);
+ const name=id=>state.players.find(p=>p.id===id)?.name||'Golfer';
+ const candidates=[...new Set([...(league.memberIds||[]),...(state.societies.find(g=>g.id===league.societyId)?.members||[]),...ids])];
+ function attempt(fn){try{fn();setError('')}catch(e){setError(e.message)}}
+ function saveRules(){attempt(()=>{const rules=validateSwindleRules(draft);onSaveLeague(l=>({...l,swindleRules:rules,oomSettings:{...l.oomSettings,mode:'stableford-total',bestCount:rules.bestCount},handicapSettings:{...l.handicapSettings,allowance:rules.allowance}}))})}
+ return <section className="card"><h3>SWINDLE RULES & EVENT MANAGEMENT</h3><details><summary>Scoring, handicaps and money rules</summary><SwindleRulesFields value={draft} onChange={setDraft} disabled={disabled||locked}/><button className="primary" disabled={disabled||locked} onClick={saveRules}>SAVE SWINDLE RULES</button>{locked&&<p>Rules are locked after scoring starts, preserving the season’s handicap and financial history.</p>}</details>
+ <details><summary>Celebration attendance concessions</summary><p>Allow the captain or an approved member to attend the celebration without changing their scores or season points.</p>{(league.memberIds||[]).map(id=><label className="check" key={id}><input type="checkbox" disabled={disabled} checked={(league.swindleCelebrationExemptIds||[]).includes(id)} onChange={e=>{const checked=e.target.checked;onSaveLeague(l=>({...l,swindleCelebrationExemptIds:checked?[...new Set([...(l.swindleCelebrationExemptIds||[]),id])]:(l.swindleCelebrationExemptIds||[]).filter(v=>v!==id)}))}}/>{name(id)}</label>)}</details>
+ <label>Event<select value={compId} onChange={e=>setCompId(e.target.value)}><option value="">Choose event</option>{comps.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+ {c&&<><fieldset disabled={disabled||eventLocked}><legend>Attendance and guests</legend><p>Select who is turning up, then draw the playing groups. The captain is the first golfer drawn into each group and books its tee time.</p>{candidates.map(id=><div className="grid" key={id}><label className="check"><input type="checkbox" checked={ids.includes(id)} onChange={e=>{setIds(e.target.checked?[...ids,id]:ids.filter(v=>v!==id));if(!e.target.checked)setGuests(guests.filter(v=>v!==id))}}/>{name(id)}</label><label className="check"><input type="checkbox" checked={guests.includes(id)} disabled={!ids.includes(id)} onChange={e=>setGuests(e.target.checked?[...guests,id]:guests.filter(v=>v!==id))}/>Guest (course handicap less {swindleRules(league).guestDeduction})</label></div>)}
+ <button className="secondary" onClick={()=>attempt(()=>onSaveCompetition(c.id,current=>swindleDraw(league,current,state,ids,guests)))}>DRAW / REDRAW PLAYING GROUPS</button></fieldset>
+ {(c.swindleDraw||[]).map((g,i)=><div className="card" key={g.id}><b>Group {i+1} · Captain: {name(g.captainId)}</b><p>{g.playerIds.map(name).join(', ')}</p><label>Tee time / booking reference<input disabled={disabled} value={g.teeTime||''} onChange={e=>{const value=e.target.value;onSaveCompetition(c.id,current=>({...current,swindleDraw:current.swindleDraw.map(row=>row.id===g.id?{...row,teeTime:value}:row)}))}}/></label></div>)}
+ {!event?.fieldValid&&<p role="alert">Attendance does not yet meet this Swindle’s field limits.</p>}
+ {event?.missingCards.length>0&&<p>Waiting for complete submitted cards: {event.missingCards.map(name).join(', ')}.</p>}
+ {event?.waitingForPrevious&&<p>Earlier events must be final before these prizes and handicap adjustments are confirmed.</p>}
+ {(event?.pending||[]).map(tie=><label key={tie.category}>Unresolved {tie.category} countback<select disabled={disabled} value={c.swindleDecisions?.[tie.category]||''} onChange={e=>{const value=e.target.value;onSaveCompetition(c.id,current=>({...current,swindleDecisions:{...current.swindleDecisions,[tie.category]:value}}))}}><option value="">Choose winner after organiser review</option>{tie.candidates.map(id=><option key={id} value={id}>{name(id)}</option>)}</select></label>)}
+ <h4>Nearest pin · hole {swindleRules(league).nearestPinHole}</h4><label>Winner<select disabled={disabled} value={c.swindleNearestPinId||''} onChange={e=>{const value=e.target.value;onSaveCompetition(c.id,current=>({...current,swindleNearestPinId:value}))}}><option value="">Not recorded</option>{(c.swindlePlayerIds||[]).map(id=><option key={id} value={id}>{name(id)}</option>)}</select></label>{[['swindleNearestPinPrize','Prize'],['swindleNearestPinDonor','Donated by']].map(([key,label])=><label key={key}>{label}<input disabled={disabled} value={c[key]||''} onChange={e=>{const value=e.target.value;onSaveCompetition(c.id,current=>({...current,[key]:value}))}}/></label>)}
+ </>}{error&&<p role="alert">{error}</p>}</section>;
+}

@@ -1,3 +1,8 @@
+import HistoricalSwindleResults,{HistoricalSwindleWeek} from './HistoricalSwindleResults.jsx';
+import {isHistoricalSwindle} from './historicalSwindle.js';
+import {swindleCardHandicap,swindleStartError} from './swindle.js';
+import {isSwindle,swindleRules} from './swindleRules.js';
+import SwindleResults from './SwindleResults.jsx';
 import RoundCourseFields from './RoundCourseFields.jsx';
 import {resolveRoundCourses, roundLabel} from './roundCourses.js';
 import CompetitionRosterEditor from './CompetitionRosterEditor.jsx';
@@ -494,7 +499,7 @@ async function useBuilderTemplate(template,setup){
  }
  if(template.family==='league'){
   setSocId(sid);localStorage.setItem('ggc-society',sid);
-  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:setup.roundCount||template.defaultRounds||10,roundCourses:setup.roundCourses,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[]}));
+  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:setup.roundCount||template.defaultRounds||10,roundCourses:setup.roundCourses,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[],swindleRules:setup.swindleRules}));
   setModal(null);setTab('leaguecreate');return;
  }
  if(template.family==='interclub'){
@@ -517,6 +522,7 @@ async function useBuilderTemplate(template,setup){
 async function addPlayer(p){if(CLOUD&&auth?.access_token){try{const{error}=await supabase.rpc('ggc_create_golfer_profile',{p_name:p.name,p_hi:p.hi,p_claim_token:claimToken||null});if(error)throw error;history.replaceState({},'',location.pathname);location.reload()}catch(error){alert(identityErrorMessage(error))}return}const id=auth?.user?.id||uid();const verifiedEmail=String(auth?.user?.email||'').trim().toLowerCase();const claimed=claimToken?state.players.find(q=>(q.unclaimed||q.placeholder||q.guest)&&q.claimToken===claimToken&&(!q.email||String(q.email).trim().toLowerCase()===verifiedEmail)):null;const x={...p,id,email:verifiedEmail||null,emailVerified:!!verifiedEmail,authUserId:auth?.user?.id||null,passkeyEnabled:false,placeholder:false,guest:false,unclaimed:false,claimToken:null,membershipStatus:'member',claimedAt:claimed?new Date().toISOString():null};if(CLOUD&&auth?.access_token&&auth?.user?.id){try{await saveProfile(auth.access_token,{id,display_name:p.name,handicap_index:+p.hi||0,passkey_enabled:false})}catch(e){alert('Your cloud profile could not be saved. Please try again.');return}}setState(s=>{const oldId=claimed?.id;const normEmail=e=>String(e||'').trim().toLowerCase();const linkedIds=[...new Set([...(oldId?[oldId]:[]),...(verifiedEmail?s.players.filter(q=>(q.unclaimed||q.placeholder||q.guest)&&normEmail(q.email)===verifiedEmail).map(q=>q.id):[])])];const swap=a=>(a||[]).map(v=>linkedIds.includes(v)?id:v);const players=[...s.players.filter(q=>!linkedIds.includes(q.id)&&q.authUserId!==id&&q.id!==id),x];if(!linkedIds.length)return {...s,players,societies:s.societies.map(q=>q.id===society?.id?{...q,members:[...new Set([...(q.members||[]),id])]}:q)};const societies=s.societies.map(q=>({...q,members:[...new Set(swap(q.members))],admins:[...new Set(swap(q.admins))],ownerId:q.ownerId===oldId?id:q.ownerId}));const leagues=(s.leagues||[]).map(g=>{const snap={...(g.startingHandicaps||{})};for(const old of linkedIds)if(Object.prototype.hasOwnProperty.call(snap,old)){if(!Object.prototype.hasOwnProperty.call(snap,id))snap[id]=snap[old];delete snap[old]}return {...g,memberIds:[...new Set(swap(g.memberIds))],teams:(g.teams||[]).map(t=>({...t,memberIds:[...new Set(swap(t.memberIds))]})),startingHandicaps:snap}});const comps=(s.comps||[]).map(q=>({...q,entries:[...new Set(swap(q.entries))],invites:[...new Set(swap(q.invites))],pairs:(q.pairs||[]).map(pr=>({...pr,ids:swap(pr.ids)})),roundGroups:(q.roundGroups||[]).map(rg=>({...rg,playerIds:swap(rg.playerIds),ids:swap(rg.ids)}))}));const cards=(s.cards||[]).map(card=>linkedIds.includes(card.playerId)?{...card,playerId:id}:card);const contacts=Object.fromEntries(Object.entries(s.contacts||{}).filter(([k])=>!linkedIds.includes(k)).map(([k,v])=>[k,[...new Set(swap(v))]]));const hiddenContacts=Object.fromEntries(Object.entries(s.hiddenContacts||{}).filter(([k])=>!linkedIds.includes(k)).map(([k,v])=>[k,[...new Set(swap(v))]]));const identityLinks={...(s.identityLinks||{})};for(const old of linkedIds)identityLinks[old]=id;return {...s,players,societies,leagues,comps,cards,contacts,hiddenContacts,identityLinks}});setMe(id);localStorage.setItem('ggc-me',id);if(claimed)history.replaceState({},'',location.pathname);setModal(null)}
 async function declineInvite(c){if(!currentMe||!confirm('Decline the invitation to '+c.name+'?'))return;setState(previous=>declineCompetitionInvite(previous,c.id,currentMe.id))}
 function enter(c){
+ if(c.historicalSwindle){setActiveComp(c.id);setTab('results');return}
  if(!currentMe){setModal('player');return}
  const group=state.societies.find(s=>s.id===c.societyId),admin=group?.ownerId===currentMe.id||(group?.admins||[]).includes(currentMe.id);
  if(!admin&&(c.teamEventId||c.matchplaySeriesId)&&!(c.entries||[]).includes(currentMe.id)){alert('Only the assigned golfers can open this scorecard.');return}
@@ -589,6 +595,8 @@ function embargoVisibleThrough(c,now=Date.now()){if(!resultsEmbargoActive(c,now)
 function maskEmbargoedCards(c,state,now=Date.now()){if(!resultsEmbargoActive(c,now))return state;const through=embargoVisibleThrough(c,now);return {...state,cards:(state.cards||[]).map(card=>card.compId===c.id?{...card,gross:(card.gross||[]).map((g,i)=>i<through?g:'')}:card)}}
 function HistoricalLeagueResults({league,state,isAdmin=false,playoffs=[],me,setState}){
  const [sharingComp,setSharingComp]=useState(null);
+ if(isHistoricalSwindle(league))return <><HistoricalSwindleResults league={league} state={state} onShare={(record,scope)=>setSharingComp({record,scope})}/>{sharingComp&&<Modal className="shareModal" title="SHARE ARCHIVED RESULTS" close={()=>setSharingComp(null)}><PublicShareControls c={sharingComp.record} state={state} client={supabase} publicEnabled={(state.societies||[]).find(s=>s.id===league.societyId)?.publicLeaderboardsEnabled!==false} isAdmin={isAdmin} scope={sharingComp.scope} onClose={()=>setSharingComp(null)}/></Modal>}</>;
+ if(isSwindle(league))return <SwindleResults league={league} state={state}/>;
  if(league.seasonRules)return <SeasonResults league={league} state={state}/>;
  const publicEnabled=(state.societies||[]).find(s=>s.id===league.societyId)?.publicLeaderboardsEnabled!==false;
  let wl=null;try{wl=leagueDisplayTable(league,state)}catch(e){console.error('League results failed',e)}
@@ -988,6 +996,7 @@ function CompModal({
       return alert(
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
       );
+    if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Swindle events require 18-hole Individual Stableford.");
     const comp = {
       ...(liveExisting || {}),
       id: existing?.id || uid(),
@@ -1012,13 +1021,13 @@ function CompModal({
       course,
       tee,
       courseSnapshot,
-      fee: +fee,
+      fee: isSwindle(selectedLeague)?swindleRules(selectedLeague).entryPence/100:+fee,
       days: duration,
       holesMode,
       separateDailyPots: separate,
       payoutMode,
       splitMode,
-      payouts,
+      payouts:isSwindle(selectedLeague)?{overall:0,front9:0,back9:0}:payouts,
       overallSplit,
       starts: starts.toISOString(),
       ends: ends.toISOString(),
@@ -1027,7 +1036,7 @@ function CompModal({
       pairs: roster.pairs,
       roundGroups:roster.roundGroups,
       pairingMode:roster.pairingMode,
-      twoClub,
+      twoClub:isSwindle(selectedLeague)?false:twoClub,
       twoFee: twoClub ? Math.max(0, +twoFee || 0) : 0,
       showLiveLeaderboard,
       matchplaySeriesId: liveExisting?.matchplaySeriesId || preset?.matchplaySeriesId || null,
@@ -1274,7 +1283,7 @@ function CompModal({
         <div className="inviteRow">
           <select
             value={format}
-            disabled={rosterPolicy.fixture}
+            disabled={rosterPolicy.fixture||isSwindle(selectedLeague)}
             onChange={(e) => {
               const v = e.target.value;
               if(!rosterPolicy.readOnly&&!rosterPolicy.started){if(isPairCompetition(v)!==isPairCompetition(format))setPairs([]);if(isGroupFormat(v)!==isGroupFormat(format)||isPairCompetition(v)!==isPairCompetition(format))setRoundGroups([])}
@@ -1318,7 +1327,7 @@ function CompModal({
       {showFormatInfo && (
         <FormatRulesPanel format={format} rule={FORMAT_RULES[format]} label={selectedFormat?.[1]} allowance={handicapAllowance} competition={{minimumDrivesPerPlayer}}/>
       )}
-      {format !== "gross-stroke" &&
+      {!isSwindle(selectedLeague) && format !== "gross-stroke" &&
         !(format === "eclectic" && eclecticScoring === "gross") &&
         !["scramble","scramble-standard","pairs-scramble","florida","foursomes","greensomes","gruesomes","pinehurst","foursomes-match"].includes(format) && (
         <label>
@@ -1477,7 +1486,7 @@ function CompModal({
         Holes
         <select
           value={holesMode}
-          disabled={!!(existing?.matchplayLeg || preset?.matchplayLeg)}
+          disabled={isSwindle(selectedLeague)||!!(existing?.matchplayLeg || preset?.matchplayLeg)}
           onChange={(e) => {
             setHolesMode(e.target.value);
             if (e.target.value !== "18") setPayoutMode("winner");
@@ -1492,8 +1501,9 @@ function CompModal({
           strokes using the tee's normal 18-hole stroke indexes.
         </small>
       </label>
+      {isSwindle(selectedLeague)&&<div className="card"><h3>SWINDLE HANDICAPS & MONEY</h3><p>{swindleRules(selectedLeague).allowance}% starting allowance. Entry £{(swindleRules(selectedLeague).entryPence/100).toFixed(2)}; first visit £{(swindleRules(selectedLeague).firstEntryPence/100).toFixed(2)}. Daily prizes: overall {swindleRules(selectedLeague).overallPercent}%, front {swindleRules(selectedLeague).frontPercent}%, back {swindleRules(selectedLeague).backPercent}%. One prize and one cut per golfer.</p><p>Manage attendance, playing groups, funds and blob fines in the Swindle settings.</p></div>}
       <div className="grid">
-        <label>
+        {!isSwindle(selectedLeague)&&<label>
           £ per player
           <input
             type="number"
@@ -1502,7 +1512,7 @@ function CompModal({
             value={fee}
             onChange={(e) => setFee(e.target.value)}
           />
-        </label>
+        </label>}
         <label>
           Duration
           <select
@@ -1517,7 +1527,7 @@ function CompModal({
           </select>
         </label>
       </div>
-      <div className="card">
+      {!isSwindle(selectedLeague)&&<div className="card">
         <label className="check">
           <input
             type="checkbox"
@@ -1542,7 +1552,7 @@ function CompModal({
             </small>
           </label>
         )}
-      </div>
+      </div>}
       {durationChoice === "custom" && (
         <label>
           Custom duration (days)
@@ -1601,6 +1611,7 @@ function CompModal({
           )}
         </>
       )}
+      {!isSwindle(selectedLeague)&&<>
       <label className="check">
         <input
           type="checkbox"
@@ -1648,6 +1659,7 @@ function CompModal({
           .
         </small>
       </label>
+      </>}
       {rosterPolicy.readOnly&&<div className="card competitionPairings"><h3>{rosterPolicy.source==='league'?'TEAMS SET BY LEAGUE':'GOLFERS & TEAMS SET BY FIXTURE'}</h3><p className="muted">{rosterPolicy.source==='league'?'These teams come from the league setup. Manage team membership there; existing rounds keep their saved teams after play starts.':'Manage the assigned line-up in the fixture or event organiser screen.'}</p>{(rosterPolicy.pairs.length?rosterPolicy.pairs:rosterPolicy.roundGroups).map(t=><p key={t.id}><b>{t.name||pairDisplayName({ids:t.ids||t.playerIds},state)}</b><small>{(t.ids||t.playerIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(' + ')}</small></p>)}{!rosterPolicy.pairs.length&&!rosterPolicy.roundGroups.length&&<p>{rosterPlayers.map(p=>p.name).join(', ')}</p>}</div>}
       {!rosterPolicy.readOnly&&<CompetitionRosterEditor players={rosterPlayers} entries={[...new Set([...entrantIds,...(isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[])])]} assignedIds={isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[]} onEntries={setEntrantIds} teams={roundGroups} onTeams={setRoundGroups} teamFormat={isGroupFormat(format)&&!isPairCompetition(format)} format={format} started={rosterPolicy.started} pairingMode={pairingMode} onMode={value=>{setPairingMode(value);if(value==='on-day'&&!rosterPolicy.started)setRoundGroups([])}}/>}
       {!rosterPolicy.readOnly&&isPairCompetition(format) && format !== "blind-pairs" && (
@@ -2102,7 +2114,7 @@ function TwosResults({c,state}){if(effectiveCompStatus(c)!=='completed'||!c.twoC
 
 function historicalLeagueRows(c,state){if(!c?.historicalTeamScores)return[];const league=(state.leagues||[]).find(l=>l.id===c.leagueId);if(!league)return[];return (league.teams||[]).map(t=>({id:t.id,name:t.name,players:(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),points:Number(c.historicalTeamScores[t.id]??0)})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name)).map((r,i)=>({...r,position:i+1}))}
 function Leaderboard(props){return <><LeaderboardResults {...props}/><LeaderboardPayoutSummary c={props.c} state={props.state}/></>}
-function LeaderboardResults({c,state,setState,auth,setCloud}){const activeEmbargo=resultsEmbargoActive(c);const completedView=effectiveCompStatus(c)==='completed'?finaliseCompetitionState(c,state,{at:c.statusChangedAt||c.ends||new Date().toISOString()}):state;const displayState=maskEmbargoedCards(c,completedView);if(c.format==='foursomes-match'){const m=sharedBallMatchResult(c,displayState);if(!m)return <div className="leader card"><h3>FOURSOMES MATCH</h3><p className="muted">Two pairs must start shared-ball scorecards before the match can be shown.</p></div>;return <div className="leader card"><h3>FOURSOMES MATCH</h3>{m.teams.map((team,i)=><div className="leaderrow" key={team.id}><strong>{m.winner===i?'1':'—'}</strong><span><b>{team.name||pairDisplayName(pairForPlayers(c,team.playerIds)||{ids:team.playerIds},state)}</b><small>Team handicap {m.relativeHandicaps[i]}</small></span><em>{m.diff===0?'AS':(i===0?m.diff:-m.diff)>0?m.label:`${Math.abs(m.diff)} DOWN`}</em></div>)}<p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':'Match decided'):`${m.remaining} holes remaining`}</p></div>}if(c.format==='skins'){const s=skinsResult(c,displayState);return <div className="leader card"><h3>SKINS</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.complete} holes</small></span><em>{r.skins} skin{r.skins===1?'':'s'}</em></div>):<p>No completed holes yet.</p>}{s.carry>0&&<p className="muted">{s.carry} skin{s.carry===1?'':'s'} carried to the next hole.</p>}</div>}if(c.format==='nassau'){const n=nassauResult(c,displayState);if(!n)return <div className="leader card"><h3>NASSAU</h3><p>Exactly two golfers are needed.</p></div>;const names=n.rows.map(r=>r.player.name);return <div className="leader card"><h3>NASSAU</h3>{[['Front 9',n.front],['Back 9',n.back],['Overall',n.overall]].map(([label,r])=><div className="leaderrow" key={label}><strong>•</strong><span><b>{label}</b><small>{r.winner==null?'Halved':names[r.winner]}</small></span><em>{r.label}</em></div>)}</div>}if(c.format==='quota'){const rows=(displayState.cards||[]).filter(card=>card.compId===c.id).map(card=>quotaResult(card,c,displayState)).filter(r=>r.player).sort((a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>QUOTA</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.quotaPoints} points · quota {r.quota}</small></span><em>{r.rankValue>=0?'+':''}{r.rankValue}</em></div>):<p>No scores entered yet.</p>}</div>}if(c.format==='sixes'){const s=splitSixesResult(c,displayState);return <div className="leader card"><h3>SPLIT SIXES</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{s.played} holes</small></span><em>{r.points} pts</em></div>):<p>Exactly three golfers are needed.</p>}</div>}if(isGroupFormat(c.format)){const rows=groupLeaderboard(c,displayState),target=visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)});return <div className="leader card"><h3>{activeEmbargo?'PROVISIONAL TEAM LEADERBOARD':'TEAM LEADERBOARD'}</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.groupId}><strong>{i+1}</strong><span><b>{r.name}</b><small>{r.complete}/{target} holes</small></span><em>{r.lowerWins?`${r.rankValue} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.playerIds.length))} each)</small>}</em></div>):<p>No team scores entered yet.</p>}<SidePotResults c={c} state={state} pairRows={rows.map(r=>({...r,ids:r.playerIds,holes:r.holes.map(h=>h?{value:h.points??h.net}:null)}))}/><TwosResults c={c} state={state}/></div>}const liveLeague=(state.leagues||[]).find(l=>l.id===c.leagueId&&!l.seasonRules&&(l.teams||[]).length);if(liveLeague){const week=winterLeagueTable(liveLeague,displayState).weekly.find(w=>w.comp.id===c.id);const rows=week?.rows||[];const roster=liveLeague.teams||[];if(week?.resultsHidden){const at=c.resultsEmbargo?.provisionalAt;return <div className="leader card"><h3>RESULTS SCHEDULED</h3><p className="muted">Scorecards are being accepted, but provisional results will appear {at?new Date(at).toLocaleString():'later'}.</p></div>}const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));const names=t=>(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Unknown golfer').join(' & ');return <div className="leader card"><h3>{activeEmbargo?`PROVISIONAL WINTER LEAGUE — HOLES 1–${through}`:'LIVE WINTER LEAGUE TEAM LEADERBOARD'}</h3><p className="muted">Fixed Winter League teams · playing groups do not change partners</p>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.teamId}><strong>{i+1}</strong><span><b>{r.teamName}</b><small>{names(roster.find(t=>t.id===r.teamId)||{})} · {r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:through})} holes</small></span><em>{r.points} pts</em></div>):<p>No Winter League scores entered yet.</p>}</div>}const historical=historicalLeagueRows(c,state);if(historical.length)return <div className="leader card historicalBoard"><h3>FINAL LEADERBOARD</h3>{historical.map(r=><div className="leaderrow" key={r.id}><strong>{r.position}</strong><span><b>{r.name}</b><small>{r.players}</small></span><em>{r.points} pts</em></div>)}</div>;const pairFmt=isPairCompetition(c.format);if(pairFmt&&c.format!=='blind-pairs'){const prs=competitionPairs(c);if(['4bbb-match','fourball-match'].includes(c.format)){if(prs.length!==2)return <div className="leader card"><h3>LIVE LEADERBOARD</h3><p>Pairs Matchplay needs exactly two pairs. Set the pairings in Manage Competition.</p></div>;const m=fourballMatchResult(prs[0],prs[1],c,displayState);const names=pr=>pairDisplayName(pr,state);return <div className="leader card"><h3>4BBB MATCH</h3><div className="leaderrow"><strong>1</strong><span><b>{names(prs[0])}</b></span><em>{m.up>0?m.text:m.up===0?m.text:`${Math.abs(m.up)} DOWN`}</em></div><div className="leaderrow"><strong>2</strong><span><b>{names(prs[1])}</b></span><em>{m.up<0?m.text:m.up===0?m.text:`${m.up} DOWN`}</em></div><small>{m.played} holes compared</small>{effectiveCompStatus(c)==='completed'&&overallPrize(c,0)>0&&<p><b>Winning pair prize: {money2(overallPrize(c,0))}</b> · {money2(overallPrize(c,0)/2)} each</p>}<TwosResults c={c} state={state}/></div>}const prRows=prs.map(pr=>({...pairScore(pr,c,displayState),pair:pr}));const lower=FORMAT_RULES[c.format]?.lowerWins;prRows.sort(lower?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>LIVE PAIRS LEADERBOARD</h3>{prRows.length?prRows.map((r,i)=><div className="leaderrow" key={r.pair.id||i}><strong>{i+1}</strong><span><b>{pairDisplayName(r.pair,state)}</b><small>{r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)})} holes</small></span><em>{lower?`${r.net} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.ids.length))} each)</small>}</em></div>):<p>Set pairings in Manage Competition.</p>}<SidePotResults c={c} state={state} pairRows={prRows}/><TwosResults c={c} state={state}/></div>}let rows=displayState.cards.filter(x=>x.compId===c.id).map(x=>calcCard(x,c,displayState)).filter(x=>x.player);const rule=FORMAT_RULES[c.format]||FORMAT_RULES.stableford;rows.sort(rule.lowerWins?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);
+function LeaderboardResults({c,state,setState,auth,setCloud}){if(c.historicalSwindle)return <HistoricalSwindleWeek c={c} state={state}/>;const activeEmbargo=resultsEmbargoActive(c);const completedView=effectiveCompStatus(c)==='completed'?finaliseCompetitionState(c,state,{at:c.statusChangedAt||c.ends||new Date().toISOString()}):state;const displayState=maskEmbargoedCards(c,completedView);if(c.format==='foursomes-match'){const m=sharedBallMatchResult(c,displayState);if(!m)return <div className="leader card"><h3>FOURSOMES MATCH</h3><p className="muted">Two pairs must start shared-ball scorecards before the match can be shown.</p></div>;return <div className="leader card"><h3>FOURSOMES MATCH</h3>{m.teams.map((team,i)=><div className="leaderrow" key={team.id}><strong>{m.winner===i?'1':'—'}</strong><span><b>{team.name||pairDisplayName(pairForPlayers(c,team.playerIds)||{ids:team.playerIds},state)}</b><small>Team handicap {m.relativeHandicaps[i]}</small></span><em>{m.diff===0?'AS':(i===0?m.diff:-m.diff)>0?m.label:`${Math.abs(m.diff)} DOWN`}</em></div>)}<p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':'Match decided'):`${m.remaining} holes remaining`}</p></div>}if(c.format==='skins'){const s=skinsResult(c,displayState);return <div className="leader card"><h3>SKINS</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.complete} holes</small></span><em>{r.skins} skin{r.skins===1?'':'s'}</em></div>):<p>No completed holes yet.</p>}{s.carry>0&&<p className="muted">{s.carry} skin{s.carry===1?'':'s'} carried to the next hole.</p>}</div>}if(c.format==='nassau'){const n=nassauResult(c,displayState);if(!n)return <div className="leader card"><h3>NASSAU</h3><p>Exactly two golfers are needed.</p></div>;const names=n.rows.map(r=>r.player.name);return <div className="leader card"><h3>NASSAU</h3>{[['Front 9',n.front],['Back 9',n.back],['Overall',n.overall]].map(([label,r])=><div className="leaderrow" key={label}><strong>•</strong><span><b>{label}</b><small>{r.winner==null?'Halved':names[r.winner]}</small></span><em>{r.label}</em></div>)}</div>}if(c.format==='quota'){const rows=(displayState.cards||[]).filter(card=>card.compId===c.id).map(card=>quotaResult(card,c,displayState)).filter(r=>r.player).sort((a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>QUOTA</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.quotaPoints} points · quota {r.quota}</small></span><em>{r.rankValue>=0?'+':''}{r.rankValue}</em></div>):<p>No scores entered yet.</p>}</div>}if(c.format==='sixes'){const s=splitSixesResult(c,displayState);return <div className="leader card"><h3>SPLIT SIXES</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{s.played} holes</small></span><em>{r.points} pts</em></div>):<p>Exactly three golfers are needed.</p>}</div>}if(isGroupFormat(c.format)){const rows=groupLeaderboard(c,displayState),target=visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)});return <div className="leader card"><h3>{activeEmbargo?'PROVISIONAL TEAM LEADERBOARD':'TEAM LEADERBOARD'}</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.groupId}><strong>{i+1}</strong><span><b>{r.name}</b><small>{r.complete}/{target} holes</small></span><em>{r.lowerWins?`${r.rankValue} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.playerIds.length))} each)</small>}</em></div>):<p>No team scores entered yet.</p>}<SidePotResults c={c} state={state} pairRows={rows.map(r=>({...r,ids:r.playerIds,holes:r.holes.map(h=>h?{value:h.points??h.net}:null)}))}/><TwosResults c={c} state={state}/></div>}const liveLeague=(state.leagues||[]).find(l=>l.id===c.leagueId&&!l.seasonRules&&(l.teams||[]).length);if(liveLeague){const week=winterLeagueTable(liveLeague,displayState).weekly.find(w=>w.comp.id===c.id);const rows=week?.rows||[];const roster=liveLeague.teams||[];if(week?.resultsHidden){const at=c.resultsEmbargo?.provisionalAt;return <div className="leader card"><h3>RESULTS SCHEDULED</h3><p className="muted">Scorecards are being accepted, but provisional results will appear {at?new Date(at).toLocaleString():'later'}.</p></div>}const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));const names=t=>(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Unknown golfer').join(' & ');return <div className="leader card"><h3>{activeEmbargo?`PROVISIONAL WINTER LEAGUE — HOLES 1–${through}`:'LIVE WINTER LEAGUE TEAM LEADERBOARD'}</h3><p className="muted">Fixed Winter League teams · playing groups do not change partners</p>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.teamId}><strong>{i+1}</strong><span><b>{r.teamName}</b><small>{names(roster.find(t=>t.id===r.teamId)||{})} · {r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:through})} holes</small></span><em>{r.points} pts</em></div>):<p>No Winter League scores entered yet.</p>}</div>}const historical=historicalLeagueRows(c,state);if(historical.length)return <div className="leader card historicalBoard"><h3>FINAL LEADERBOARD</h3>{historical.map(r=><div className="leaderrow" key={r.id}><strong>{r.position}</strong><span><b>{r.name}</b><small>{r.players}</small></span><em>{r.points} pts</em></div>)}</div>;const pairFmt=isPairCompetition(c.format);if(pairFmt&&c.format!=='blind-pairs'){const prs=competitionPairs(c);if(['4bbb-match','fourball-match'].includes(c.format)){if(prs.length!==2)return <div className="leader card"><h3>LIVE LEADERBOARD</h3><p>Pairs Matchplay needs exactly two pairs. Set the pairings in Manage Competition.</p></div>;const m=fourballMatchResult(prs[0],prs[1],c,displayState);const names=pr=>pairDisplayName(pr,state);return <div className="leader card"><h3>4BBB MATCH</h3><div className="leaderrow"><strong>1</strong><span><b>{names(prs[0])}</b></span><em>{m.up>0?m.text:m.up===0?m.text:`${Math.abs(m.up)} DOWN`}</em></div><div className="leaderrow"><strong>2</strong><span><b>{names(prs[1])}</b></span><em>{m.up<0?m.text:m.up===0?m.text:`${m.up} DOWN`}</em></div><small>{m.played} holes compared</small>{effectiveCompStatus(c)==='completed'&&overallPrize(c,0)>0&&<p><b>Winning pair prize: {money2(overallPrize(c,0))}</b> · {money2(overallPrize(c,0)/2)} each</p>}<TwosResults c={c} state={state}/></div>}const prRows=prs.map(pr=>({...pairScore(pr,c,displayState),pair:pr}));const lower=FORMAT_RULES[c.format]?.lowerWins;prRows.sort(lower?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>LIVE PAIRS LEADERBOARD</h3>{prRows.length?prRows.map((r,i)=><div className="leaderrow" key={r.pair.id||i}><strong>{i+1}</strong><span><b>{pairDisplayName(r.pair,state)}</b><small>{r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)})} holes</small></span><em>{lower?`${r.net} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.ids.length))} each)</small>}</em></div>):<p>Set pairings in Manage Competition.</p>}<SidePotResults c={c} state={state} pairRows={prRows}/><TwosResults c={c} state={state}/></div>}let rows=displayState.cards.filter(x=>x.compId===c.id).map(x=>calcCard(x,c,displayState)).filter(x=>x.player);const rule=FORMAT_RULES[c.format]||FORMAT_RULES.stableford;rows.sort(rule.lowerWins?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);
  if(c.format==='matchplay'){const m=matchPlayResult(c,displayState);if(!m)return <div className="leader card"><h3>SINGLES MATCH PLAY</h3><p className="muted">Exactly two golfers must enter scores before the match result can be shown.</p></div>;const a=m.rows[0].player,b=m.rows[1].player;return <div className="leader card"><h3>SINGLES MATCH PLAY</h3><div className="leaderrow"><strong>{m.diff>0?'1':'—'}</strong><span><b>{a.name}</b><small>PH {m.rows[0].playingHandicap} · plays off {m.relativeHandicaps[0]}</small></span><em>{m.diff>0?m.label:m.diff===0?'AS':''}</em></div><div className="leaderrow"><strong>{m.diff<0?'1':'—'}</strong><span><b>{b.name}</b><small>PH {m.rows[1].playingHandicap} · receives {m.relativeHandicaps[1]}</small></span><em>{m.diff<0?m.label:m.diff===0?'AS':''}</em></div><p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':`${m.winner===0?a.name:b.name} wins ${m.label}`):`${m.remaining} holes remaining`}</p></div>}
  if(c.format==='blind-pairs'){
   const targetHoles=c.holesMode==='18'||!c.holesMode?18:9;const complete=rows.length>=2&&rows.every(r=>r.complete===targetHoles);const draw=c.blindDraw||null;
@@ -2157,9 +2169,10 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     : ownSavedGroup;
   const resolvePlayerId = (id) =>
     canonicalPlayerId(state.players, id, state.identityLinks);
+  const drawnGroup=(c.swindleDraw||[]).find(g=>g.playerIds.includes(me.id));
   const defaultIds = savedGroup?.playerIds?.length
     ? savedGroup.playerIds.map(resolvePlayerId)
-    : [me.id];
+    : drawnGroup?.playerIds || [me.id];
   const groupDraftKey = `ggc-score-group-${c.id}-${me.id}`;
   const savedDraft = (() => {
     try {
@@ -2227,6 +2240,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       ph:
         wl?.playingHandicap ??
         old?.playingHandicap ??
+        swindleCardHandicap(c,state,id) ??
         playingHandicap(snapshotHi, tee, par, allowance) + matchplayAdjustment,
     };
   }
@@ -2296,6 +2310,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         "This playing group is locked because scoring has started. Use RESTART ROUND if you need to change the golfers.",
       );
     if (!ids.length) return alert("Choose at least one golfer.");
+    const swindleError=swindleStartError(c,state,ids);if(swindleError)return alert(swindleError);
     if (["matchplay", "nassau"].includes(c.format) && ids.length !== 2)
       return alert("This head-to-head format needs exactly two golfers.");
     if (c.format === "sixes" && ids.length !== 3)
@@ -2440,7 +2455,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   function newAdminRound() {
     if (!admin) return;
     setSelectedGroupId("__new__");
-    setGroupIds([me.id]);
+    const nextDraw=(c.swindleDraw||[]).find(g=>!compCards.some(card=>g.playerIds.includes(card.playerId)))||drawnGroup;
+    setGroupIds(nextDraw?.playerIds||[me.id]);
     setSetup(true);
     setRoundManager(false);
   }
@@ -2721,11 +2737,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
               Choose 1–4 golfers. Anyone in this group can later open the same
               live round and score for the group.
             </p>
+            {!!c.swindleDraw?.length&&<label>Drawn playing group<select value={c.swindleDraw.find(g=>g.playerIds.length===groupIds.length&&groupIds.every(id=>g.playerIds.includes(id)))?.id||''} onChange={e=>setGroupIds(c.swindleDraw.find(g=>g.id===e.target.value)?.playerIds||[])}><option value="">Choose drawn group</option>{c.swindleDraw.map((g,i)=><option key={g.id} value={g.id}>Group {i+1}: {g.playerIds.map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(', ')}</option>)}</select></label>}
             {[0, 1, 2, 3].map((i) => (
               <label key={i}>
                 Golfer {i + 1}
                 <select
                   value={groupIds[i] || ""}
+                  disabled={!!c.swindleDraw?.length}
                   onChange={(e) => setSlot(i, e.target.value)}
                 >
                   <option value="">
@@ -2989,7 +3007,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
             <IndividualTotalRows totals={roundTotals} />
           </div>
         </div>
-        {c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}
+        {!(state.leagues||[]).some(l=>l.id===c.leagueId&&isSwindle(l)) && c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}
         <div className="card groupStatus">
           <b>LIVE GROUP ROUND</b>
           <span>{players.map((p) => p.name).join(" · ")}</span>

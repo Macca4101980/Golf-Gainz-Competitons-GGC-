@@ -1,3 +1,6 @@
+import {isHistoricalSwindle,historicalSwindleTables} from './historicalSwindle.js';
+import {swindleStandings} from './swindle.js';
+import {isSwindle} from './swindleRules.js';
 import { FORMAT_RULES, oomPointsForField, scoreCard, pairScore } from "./scoring.js";
 import { competitionCourse } from './competitionCourse.js';
 import { competitionPairs, isPairCompetition } from './pairing.js';
@@ -8,6 +11,7 @@ const asNumber = (value, fallback = 0) => Number.isFinite(+value) ? +value : fal
 const completed = (competition) => ["complete", "completed"].includes(competition?.status);
 
 export const SEASON_TEMPLATE_RULES = Object.freeze({
+  "swindle-rollup": Object.freeze({scoring:"stableford-total",rounds:21,bestCount:8}),
   "club-championship": Object.freeze({
     scoring: "aggregate-gross",
     rounds: 2,
@@ -60,7 +64,7 @@ export const isSeasonLeague = record => !!record?.seasonRules;
 export function leagueCompetitionPreset(league) {
  const pairs=(league.teams||[]).length?league.teams.map(team=>({...team,ids:[...(team.memberIds||[])]})):(league.batchPairs||[]);
  return {leagueId:league.id,societyId:league.societyId,course:league.course||'',tee:league.tee||'',format:league.format||'stableford',
-  handicapAllowance:league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
+  handicapAllowance:(isSwindle(league)?100:undefined)??league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
   roundCourses:league.roundCourses || null,handicapSnapshot:league.seasonRules&&league.handicapSettings?.lockStartingHandicaps!==false?league.startingHandicaps||null:null,batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
 }
 
@@ -130,6 +134,10 @@ function eventWeight(rules, competition, index, total) {
 }
 
 export function seasonEventRows(record, competition, state, eventIndex = 0, totalEvents = 1, now=Date.now()) {
+  if(isSwindle(record)){
+    const event=swindleStandings(record,state,now).events.find(e=>e.competition.id===competition.id);
+    return event?.active?event.rows.map(row=>({...row,player:state.players.find(p=>p.id===row.playerId),memberIds:[row.playerId],stableford:row.overall,value:row.overall,position:1+event.rows.filter(other=>other.overall>row.overall).length})):[];
+  }
   const rules = effectiveSeasonRules(record);
   if(['draft','cancelled','deleted'].includes(competition.status)||publicVisibility(competition,now).provisional)return [];
   let rows = eventResults(record,competition,state);
@@ -180,6 +188,15 @@ function cutoffIds(rows, fieldSize, includeTies) {
 }
 
 export function seasonStandings(record, state, {throughRound,now=Date.now()}={}) {
+  if(isHistoricalSwindle(record)){
+    const result=historicalSwindleTables(record,state),rows=result.tables.overall.map(row=>({...row,eligible:true,results:row.results.map(r=>({...r,value:r.overall}))}));
+    return {rules:{scoring:'stableford-total'},events:result.competitions,rows,playerRows:rows,lowerWins:false,bestCount:result.bestCount};
+  }
+  if(isSwindle(record)){
+    const result=swindleStandings(record,state,now),events=result.events.filter(e=>e.active).map(e=>e.competition);
+    const rows=result.tables.overall.map(row=>({...row,player:state.players.find(p=>p.id===row.playerId),memberIds:[row.playerId],eligible:true,celebrationEligible:row.eligible,results:row.results.map(r=>({...r,value:r.overall,competitionName:state.comps.find(c=>c.id===r.competitionId)?.name}))})).filter(r=>r.player);
+    return {rules:{scoring:'stableford-total'},events,rows,playerRows:rows,lowerWins:false,bestCount:result.rules.bestCount};
+  }
   const rules = effectiveSeasonRules(record);
   const scheduled=(state.comps||[]).filter(c=>c.leagueId===record.id&&c.status!=='cancelled'&&c.status!=='deleted').sort(eventOrder);
   const allowed=throughRound==null?null:new Set(scheduled.slice(0,throughRound).map(c=>c.id));

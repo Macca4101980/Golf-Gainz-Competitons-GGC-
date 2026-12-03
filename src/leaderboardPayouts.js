@@ -1,3 +1,5 @@
+import {isSwindle} from './swindleRules.js';
+import {swindleHistory} from './swindle.js';
 import {FORMAT_RULES, scoreCard, pairScore, fourballMatchResult, normaliseBlindPairIds} from './scoring.js';
 import {groupLeaderboard, isGroupFormat} from './groupScoring.js';
 import {winterLeagueTable} from './winterLeague.js';
@@ -22,6 +24,8 @@ function twos(c, state, pot, visibleThrough = 18) {
 // Display only: use the same standings and pot rules as the existing money screens.
 export function leaderboardPayoutLines(c, state, now = Date.now()) {
  if (['draft','scheduled','cancelled','deleted'].includes(c.status) && !(c.status === 'scheduled' && now >= Date.parse(c.starts))) return [];
+ const swindle=(state.leagues||[]).find(l=>l.id===c.leagueId&&isSwindle(l));
+ if(swindle){const event=swindleHistory(swindle,state,now).events.find(e=>e.competition.id===c.id);return event?.active?event.awards.map(a=>`${a.category==='overall'?'Comp Winners':a.category==='front'?'Front 9':'Back 9'} ${amount(a.amountPence/100)} = ${names([a.playerId],state)}`):[];}
  const visibility = publicVisibility(c, now);
  const releaseAt = c.resultsEmbargo?.enabled ? Date.parse(c.resultsEmbargo.releaseAt) : NaN;
  const winnersReady = !visibility.provisional && (completed(c, now) || (Number.isFinite(releaseAt) && now >= releaseAt));

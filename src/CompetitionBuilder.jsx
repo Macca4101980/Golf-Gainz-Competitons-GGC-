@@ -1,3 +1,5 @@
+import SwindleRulesFields from './SwindleRulesFields.jsx';
+import {SWINDLE_DEFAULTS,validateSwindleRules} from './swindleRules.js';
 import {FORMAT_RULES} from './scoring.js';
 import InterClubRosterEditor from './InterClubRosterEditor.jsx';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -117,6 +119,7 @@ export default function CompetitionBuilder({
   const [inviteIds, setInviteIds] = useState(draft.inviteIds ?? []);
   const [fillPlaceholders, setFillPlaceholders] = useState(draft.fillPlaceholders ?? false);
   const [placeholderPrefix] = useState(() => draft.placeholderPrefix || `unclaimed-${crypto.randomUUID()}`);
+  const [swindleRules,setSwindleRules]=useState(draft.swindleRules || {...SWINDLE_DEFAULTS});
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [setupError, setSetupError] = useState("");
@@ -157,7 +160,7 @@ export default function CompetitionBuilder({
   const selectedCourse = (state.courses || []).find((course) => course.id === courseId);
   const [groupSize, setGroupSize] = useState(draft.groupSize ?? 4);
   const [legs,setLegs]=useState(draft.legs ?? 1);
-  useEffect(() => { sessionStorage.setItem('ggc-builder-draft', JSON.stringify({groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,placeholderPrefix,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs})); }, [groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs]);
+  useEffect(() => { sessionStorage.setItem('ggc-builder-draft', JSON.stringify({groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,placeholderPrefix,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs,swindleRules})); }, [groupId,step,answers,questionHistory,selectedId,name,format,entrantIds,target,inviteGroupId,inviteIds,fillPlaceholders,courseId,teeName,assignments,clubNames,roundCourses,groupSize,legs,swindleRules]);
   const scoringFormats = builderScoringFormats(answers.audience,template?.id);
   const teamSize = template?.squadSize || (answers.audience === "groups" ? groupSize : 2);
   const plannedAssignments = useMemo(() => placeholderIds.length
@@ -244,7 +247,8 @@ export default function CompetitionBuilder({
     setSaving(true);
     setSetupError("");
     try {
-      await onUseTemplate(template, {legs,clubNames,
+      if(template.id==='swindle-rollup')validateSwindleRules(swindleRules);
+      await onUseTemplate(template, {legs,clubNames,swindleRules,
         name: name || template.name, societyId: society.id, audience: answers.audience,
         structure: chosenAnswers.structure, style: chosenAnswers.style, entrantIds: plannedEntrantIds,
         courseId: firstVenue?.course || courseId, teeName: firstVenue?.tee || teeName,
@@ -304,7 +308,7 @@ export default function CompetitionBuilder({
       ...roundCourses.rounds.map((r,i) => { const v=roundCourses.sameCourse?roundCourses.rounds[0]:r; return [sessionLabels?.[i] || roundLabel(template.id,i), ((state.courses||[]).find(c=>c.id===v?.course)?.name || v?.courseSnapshot?.name || 'Course not selected') + " / " + (v?.tee || "Tees not selected")]; }),
       ["Round handicaps", "Each round uses its own saved Course Rating, Slope, pars and stroke indexes with the selected format allowance. Venue changes do not change scoring or overall aggregation."]]
       : [["Course and tees", (selectedCourse?.name || "Course not selected") + " / " + (teeName || "Tees not selected")]]),
-    ["Handicaps", format === "gross-stroke" && !fixedFormat ? "Gross scoring: no handicap deduction." : template.id === 'winter-league-farthingstone' ? "90% starting allowance; team cuts split equally and carried forward. Each round uses its own course and tees." : fixedFormat ? "Match allowances use the selected session/fixture format, with shots relative to the lowest applicable handicap. Confirm the handicap basis in final setup." : `Course Handicap uses Handicap Index × Slope / 113 plus Course Rating minus par. The format's default allowance is ${FORMAT_RULES[format]?.defaultAllowance ?? 95}%; shared-ball formats use their team calculation. Review adjustable allowances in final setup.`],
+    ["Handicaps", format === "gross-stroke" && !fixedFormat ? "Gross scoring: no handicap deduction." : template.id === 'winter-league-farthingstone' ? "90% starting allowance; team cuts split equally and carried forward. Each round uses its own course and tees." : fixedFormat ? "Match allowances use the selected session/fixture format, with shots relative to the lowest applicable handicap. Confirm the handicap basis in final setup." : template.id==='swindle-rollup' ? `${swindleRules.allowance}% allowance with local Swindle cuts and increases. Guest deduction: ${swindleRules.guestDeduction}.` : `Course Handicap uses Handicap Index × Slope / 113 plus Course Rating minus par. The format's default allowance is ${FORMAT_RULES[format]?.defaultAllowance ?? 95}%; shared-ball formats use their team calculation. Review adjustable allowances in final setup.`],
     ...(template.family === "league" ? [["Overall standings", template.overview + " Default events: " + (roundCourses.rounds.length || "to be configured") + ". Final counting and qualification rules are confirmed in later setup."]] : []),
     ["Still to configure", validation.filter(i=>i.level === 'red').map(i=>i.message).join(' ') || (template.family === 'league' ? 'Review schedule, counting rounds, cuts, playoffs and prizes in final league setup.' : 'Review final competition settings before launch.')],
     ...(['matchplay','interclub'].includes(template.family) ? [["Fixture venues", "Choose the venue and tees for each fixture in its competition setup; brackets and opponents determine the fixture list."]] : []),
@@ -361,6 +365,7 @@ export default function CompetitionBuilder({
       {step === 4 && template && (
         <section className="builderPersonalise">
           <p className="builderEyebrow">PERSONALISE</p><h2>Players and teams</h2>
+          {template.id==='swindle-rollup'&&<details><summary>SWINDLE RULES, HANDICAPS & FEES</summary><SwindleRulesFields value={swindleRules} onChange={setSwindleRules}/></details>}
           <label>Competition name<input value={name} onChange={(event) => setName(event.target.value)} /></label>
           {!fixedFormat && <div style={{display:"grid",gap:6}}><label htmlFor="builder-scoring-format">Scoring format</label><div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 44px",gap:8,alignItems:"center"}}>
             <select id="builder-scoring-format" value={format} onChange={(event) => setFormat(event.target.value)}>

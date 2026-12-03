@@ -1,4 +1,4 @@
-import {HistoricalSwindleMoney} from './HistoricalSwindleResults.jsx';
+import HistoricalSwindleMoney from './HistoricalSwindleMoney.jsx';
 import {isHistoricalSwindle} from './historicalSwindle.js';
 import SwindleMoneyManager from './SwindleMoneyManager.jsx';
 import {isSwindle} from './swindleRules.js';

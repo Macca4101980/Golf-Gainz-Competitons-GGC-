@@ -15,10 +15,11 @@ test('archive money uses recorded winnings and preserves unknown payment status'
  const money=historicalSwindleMoney(league,state);assert.equal(money.rows[0].winningsPence,1000);assert.equal(money.rows[0].blobCount,2);assert.equal(money.funds.remainingPence,100);
  assert.equal(money.rows[0].paidPence,undefined);assert.equal(money.rows[0].owedPence,undefined);
 });
-test('existing share payloads include all three totals and winnings without leaking import metadata',()=>{
+test('shared results include all three score totals and exclude financial records',()=>{
  const overall=buildPublicLeagueLeaderboard(league,state),weekly=buildPublicLeaderboard(c,state);
- assert.match(overall.rows[0].result,/38 pts · F 20 \/ B 18 · Won £10.00/);
+ assert.match(overall.rows[0].result,/38 pts · F 20 \/ B 18/);
  assert.match(weekly.rows[1].result,/F 15 \/ B —/);
+ for(const payload of [overall,weekly]){const json=JSON.stringify(payload);assert.doesNotMatch(json,/£|cashWon|winnings|funds|remainingPence|blobFines|Won/);}
  assert.ok(!JSON.stringify(overall).includes('golfers'));assert.ok(!JSON.stringify(weekly).includes('recordedOverall'));
 });
 const privateImport=process.env.SWINDLE_ARCHIVE_FIXTURE?JSON.parse(readFileSync(process.env.SWINDLE_ARCHIVE_FIXTURE)):null;

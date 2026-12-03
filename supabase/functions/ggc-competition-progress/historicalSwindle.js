@@ -20,4 +20,5 @@ export function historicalSwindleMoney(league,state){
  const table=historicalSwindleTables(league,state);
  return {funds:league.historicalSwindle.funds,rows:(league.memberIds||[]).map(playerId=>({playerId,name:state.players.find(p=>p.id===playerId)?.name||'Golfer',winningsPence:table.results.filter(r=>r.playerId===playerId).reduce((n,r)=>n+(r.cashWonPence||0),0),blobCount:(league.historicalSwindle.golfers?.[playerId]?.blobEntries||[]).reduce((n,v)=>n+(v||0),0)})).sort((a,b)=>b.winningsPence-a.winningsPence||a.name.localeCompare(b.name))};
 }
-export function historicalSwindlePublicResult(row){return `${row.overall??'—'} pts · F ${row.front??'—'} / B ${row.back??'—'} · Won £${((row.cashWonPence||0)/100).toFixed(2)}`;}
+export function historicalSwindlePublicResult(row){return `${row.overall??'—'} pts · F ${row.front??'—'} / B ${row.back??'—'}`;}
+export function swindleWeekLabel(c){const match=String(c?.name||'').match(/(?:Week|Round)\s+(\d+)/i);return match?`Week ${match[1]}`:c?.name||'Event';}

@@ -248,8 +248,8 @@ export async function readPublicLeaderboard({
 
 export function buildPublicLeagueLeaderboard(league, state, now = Date.now()) {
   if(isHistoricalSwindle(league)){
-    const data=historicalSwindleTables(league,state),winnings=id=>data.results.filter(r=>r.playerId===id).reduce((n,r)=>n+(r.cashWonPence||0),0);
-    return {schemaVersion:1,scope:'league',title:league.name,provisional:false,visibleThrough:18,rows:data.tables.overall.map(r=>({memberIds:[r.playerId],teamId:null,position:r.position,complete:18,totalHoles:18,played:r.played,cut:0,counting:r.results.filter(x=>r.countingCompetitionIds.includes(x.competitionId)).map(x=>x.overall),result:historicalSwindlePublicResult({overall:r.total,front:data.tables.front.find(x=>x.playerId===r.playerId)?.total,back:data.tables.back.find(x=>x.playerId===r.playerId)?.total,cashWonPence:winnings(r.playerId)})}))};
+    const data=historicalSwindleTables(league,state);
+    return {schemaVersion:1,scope:'league',title:league.name,provisional:false,visibleThrough:18,rows:data.tables.overall.map(r=>({memberIds:[r.playerId],teamId:null,position:r.position,complete:18,totalHoles:18,played:r.played,cut:0,counting:r.results.filter(x=>r.countingCompetitionIds.includes(x.competitionId)).map(x=>x.overall),result:historicalSwindlePublicResult({overall:r.total,front:data.tables.front.find(x=>x.playerId===r.playerId)?.total,back:data.tables.back.find(x=>x.playerId===r.playerId)?.total})}))};
   }
   const weeks = leagueDisplayTable(league, state, now);
   const provisional = weeks.provisional;

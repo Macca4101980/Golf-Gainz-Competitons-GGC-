@@ -1,3 +1,4 @@
+import {resolveRoundCourse,resolveRoundCourses} from './roundCourses.js';
 import { publicVisibility } from "./resultVisibility.js";
 import { buildCourseSnapshot } from "./competitionCourse.js";
 import { fourballMatchResult } from "./scoring.js";
@@ -44,6 +45,8 @@ const templatePlan = (templateId) => {
     ],
   };
 };
+
+export const teamEventSessionPlan = templateId => structuredClone(templatePlan(templateId).sessions);
 
 export function plannedTeamEventMatchCount(templateId, sideSize) {
   return templatePlan(templateId).sessions.reduce((total, session) =>
@@ -106,7 +109,7 @@ export function createTeamEvent({ template, setup, state, createdBy, now = new D
   if(exact&&(sideA.length!==exact||sideB.length!==exact))throw new Error(`This template needs exactly ${exact} golfers per side.`);
   if (sideA.length !== sideB.length) throw new Error("Balance the two sides before creating the event.");
   const course = (state.courses || []).find((item) => item.id === setup.courseId);
-  const courseSnapshot = setup.courseSnapshot || buildCourseSnapshot(course, setup.teeName);
+  const courseSnapshot = setup.courseSnapshot || (setup.roundCourses ? resolveRoundCourse(setup.roundCourses.rounds[0],state).courseSnapshot : null) || buildCourseSnapshot(course, setup.teeName);
   if (!courseSnapshot) throw new Error("Choose a complete course and tee.");
   const eventId = id;
   const createdAt = now.toISOString();
@@ -114,7 +117,8 @@ export function createTeamEvent({ template, setup, state, createdBy, now = new D
   const fixtures = [];
   const comps = [];
   const plan = normaliseSessions(template.id, setup.sessions);
-  const sessions = plan.sessions;
+  const sessionVenues = setup.roundCourses ? resolveRoundCourses(setup.roundCourses,plan.sessions.length,null,state) : null;
+  const sessions = plan.sessions.map((session,i)=>({...session,...(sessionVenues ? sessionVenues[i] : {})}));
   const side = { A: { id: `${eventId}-a`, name: "Side A", memberIds: sideA }, B: { id: `${eventId}-b`, name: "Side B", memberIds: sideB } };
 
   const addFixture = ({ session, index, aIds, bIds }) => {
@@ -133,9 +137,9 @@ export function createTeamEvent({ template, setup, state, createdBy, now = new D
       name: `${setup.name || template.name} · ${session.name} ${index + 1}`,
       format: session.format,
       handicapAllowance: session.handicapAllowance,
-      course: setup.courseId,
-      tee: setup.teeName,
-      courseSnapshot,
+      course: session.course || setup.courseId,
+      tee: session.tee || setup.teeName,
+      courseSnapshot: structuredClone(session.courseSnapshot || courseSnapshot),
       fee: 0,
       days: 21,
       holesMode: setup.holesMode || "18",
@@ -242,7 +246,10 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
     const previousComps = new Map(comps.filter(comp => oldIds.has(comp.id)).map(comp => [comp.id, comp]));
     const rebuiltFixtures = [];
     const rebuiltComps = [];
+    const draftVenues = new Map();
     for (const session of drafts) {
+      const venue=resolveRoundCourse(session.course ? session : {course:record.course,tee:record.tee,courseSnapshot:record.courseSnapshot},state);
+      draftVenues.set(session.id,venue);
       const format = TEAM_SESSION_FORMATS[session.formatId];
       if (!format || !session.name.trim()) throw new Error("Each session needs a name and match format.");
       const { A, B } = sessionLineups(format, event.sides[0].memberIds, event.sides[1].memberIds, session.lineups);
@@ -263,7 +270,7 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
           fee: 0, days: 21, holesMode: "18", starts: at, ends: new Date(+now + 21 * 86400000).toISOString(),
           invites: [], showLiveLeaderboard: true,
           ...previousComp,
-          course:record.course,tee:record.tee,courseSnapshot:record.courseSnapshot,
+          ...structuredClone(venue),
           name: `${record.name} · ${session.name.trim()} ${index + 1}`,
           format: format.format, handicapAllowance: format.handicapAllowance,
           entries: [...a, ...b], pairs, pairingMode: "preset", status: "draft",
@@ -273,7 +280,7 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
     }
     event.sessions = change.sessions.map(session => locked.has(session.id)
       ? event.sessions.find(item => item.id === session.id)
-      : {...TEAM_SESSION_FORMATS[session.formatId], id: session.id, name: session.name.trim()});
+      : {...TEAM_SESSION_FORMATS[session.formatId], id: session.id, name: session.name.trim(),...draftVenues.get(session.id)});
     event.fixtures = event.sessions.flatMap(session => (locked.has(session.id) ? event.fixtures : rebuiltFixtures)
       .filter(fixture => fixture.sessionId === session.id));
     const retained = new Set(rebuiltComps.map(comp => comp.id));

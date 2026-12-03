@@ -1,3 +1,6 @@
+import {swindleCardHandicap,swindleStartError} from './swindle.js';
+import {isSwindle} from './swindleRules.js';
+import SwindleResults from './SwindleResults.jsx';
 import RoundCourseFields from './RoundCourseFields.jsx';
 import {resolveRoundCourses, roundLabel} from './roundCourses.js';
 import CompetitionRosterEditor from './CompetitionRosterEditor.jsx';
@@ -494,7 +497,7 @@ async function useBuilderTemplate(template,setup){
  }
  if(template.family==='league'){
   setSocId(sid);localStorage.setItem('ggc-society',sid);
-  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:setup.roundCount||template.defaultRounds||10,roundCourses:setup.roundCourses,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[]}));
+  sessionStorage.setItem(`ggc-league-setup-${sid}`,JSON.stringify({creating:true,editingLeague:false,name:setup.name||template.name,target:setup.roundCount||template.defaultRounds||10,roundCourses:setup.roundCourses,weekDates:[],builderTemplateId:template.id,memberIds:setup.entrantIds||[],builderGroupInviteIds:setup.inviteIds,course:setup.courseId,tee:setup.teeName,format:setup.format||template.defaultFormat,audience:setup.audience,assignments:setup.assignments||[],swindleRules:setup.swindleRules}));
   setModal(null);setTab('leaguecreate');return;
  }
  if(template.family==='interclub'){
@@ -589,6 +592,7 @@ function embargoVisibleThrough(c,now=Date.now()){if(!resultsEmbargoActive(c,now)
 function maskEmbargoedCards(c,state,now=Date.now()){if(!resultsEmbargoActive(c,now))return state;const through=embargoVisibleThrough(c,now);return {...state,cards:(state.cards||[]).map(card=>card.compId===c.id?{...card,gross:(card.gross||[]).map((g,i)=>i<through?g:'')}:card)}}
 function HistoricalLeagueResults({league,state,isAdmin=false,playoffs=[],me,setState}){
  const [sharingComp,setSharingComp]=useState(null);
+ if(isSwindle(league))return <SwindleResults league={league} state={state}/>;
  if(league.seasonRules)return <SeasonResults league={league} state={state}/>;
  const publicEnabled=(state.societies||[]).find(s=>s.id===league.societyId)?.publicLeaderboardsEnabled!==false;
  let wl=null;try{wl=leagueDisplayTable(league,state)}catch(e){console.error('League results failed',e)}
@@ -988,6 +992,7 @@ function CompModal({
       return alert(
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
       );
+    if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Swindle events require 18-hole Individual Stableford.");
     const comp = {
       ...(liveExisting || {}),
       id: existing?.id || uid(),
@@ -2157,9 +2162,10 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     : ownSavedGroup;
   const resolvePlayerId = (id) =>
     canonicalPlayerId(state.players, id, state.identityLinks);
+  const drawnGroup=(c.swindleDraw||[]).find(g=>g.playerIds.includes(me.id));
   const defaultIds = savedGroup?.playerIds?.length
     ? savedGroup.playerIds.map(resolvePlayerId)
-    : [me.id];
+    : drawnGroup?.playerIds || [me.id];
   const groupDraftKey = `ggc-score-group-${c.id}-${me.id}`;
   const savedDraft = (() => {
     try {
@@ -2227,6 +2233,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       ph:
         wl?.playingHandicap ??
         old?.playingHandicap ??
+        swindleCardHandicap(c,state,id) ??
         playingHandicap(snapshotHi, tee, par, allowance) + matchplayAdjustment,
     };
   }
@@ -2296,6 +2303,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         "This playing group is locked because scoring has started. Use RESTART ROUND if you need to change the golfers.",
       );
     if (!ids.length) return alert("Choose at least one golfer.");
+    const swindleError=swindleStartError(c,state,ids);if(swindleError)return alert(swindleError);
     if (["matchplay", "nassau"].includes(c.format) && ids.length !== 2)
       return alert("This head-to-head format needs exactly two golfers.");
     if (c.format === "sixes" && ids.length !== 3)

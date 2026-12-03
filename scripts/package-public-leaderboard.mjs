@@ -10,6 +10,8 @@ for (const name of [
   "seasonCompetition.js",
   "resultVisibility.js",
   "scoring.js",
+  "swindle.js",
+  "swindleRules.js",
   "winterLeague.js",
   "groupScoring.js",
   "advancedScoring.js",

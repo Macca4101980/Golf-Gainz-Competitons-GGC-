@@ -13,6 +13,7 @@ export const BUILDER_STYLES = Object.freeze([
 ]);
 
 export const BUILDER_STRUCTURES = Object.freeze([
+  { id: "swindle", label: "Swindle / Roll-up", detail: "Regular individual Stableford with local handicaps, front/back prizes and season standings." },
   { id: "day", label: "One-off competition", detail: "One competition with a leaderboard." },
   { id: "season", label: "Multiple Events", detail: "Combine results across multiple rounds or competitions to determine an overall winner." },
   { id: "knockout", label: "Straight knockout", detail: "Winners advance until two entrants meet in the final." },
@@ -49,6 +50,7 @@ export const BUILDER_SCORING_FORMATS = Object.freeze([
 ]);
 
 export const builderScoringFormats = (audience, templateId) => {
+  if(templateId === 'swindle-rollup')return [{id:'stableford',label:'Individual Stableford · full Swindle handicap'}];
   if(templateId === 'winter-league-farthingstone')return [{id:'stableford',label:'Individual Stableford · pairs Better Ball'}];
   return BUILDER_SCORING_FORMATS.filter(format=>format.audiences.includes(audience) && (!['club-championship','the-open'].includes(templateId)||['stroke','gross-stroke'].includes(format.id)));
 };
@@ -56,6 +58,10 @@ export const builderScoringFormats = (audience, templateId) => {
 const t = (template) => Object.freeze(template);
 
 export const COMPETITION_TEMPLATES = Object.freeze([
+  t({id:"swindle-rollup",name:"Swindle / Roll-up",family:"league",audiences:["individual"],durations:["series"],styles:["course"],defaultFormat:"stableford",defaultRounds:21,
+    summary:"Regular Stableford with local handicaps, daily front/back/overall prizes and three best-eight season tables.",
+    overview:"Draw playing groups, retain individual cards, award one prize and one cut per golfer, track attendance, blob fines and separate funds. Local handicap adjustments never change a golfer’s Handicap Index.",
+    rules:["100% allowance; guests receive 3 fewer shots","Best 8 front, back and overall scores counted independently","Minimum 6 players; maximum 36 members plus 2 guests","Daily pot: overall 50%, front 25%, back 25%","One prize and one associated cut; front awarded before back","Countback; unresolved ties require organiser decision","Winner cut 2, or 3 when 3 points clear; nine winner cut 1","Lowest score gains 2 shots; scores of 27 or fewer gain 1; no stacking","First visit £15, then £7; 50p per blob","Attendance, nearest pin and audited money records"],entrantRule:{min:6}}),
   t({id:"inter-club-season",name:"Inter-Club Four-Ball Season",family:"interclub",audiences:["societies"],durations:["series"],styles:["head-to-head"],summary:"Several club squads play a complete home or home-and-away league.",overview:"Twelve golfers per club play six Four-Ball matches per fixture. Aggregate holes up decides each fixture and updates the league table.",defaultFormat:"4bbb-match",squadSize:12,rules:["2 to 16 club squads","Six pairs per fixture","Single or double round robin","3 points for a win, 1 for a draw","Aggregate holes-up and automatic standings"],entrantRule:{min:24,multiple:12}}),
   t({id:"inter-club-cup",name:"Inter-Club Four-Ball Knockout",family:"interclub",audiences:["societies"],durations:["series"],styles:["head-to-head"],summary:"Club squads play a knockout cup with automatic advancement.",overview:"Six Four-Ball matches decide each club tie on aggregate holes up. A tied knockout needs a played playoff before the next round opens.",defaultFormat:"4bbb-match",squadSize:12,rules:["2 to 16 club squads","Automatic byes and advancement","Six Four-Ball matches per tie","Playoff required for tied aggregate"],entrantRule:{min:24,multiple:12}}),
   t({
@@ -299,6 +305,7 @@ export function templateById(id) {
 
 // Keep existing template IDs for saved favourites and competition records.
 const availableStructures = {
+  "swindle-rollup":"swindle",
   "inter-club-season":"season", "inter-club-cup":"knockout",
   "traditional-golf-day": "day",
   "club-championship": "season",

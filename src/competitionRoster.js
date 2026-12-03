@@ -1,3 +1,4 @@
+import {isSwindle} from './swindleRules.js';
 import {isPairCompetition} from './pairing.js';
 import {GROUP_FORMAT_RULES} from './groupScoring.js';
 const unique=ids=>[...new Set((ids||[]).filter(Boolean))];
@@ -11,7 +12,7 @@ export function competitionRosterPolicy(c,state,{league:providedLeague,group:pro
  const sourceMissing=!!c.leagueId&&!league;
  const inherited=competitionLeagueTeams(league),fixedLeague=!!inherited.length;
  const restricted=fixture||!!c.leagueId||!!league||!!c.seasonQualification;
- const eligible=unique(fixture||c.seasonQualification||sourceMissing?c.entries:league?league.memberIds:[...(group?.members||[]),...(group?.admins||[]),group?.ownerId,...(c.entries||[])]);
+ const eligible=isSwindle(league)?unique(c.swindlePlayerIds||league.memberIds):unique(fixture||c.seasonQualification||sourceMissing?c.entries:league?league.memberIds:[...(group?.members||[]),...(group?.admins||[]),group?.ownerId,...(c.entries||[])]);
  const eligibleIds=new Set(eligible),started=hasRoundActivity(c,state);
  const qualified=team=>team.ids.every(id=>eligibleIds.has(id));
  const leagueUnits=inherited.filter(qualified);

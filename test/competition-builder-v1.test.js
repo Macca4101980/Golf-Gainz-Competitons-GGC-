@@ -22,7 +22,7 @@ const tee = {
 const state = { courses: [{ id: "farthingstone", name: "Farthingstone", tees: [tee] }] };
 
 test("existing template IDs resolve with descriptive golf names", () => {
-  assert.equal(COMPETITION_TEMPLATES.length, 19);
+  assert.equal(COMPETITION_TEMPLATES.length, 20);
   assert.equal(templateById("winter-league-farthingstone").name, "Pairs Winter League");
   assert.equal(templateById("hollingsworth-trophy").name, "Inter-Club Foursomes Match");
   assert.match(templateById("ryder-solheim-cup").summary, /\(The Ryder Cup\)/);

@@ -1,5 +1,5 @@
 import {swindleCardHandicap,swindleStartError} from './swindle.js';
-import {isSwindle} from './swindleRules.js';
+import {isSwindle,swindleRules} from './swindleRules.js';
 import SwindleResults from './SwindleResults.jsx';
 import RoundCourseFields from './RoundCourseFields.jsx';
 import {resolveRoundCourses, roundLabel} from './roundCourses.js';
@@ -1017,13 +1017,13 @@ function CompModal({
       course,
       tee,
       courseSnapshot,
-      fee: +fee,
+      fee: isSwindle(selectedLeague)?swindleRules(selectedLeague).entryPence/100:+fee,
       days: duration,
       holesMode,
       separateDailyPots: separate,
       payoutMode,
       splitMode,
-      payouts,
+      payouts:isSwindle(selectedLeague)?{overall:0,front9:0,back9:0}:payouts,
       overallSplit,
       starts: starts.toISOString(),
       ends: ends.toISOString(),
@@ -1032,7 +1032,7 @@ function CompModal({
       pairs: roster.pairs,
       roundGroups:roster.roundGroups,
       pairingMode:roster.pairingMode,
-      twoClub,
+      twoClub:isSwindle(selectedLeague)?false:twoClub,
       twoFee: twoClub ? Math.max(0, +twoFee || 0) : 0,
       showLiveLeaderboard,
       matchplaySeriesId: liveExisting?.matchplaySeriesId || preset?.matchplaySeriesId || null,
@@ -1279,7 +1279,7 @@ function CompModal({
         <div className="inviteRow">
           <select
             value={format}
-            disabled={rosterPolicy.fixture}
+            disabled={rosterPolicy.fixture||isSwindle(selectedLeague)}
             onChange={(e) => {
               const v = e.target.value;
               if(!rosterPolicy.readOnly&&!rosterPolicy.started){if(isPairCompetition(v)!==isPairCompetition(format))setPairs([]);if(isGroupFormat(v)!==isGroupFormat(format)||isPairCompetition(v)!==isPairCompetition(format))setRoundGroups([])}
@@ -1323,7 +1323,7 @@ function CompModal({
       {showFormatInfo && (
         <FormatRulesPanel format={format} rule={FORMAT_RULES[format]} label={selectedFormat?.[1]} allowance={handicapAllowance} competition={{minimumDrivesPerPlayer}}/>
       )}
-      {format !== "gross-stroke" &&
+      {!isSwindle(selectedLeague) && format !== "gross-stroke" &&
         !(format === "eclectic" && eclecticScoring === "gross") &&
         !["scramble","scramble-standard","pairs-scramble","florida","foursomes","greensomes","gruesomes","pinehurst","foursomes-match"].includes(format) && (
         <label>
@@ -1482,7 +1482,7 @@ function CompModal({
         Holes
         <select
           value={holesMode}
-          disabled={!!(existing?.matchplayLeg || preset?.matchplayLeg)}
+          disabled={isSwindle(selectedLeague)||!!(existing?.matchplayLeg || preset?.matchplayLeg)}
           onChange={(e) => {
             setHolesMode(e.target.value);
             if (e.target.value !== "18") setPayoutMode("winner");
@@ -1497,8 +1497,9 @@ function CompModal({
           strokes using the tee's normal 18-hole stroke indexes.
         </small>
       </label>
+      {isSwindle(selectedLeague)&&<div className="card"><h3>SWINDLE HANDICAPS & MONEY</h3><p>{swindleRules(selectedLeague).allowance}% starting allowance. Entry £{(swindleRules(selectedLeague).entryPence/100).toFixed(2)}; first visit £{(swindleRules(selectedLeague).firstEntryPence/100).toFixed(2)}. Daily prizes: overall {swindleRules(selectedLeague).overallPercent}%, front {swindleRules(selectedLeague).frontPercent}%, back {swindleRules(selectedLeague).backPercent}%. One prize and one cut per golfer.</p><p>Manage attendance, playing groups, funds and blob fines in the Swindle settings.</p></div>}
       <div className="grid">
-        <label>
+        {!isSwindle(selectedLeague)&&<label>
           £ per player
           <input
             type="number"
@@ -1507,7 +1508,7 @@ function CompModal({
             value={fee}
             onChange={(e) => setFee(e.target.value)}
           />
-        </label>
+        </label>}
         <label>
           Duration
           <select
@@ -1522,7 +1523,7 @@ function CompModal({
           </select>
         </label>
       </div>
-      <div className="card">
+      {!isSwindle(selectedLeague)&&<div className="card">
         <label className="check">
           <input
             type="checkbox"
@@ -1547,7 +1548,7 @@ function CompModal({
             </small>
           </label>
         )}
-      </div>
+      </div>}
       {durationChoice === "custom" && (
         <label>
           Custom duration (days)
@@ -1606,6 +1607,7 @@ function CompModal({
           )}
         </>
       )}
+      {!isSwindle(selectedLeague)&&<>
       <label className="check">
         <input
           type="checkbox"
@@ -1653,6 +1655,7 @@ function CompModal({
           .
         </small>
       </label>
+      </>}
       {rosterPolicy.readOnly&&<div className="card competitionPairings"><h3>{rosterPolicy.source==='league'?'TEAMS SET BY LEAGUE':'GOLFERS & TEAMS SET BY FIXTURE'}</h3><p className="muted">{rosterPolicy.source==='league'?'These teams come from the league setup. Manage team membership there; existing rounds keep their saved teams after play starts.':'Manage the assigned line-up in the fixture or event organiser screen.'}</p>{(rosterPolicy.pairs.length?rosterPolicy.pairs:rosterPolicy.roundGroups).map(t=><p key={t.id}><b>{t.name||pairDisplayName({ids:t.ids||t.playerIds},state)}</b><small>{(t.ids||t.playerIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(' + ')}</small></p>)}{!rosterPolicy.pairs.length&&!rosterPolicy.roundGroups.length&&<p>{rosterPlayers.map(p=>p.name).join(', ')}</p>}</div>}
       {!rosterPolicy.readOnly&&<CompetitionRosterEditor players={rosterPlayers} entries={[...new Set([...entrantIds,...(isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[])])]} assignedIds={isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[]} onEntries={setEntrantIds} teams={roundGroups} onTeams={setRoundGroups} teamFormat={isGroupFormat(format)&&!isPairCompetition(format)} format={format} started={rosterPolicy.started} pairingMode={pairingMode} onMode={value=>{setPairingMode(value);if(value==='on-day'&&!rosterPolicy.started)setRoundGroups([])}}/>}
       {!rosterPolicy.readOnly&&isPairCompetition(format) && format !== "blind-pairs" && (
@@ -2448,7 +2451,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   function newAdminRound() {
     if (!admin) return;
     setSelectedGroupId("__new__");
-    setGroupIds([me.id]);
+    const nextDraw=(c.swindleDraw||[]).find(g=>!compCards.some(card=>g.playerIds.includes(card.playerId)))||drawnGroup;
+    setGroupIds(nextDraw?.playerIds||[me.id]);
     setSetup(true);
     setRoundManager(false);
   }
@@ -2729,11 +2733,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
               Choose 1–4 golfers. Anyone in this group can later open the same
               live round and score for the group.
             </p>
+            {!!c.swindleDraw?.length&&<label>Drawn playing group<select value={c.swindleDraw.find(g=>g.playerIds.length===groupIds.length&&groupIds.every(id=>g.playerIds.includes(id)))?.id||''} onChange={e=>setGroupIds(c.swindleDraw.find(g=>g.id===e.target.value)?.playerIds||[])}><option value="">Choose drawn group</option>{c.swindleDraw.map((g,i)=><option key={g.id} value={g.id}>Group {i+1}: {g.playerIds.map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(', ')}</option>)}</select></label>}
             {[0, 1, 2, 3].map((i) => (
               <label key={i}>
                 Golfer {i + 1}
                 <select
                   value={groupIds[i] || ""}
+                  disabled={!!c.swindleDraw?.length}
                   onChange={(e) => setSlot(i, e.target.value)}
                 >
                   <option value="">
@@ -2997,7 +3003,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
             <IndividualTotalRows totals={roundTotals} />
           </div>
         </div>
-        {c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}
+        {!(state.leagues||[]).some(l=>l.id===c.leagueId&&isSwindle(l)) && c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}
         <div className="card groupStatus">
           <b>LIVE GROUP ROUND</b>
           <span>{players.map((p) => p.name).join(" · ")}</span>

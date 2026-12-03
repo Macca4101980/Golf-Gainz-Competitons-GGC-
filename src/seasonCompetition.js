@@ -1,3 +1,4 @@
+import {isHistoricalSwindle,historicalSwindleTables} from './historicalSwindle.js';
 import {swindleStandings} from './swindle.js';
 import {isSwindle} from './swindleRules.js';
 import { FORMAT_RULES, oomPointsForField, scoreCard, pairScore } from "./scoring.js";
@@ -187,6 +188,10 @@ function cutoffIds(rows, fieldSize, includeTies) {
 }
 
 export function seasonStandings(record, state, {throughRound,now=Date.now()}={}) {
+  if(isHistoricalSwindle(record)){
+    const result=historicalSwindleTables(record,state),rows=result.tables.overall.map(row=>({...row,eligible:true,results:row.results.map(r=>({...r,value:r.overall}))}));
+    return {rules:{scoring:'stableford-total'},events:result.competitions,rows,playerRows:rows,lowerWins:false,bestCount:result.bestCount};
+  }
   if(isSwindle(record)){
     const result=swindleStandings(record,state,now),events=result.events.filter(e=>e.active).map(e=>e.competition);
     const rows=result.tables.overall.map(row=>({...row,player:state.players.find(p=>p.id===row.playerId),memberIds:[row.playerId],eligible:true,celebrationEligible:row.eligible,results:row.results.map(r=>({...r,value:r.overall,competitionName:state.comps.find(c=>c.id===r.competitionId)?.name}))})).filter(r=>r.player);

@@ -16,3 +16,5 @@ Swindle fees and prize rules are inherited from its own settings, and generic te
 - No production data or production deployment was changed. A new distinct-account permissions check and full-season browser completion remain separate release validation tasks; the complete automated season model has passed.
 
 To extract the original workbook privately: `python scripts/extract-swindle-workbook.py INPUT.xlsm OUTSIDE_REPO.json`. The extractor refuses to save source data inside the public repository.
+
+Historical seasons are stored as explicit imported nine totals and cash-won records. They never manufacture scorecards or apply current-season handicap/fee rules. The archive retains original overall values alongside the display derived from complete nines, marks missing source data, shows fund arithmetic, and distinguishes recorded winnings from confirmed payments. Existing weekly and season share payloads include front/back/overall totals and recorded winnings through the existing identity controls. Historical seasons are excluded from automatic progression and normal league editing. Private import fixtures remain outside this repository.

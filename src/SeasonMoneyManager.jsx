@@ -1,9 +1,11 @@
+import {HistoricalSwindleMoney} from './HistoricalSwindleResults.jsx';
+import {isHistoricalSwindle} from './historicalSwindle.js';
 import SwindleMoneyManager from './SwindleMoneyManager.jsx';
 import {isSwindle} from './swindleRules.js';
 import React,{useState} from 'react';
 import {seasonMoneyLedger} from './seasonMoney.js';
 const money=p=>`£${(p/100).toFixed(2)}`;
-export default function SeasonMoneyManager(props){return isSwindle(props.league)?<SwindleMoneyManager {...props}/>:<StandardSeasonMoneyManager {...props}/>;}
+export default function SeasonMoneyManager(props){return isHistoricalSwindle(props.league)?<HistoricalSwindleMoney {...props}/>:isSwindle(props.league)?<SwindleMoneyManager {...props}/>:<StandardSeasonMoneyManager {...props}/>;}
 function StandardSeasonMoneyManager({state,setState,league,me}){
  const [error,setError]=useState('');const ledger=seasonMoneyLedger(state,league),cfg=ledger.cfg;
  const update=fn=>setState(s=>({...s,leagues:s.leagues.map(l=>l.id===league.id?{...fn(l),updatedAt:new Date().toISOString()}:l)}));

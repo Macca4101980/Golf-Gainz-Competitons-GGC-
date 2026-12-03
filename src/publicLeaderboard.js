@@ -1,3 +1,4 @@
+import {isHistoricalSwindle,historicalSwindleTables,historicalSwindleRows,historicalSwindlePublicResult} from './historicalSwindle.js';
 import {
   scoreCard,
   FORMAT_RULES,
@@ -79,7 +80,9 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
     const league = (state.leagues || []).find(
       (l) => l.id === c.leagueId && !l.seasonRules && (l.teams || []).length,
     );
-    if (league) {
+    if(c.historicalSwindle){
+      rows=historicalSwindleRows(c).sort((a,b)=>(b.overall??-1)-(a.overall??-1)).map(r=>row([r.playerId],{complete:Number.isFinite(r.front)&&Number.isFinite(r.back)?18:Number.isFinite(r.front)||Number.isFinite(r.back)?9:0},historicalSwindlePublicResult(r)));
+    } else if (league) {
       const week = winterLeagueTable(league, masked, new Date(now)).weekly.find(
         (w) => w.comp.id === c.id,
       );
@@ -244,6 +247,10 @@ export async function readPublicLeaderboard({
 }
 
 export function buildPublicLeagueLeaderboard(league, state, now = Date.now()) {
+  if(isHistoricalSwindle(league)){
+    const data=historicalSwindleTables(league,state),winnings=id=>data.results.filter(r=>r.playerId===id).reduce((n,r)=>n+(r.cashWonPence||0),0);
+    return {schemaVersion:1,scope:'league',title:league.name,provisional:false,visibleThrough:18,rows:data.tables.overall.map(r=>({memberIds:[r.playerId],teamId:null,position:r.position,complete:18,totalHoles:18,played:r.played,cut:0,counting:r.results.filter(x=>r.countingCompetitionIds.includes(x.competitionId)).map(x=>x.overall),result:historicalSwindlePublicResult({overall:r.total,front:data.tables.front.find(x=>x.playerId===r.playerId)?.total,back:data.tables.back.find(x=>x.playerId===r.playerId)?.total,cashWonPence:winnings(r.playerId)})}))};
+  }
   const weeks = leagueDisplayTable(league, state, now);
   const provisional = weeks.provisional;
   const rows = (weeks.table || []).map((r, i) => {

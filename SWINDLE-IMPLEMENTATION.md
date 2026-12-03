@@ -8,8 +8,11 @@ Swindle fees and prize rules are inherited from its own settings, and generic te
 
 ## Verification
 
-- Complete Node suite and production build passed.
+- Complete Node suite passed: 518 tests with the private workbook supplied. Production build passed for the unchanged application code.
 - Original spreadsheet values remain outside the repository. To rerun private verification, supply extracted JSON to `node scripts/verify-swindle-workbook.mjs PATH` or `SWINDLE_WORKBOOK_FIXTURE=PATH npm test`. The reusable adapter compares raw nines, totals, best-eight scores and blob totals to cached workbook values without running macros. The private checks reconcile the recorded fund arithmetic independently.
 - Authenticated isolated-site builder created a six-player, two-event test season. Draw and captain assignments persisted. Three independent hole scores survived a full reload. Two authenticated tabs edited different event fields; both values were confirmed in the cloud records. This was one signed-in account in two tabs, not two distinct golfer accounts.
 - Backend copies include the same engines. Deploy the matching public-leaderboard and progression functions alongside any production release.
-- No production data or production deployment was changed. Full end-to-end completion of a season and a new distinct-account permissions check remain release validation tasks.
+- Private verification now replays all recorded events, compares every intermediate front/back/overall table against independent sums, and reconciles weekly and season fund arithmetic. A second full-season model uses complete recorded nine totals with explicitly synthetic hole layouts and organiser decisions to exercise cards, prizes, cumulative handicaps, guest visits, save/reopen, funds, payments and correction retention. Incomplete source rows are omitted only from that synthetic simulation and reported; no historical hole scores, countback or handicaps are claimed to have been recovered.
+- No production data or production deployment was changed. A new distinct-account permissions check and full-season browser completion remain separate release validation tasks; the complete automated season model has passed.
+
+To extract the original workbook privately: `python scripts/extract-swindle-workbook.py INPUT.xlsm OUTSIDE_REPO.json`. The extractor refuses to save source data inside the public repository.

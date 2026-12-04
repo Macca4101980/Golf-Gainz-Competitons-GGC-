@@ -51,7 +51,7 @@ export function quotaResult(card,c,state){
 
 export function splitSixesResult(c,state){
  const cards=cardsFor(c,state).slice(0,3);if(cards.length!==3)return{rows:[],played:0};const{holes}=competitionCourse(c,state),indexes=selectedIndexes(c,holes),results=cards.map(card=>scoreCard(card,{...c,format:'stroke',handicapAllowance:100},state)),points=[0,0,0];let played=0;
- for(const i of indexes){if(!cards.every(card=>isEnteredHoleScore(card.gross?.[i])))break;const nets=results.map((r,j)=>isNoReturnScore(cards[j].gross?.[i])?Infinity:r.holes[i].net);played++;const sorted=[...nets].sort((a,b)=>a-b);if(sorted[0]===sorted[2])points.forEach((_,j)=>points[j]+=2);else if(sorted[0]===sorted[1])nets.forEach((n,j)=>points[j]+=n===sorted[0]?3:0);else if(sorted[1]===sorted[2])nets.forEach((n,j)=>points[j]+=n===sorted[0]?4:1);else nets.forEach((n,j)=>points[j]+=n===sorted[0]?4:n===sorted[1]?2:0)}
+ for(const i of indexes){if(!cards.every(card=>isEnteredHoleScore(card.gross?.[i])))continue;const nets=results.map((r,j)=>isNoReturnScore(cards[j].gross?.[i])?Infinity:r.holes[i].net);played++;const sorted=[...nets].sort((a,b)=>a-b);if(sorted[0]===sorted[2])points.forEach((_,j)=>points[j]+=2);else if(sorted[0]===sorted[1])nets.forEach((n,j)=>points[j]+=n===sorted[0]?3:0);else if(sorted[1]===sorted[2])nets.forEach((n,j)=>points[j]+=n===sorted[0]?4:1);else nets.forEach((n,j)=>points[j]+=n===sorted[0]?4:n===sorted[1]?2:0)}
  return{played,rows:cards.map((card,i)=>({player:state.players.find(p=>p.id===card.playerId),points:points[i],rankValue:points[i],complete:results[i].complete})).sort((a,b)=>b.points-a.points)};
 }
 

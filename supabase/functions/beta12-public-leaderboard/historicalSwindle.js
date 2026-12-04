@@ -22,3 +22,29 @@ export function historicalSwindleMoney(league,state){
 }
 export function historicalSwindlePublicResult(row){return `${row.overall??'—'} pts · F ${row.front??'—'} / B ${row.back??'—'}`;}
 export function swindleWeekLabel(c){const match=String(c?.name||'').match(/(?:Week|Round)\s+(\d+)/i);return match?`Week ${match[1]}`:c?.name||'Event';}
+
+// Display-only reconstruction of one prize each: never changes imported money or scores.
+export function historicalSwindlePrizeDisplay(c){
+ if(Array.isArray(c.historicalSwindle?.awards)&&c.historicalSwindle.awards.length)return {awards:c.historicalSwindle.awards,pending:[]};
+ const rows=historicalSwindleRows(c),taken=new Set(),awards=[],pending=[];
+ for(const category of ['overall','front','back']){
+  const eligible=rows.filter(row=>!taken.has(row.playerId)&&number(row[category]));
+  if(!eligible.length)continue;
+  const top=Math.max(...eligible.map(row=>row[category]));
+  let tied=eligible.filter(row=>row[category]===top);
+  const decision=c.swindleDecisions?.[category];
+  if(tied.some(row=>row.playerId===decision))tied=tied.filter(row=>row.playerId===decision);
+  // Recorded prize payments may identify a countback winner when hole scores are absent.
+  if(tied.length>1){
+   const paid=tied.filter(row=>row.cashWonPence>0);
+   if(paid.length===1)tied=paid;
+   else if(category==='overall'&&paid.length>1){
+    const max=Math.max(...paid.map(row=>row.cashWonPence)),largest=paid.filter(row=>row.cashWonPence===max);
+    if(largest.length===1)tied=largest;
+   }
+  }
+  if(tied.length!==1){pending.push(category);break;}
+  const winner=tied[0];taken.add(winner.playerId);awards.push({playerId:winner.playerId,category});
+ }
+ return {awards,pending};
+}

@@ -17,7 +17,7 @@ export function SwindleHandicaps({league,state,history,archived=false}){
   const ph=current?(played?.playingHandicap??swindleBaseHandicap(league,current.competition,state,id)+(guest?-history.rules.guestDeduction:offset)):null;
   return {id,player,offset,guest,ph};
  }).filter(r=>r.player).sort((a,b)=>(a.ph??Infinity)-(b.ph??Infinity)||a.player.name.localeCompare(b.player.name));
- return <SwindleSection title="HANDICAP LEADERBOARD"><p className="swindleTableHelp">{current?`${current.active?'Next-round indication on the latest event’s course':swindleWeekLabel(current.competition)} · Swindle playing handicaps`:'Playing handicaps appear once an event and course are configured.'} · Tap a golfer for history.</p>
+ return <SwindleSection title="HANDICAP LEADERBOARD"><p className="swindleTableHelp">{current?`${current.active?'Next-round indication on the latest event’s course':swindleWeekLabel(current.competition)} · Roll-up playing handicaps`:'Playing handicaps appear once an event and course are configured.'} · Tap a golfer for history.</p>
  {players.map(r=><details className="swindleHandicapPlayer" key={r.id}><summary><span><b>{r.player.name}</b><small>{r.guest?'Guest allowance · no carryover':`Local adjustment ${r.offset>0?'+':''}${r.offset}`}</small></span><strong>{r.ph??'—'}</strong></summary><div>{history.events.map(e=>{
   const row=e.rows.find(row=>row.playerId===r.id);if(!row)return null;
   const change=e.adjustments.find(a=>a.playerId===r.id);

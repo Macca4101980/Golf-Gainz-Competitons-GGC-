@@ -3,6 +3,7 @@ import HistoricalSwindleResults,{HistoricalSwindleWeek} from './HistoricalSwindl
 import {isHistoricalSwindle} from './historicalSwindle.js';
 import {swindleCardHandicap,swindleStartError} from './swindle.js';
 import {isSwindle,swindleRules} from './swindleRules.js';
+import {swindleFinancialRules} from './swindleFinancialRules.js';
 import SwindleResults from './SwindleResults.jsx';
 import RoundCourseFields from './RoundCourseFields.jsx';
 import {resolveRoundCourses, roundLabel} from './roundCourses.js';
@@ -997,7 +998,7 @@ function CompModal({
       return alert(
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
       );
-    if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Swindle events require 18-hole Individual Stableford.");
+    if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Roll-up events require 18-hole Individual Stableford.");
     const comp = {
       ...(liveExisting || {}),
       id: existing?.id || uid(),
@@ -1502,7 +1503,7 @@ function CompModal({
           strokes using the tee's normal 18-hole stroke indexes.
         </small>
       </label>
-      {isSwindle(selectedLeague)&&<div className="card"><h3>SWINDLE HANDICAPS & MONEY</h3><p>{swindleRules(selectedLeague).allowance}% starting allowance. Entry £{(swindleRules(selectedLeague).entryPence/100).toFixed(2)}; first visit £{(swindleRules(selectedLeague).firstEntryPence/100).toFixed(2)}. Daily prizes: overall {swindleRules(selectedLeague).overallPercent}%, front {swindleRules(selectedLeague).frontPercent}%, back {swindleRules(selectedLeague).backPercent}%. One prize and one cut per golfer.</p><p>Manage attendance, playing groups, funds and blob fines in the Swindle settings.</p></div>}
+      {isSwindle(selectedLeague)&&(()=>{const r={...swindleRules(selectedLeague),...swindleFinancialRules(selectedLeague,existing||preset||{})};return <div className="card"><h3>ROLL-UP HANDICAPS & MONEY</h3><p>{r.allowance}% starting allowance. Entry £{(r.entryPence/100).toFixed(2)}; first visit £{(r.firstEntryPence/100).toFixed(2)}. Prizes: Overall {r.overallPercent}%, Front 9 {r.frontPercent}%, Back 9 {r.backPercent}%.</p><p>{r.prizeOverlap==='allow'?'Multiple prizes allowed.':'One prize per golfer.'} {r.cutBasis==='category-winners'?'Handicap cuts use result categories independently of cash prizes.':'Handicap cuts follow prize winners.'} Overall cut {r.winnerCut}; Front 9 {r.frontCut??r.nineCut}; Back 9 {r.backCut??r.nineCut}.</p><p>Configure the Roll-up’s options, attendance, playing groups and fees in Manage Competition.</p></div>})()}
       <div className="grid">
         {!isSwindle(selectedLeague)&&<label>
           £ per player

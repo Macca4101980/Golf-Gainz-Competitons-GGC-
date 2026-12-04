@@ -1,6 +1,6 @@
 import {isHistoricalSwindle,historicalSwindleTables} from './historicalSwindle.js';
 import {swindleStandings} from './swindle.js';
-import {isSwindle} from './swindleRules.js';
+import {isSwindle,swindleRules} from './swindleRules.js';
 import { FORMAT_RULES, oomPointsForField, scoreCard, pairScore } from "./scoring.js";
 import { competitionCourse } from './competitionCourse.js';
 import { competitionPairs, isPairCompetition } from './pairing.js';
@@ -64,7 +64,7 @@ export const isSeasonLeague = record => !!record?.seasonRules;
 export function leagueCompetitionPreset(league) {
  const pairs=(league.teams||[]).length?league.teams.map(team=>({...team,ids:[...(team.memberIds||[])]})):(league.batchPairs||[]);
  return {leagueId:league.id,societyId:league.societyId,course:league.course||'',tee:league.tee||'',format:league.format||'stableford',
-  handicapAllowance:(isSwindle(league)?100:undefined)??league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
+  handicapAllowance:(isSwindle(league)?swindleRules(league).allowance:undefined)??league.handicapSettings?.allowance??league.handicapAllowance??FORMAT_RULES[league.format||'stableford']?.defaultAllowance??95,
   roundCourses:league.roundCourses || null,handicapSnapshot:league.seasonRules&&league.handicapSettings?.lockStartingHandicaps!==false?league.startingHandicaps||null:null,batchPairs:pairs,roundGroups:league.roundGroups||[],entries:[...(league.memberIds||[])]};
 }
 

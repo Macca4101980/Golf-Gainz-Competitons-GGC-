@@ -1,3 +1,4 @@
+import {swindleFinancialRules} from './swindleFinancialRules.js';
 import {scoreCard,playingHandicap,competitionHandicapIndex} from './scoring.js';
 import {competitionCourse} from './competitionCourse.js';
 import {publicVisibility} from './resultVisibility.js';
@@ -22,7 +23,7 @@ function canonicalCards(c,state){
 }
 export function swindleBaseHandicap(league,c,state,id){
  const {tee,par}=competitionCourse(c,state),r=swindleRules(league);
- const hi=c.handicapSnapshot?.[id]??league.startingHandicaps?.[id]??competitionHandicapIndex(c,state,id);
+ const hi=r.lockStartingHandicaps===false?competitionHandicapIndex({...c,handicapSnapshot:null},state,id):(c.handicapSnapshot?.[id]??league.startingHandicaps?.[id]??competitionHandicapIndex(c,state,id));
  return playingHandicap(hi,tee,par,r.allowance);
 }
 function compareRows(a,b,category,lowest=false){
@@ -50,29 +51,43 @@ export function swindleDailyAwards(rows,rules,potPence,decisions={}){
  const r={...swindleRules(null),...rules},awards=[],pending=[],taken=new Set();
  const categories=['overall',...(r.ninePriority==='front'?['front','back']:['back','front'])];
  // Largest prize first; configured nine priority breaks equal-value categories.
- categories.sort((a,b)=>r[`${b}Percent`]-r[`${a}Percent`]);
+ if(r.prizePriority!=='overall-first')categories.sort((a,b)=>r[`${b}Percent`]-r[`${a}Percent`]);
  const budgets={overall:Math.floor(potPence*r.overallPercent/100),front:Math.floor(potPence*r.frontPercent/100)};
  budgets.back=potPence-budgets.overall-budgets.front;
  for(const category of categories){
+  if(!r[category+'Percent'])continue;
   const field=r.prizeOverlap==='pass-down'?rows.filter(row=>!taken.has(row.playerId)):rows;
   const selected=winners(field,category,r,decisions[category]);
   if(selected.unresolved){pending.push(selected);break;}
-  const ids=selected.ids.filter(id=>!taken.has(id));
+  const ids=selected.ids.filter(id=>r.prizeOverlap==='allow'||!taken.has(id));
   const budget=budgets[category];
   if(ids.length){for(const share of split(budget,ids))awards.push({...share,category});ids.forEach(id=>taken.add(id));}
  }
- const lowest=winners(rows,'overall',r,decisions.lowest,true);
+ const lowest=r.lowestIncrease>0?winners(rows,'overall',r,decisions.lowest,true):{ids:[],unresolved:false};
  if(lowest.unresolved)pending.push(lowest);
  return {awards:pending.length?[]:awards,pending,lowestIds:lowest.ids,unawardedPence:pending.length?potPence:potPence-sum(awards.map(a=>a.amountPence))};
+}
+export function rollupCutAwards(rows,rules,decisions={}){
+ if(rules.cutBasis!=='category-winners')return null;
+ const awards=[],pending=[];
+ for(const category of ['overall','front','back']){
+  const cut=category==='overall'?Math.max(rules.winnerCut||0,rules.clearWinnerCut||0):rules[category+'Cut']??rules.nineCut;
+  if(!cut)continue;
+  const result=winners(rows,category,rules,decisions['handicap-'+category]);
+  if(result.unresolved)pending.push({...result,category:'handicap-'+category});
+  else for(const playerId of result.ids)awards.push({playerId,category});
+ }
+ return {awards,pending};
 }
 export function swindleAdjustments(rows,awards,lowestIds,rules){
  const r={...swindleRules(null),...rules};
  return rows.map(row=>{
-  const prize=awards.find(a=>a.playerId===row.playerId);
-  if(prize){
+  const won=awards.filter(a=>a.playerId===row.playerId);
+  if(won.length){
    const margin=row.overall-Math.max(...rows.filter(other=>other.playerId!==row.playerId).map(other=>other.overall));
-   const cut=prize.category==='overall'?(margin>=r.clearMargin?r.clearWinnerCut:r.winnerCut):r.nineCut;
-   return {playerId:row.playerId,adjustment:-cut,reason:`${prize.category} prize`,category:prize.category};
+   const cuts=won.map(prize=>prize.category==='overall'?(r.clearWinnerCut>0&&margin>=r.clearMargin?r.clearWinnerCut:r.winnerCut):(r[prize.category+'Cut']??r.nineCut));
+   const cut=r.cutOverlap==='add'?sum(cuts):Math.max(...cuts);
+   return {playerId:row.playerId,adjustment:-cut,reason:won.map(p=>p.category).join(' / ')+(r.cutBasis==='category-winners'?' result':' prize'),category:won[0].category};
   }
   const lowest=lowestIds.includes(row.playerId)?r.lowestIncrease:0,low=row.overall<=r.lowScore?r.lowIncrease:0;
   return {playerId:row.playerId,adjustment:r.recoveryOverlap==='add'?lowest+low:Math.max(lowest,low),reason:lowest?'Lowest score':low?`${r.lowScore} points or fewer`:'No adjustment'};
@@ -94,14 +109,17 @@ export function swindleHistory(league,state,now=Date.now()){
   const attendance=c.swindlePlayerIds||rows.map(row=>row.playerId);
   let fieldValid=true;try{assertSwindleField(league,attendance,[...guests]);}catch{fieldValid=false}
   const ready=closed(c)&&!publicVisibility(c,now).provisional&&fieldValid;
-  const potPence=attendance.length*(r.entryPence-r.seasonPence-r.holeInOnePence);
-  const result=ready?swindleDailyAwards(rows,r,potPence,c.swindleDecisions):{awards:[],pending:[],lowestIds:[],unawardedPence:potPence};
+  const moneyRules=swindleFinancialRules(league,c);
+  const potPence=attendance.length*(moneyRules.entryPence-moneyRules.seasonPence-moneyRules.holeInOnePence);
+  const result=ready?swindleDailyAwards(rows,{...r,...moneyRules},potPence,c.swindleDecisions):{awards:[],pending:[],lowestIds:[],unawardedPence:potPence};
+  const cutResult=ready?rollupCutAwards(rows,r,c.swindleDecisions):null;
+  if(cutResult)result.pending.push(...cutResult.pending);
   const missingCards=attendance.filter(id=>!rows.some(row=>row.playerId===id));
   const active=ready&&!blocked&&!missingCards.length&&!result.pending.length;
-  const adjustments=active?swindleAdjustments(rows,result.awards,result.lowestIds,r):[];
+  const adjustments=active?swindleAdjustments(rows,cutResult?.awards||result.awards,result.lowestIds,r):[];
   // Guests receive a fresh course handicap less three each visit, without carryover.
   for(const a of adjustments)if(!guests.has(a.playerId))offsets[a.playerId]=(offsets[a.playerId]||0)+a.adjustment;
-  events.push({competition:c,rows,attendance,before,after:{...offsets},potPence,...result,awards:active?result.awards:[],adjustments,active,fieldValid,missingCards,waitingForPrevious:ready&&blocked});
+  events.push({competition:c,moneyRules,rows,attendance,before,after:{...offsets},potPence,...result,awards:active?result.awards:[],adjustments,active,fieldValid,missingCards,waitingForPrevious:ready&&blocked});
   if(!ready||missingCards.length||result.pending.length)blocked=true;
  }
  return {events,offsets,rules:r};
@@ -144,25 +162,25 @@ export function swindleDraw(league,c,state,ids,guests=[],random=Math.random){
  // Balanced threes/fours avoid leaving a lone golfer in the final group.
  const count=Math.ceil(players.length/4),groups=[];let start=0;
  for(let i=0;i<count;i++){const size=Math.floor(players.length/count)+(i<players.length%count?1:0),playerIds=players.slice(start,start+size);groups.push({id:`swindle-${c.id}-${i+1}`,playerIds,captainId:playerIds[0],teeTime:''});start+=size;}
- return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,swindleDrawRevision:crypto.randomUUID(),roundGroups:groups.map(g=>({id:g.id,playerIds:[...g.playerIds],planned:true})),entries:[...ids],updatedAt:new Date().toISOString()};
+ return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,swindleMoneyRules:swindleFinancialRules(league,c),swindleDrawRevision:crypto.randomUUID(),roundGroups:groups.map(g=>({id:g.id,playerIds:[...g.playerIds],planned:true})),entries:[...ids],updatedAt:new Date().toISOString()};
 }
 export function swindleMoneyLedger(league,state,now=Date.now()){
  const history=swindleHistory(league,state,now),r=history.rules,visits=new Set(),charges=[],prizes=[];
  const funds={seasonPence:0,holeInOnePence:0,joiningPence:0,charityPence:0,blobPence:0};
  for(const event of history.events.filter(e=>e.active)){
-  const c=event.competition;
+  const c=event.competition,fees=event.moneyRules;
   for(const id of event.attendance){
    const first=!visits.has(id);visits.add(id);const blobs=event.rows.find(row=>row.playerId===id)?.blobs||0;
-   charges.push({key:`${c.id}:${id}`,competitionId:c.id,playerId:id,first,blobs,amountPence:(first?r.firstEntryPence:r.entryPence)+blobs*r.blobPence});
-   for(const key of ['seasonPence','holeInOnePence'])funds[key]+=r[key];
-   if(first)for(const key of ['joiningPence','charityPence'])funds[key]+=r[key];
-   funds.blobPence+=blobs*r.blobPence;
+   charges.push({key:`${c.id}:${id}`,competitionId:c.id,playerId:id,first,blobs,amountPence:(first?fees.firstEntryPence:fees.entryPence)+blobs*fees.blobPence});
+   for(const key of ['seasonPence','holeInOnePence'])funds[key]+=fees[key];
+   if(first)for(const key of ['joiningPence','charityPence'])funds[key]+=fees[key];
+   funds.blobPence+=blobs*fees.blobPence;
   }
   prizes.push(...event.awards.map(a=>({...a,competitionId:c.id})));
  }
  const transactions=Object.values(league.swindleTransactionsById||{}).filter(t=>!t.voided),receivedPence=sum(transactions.filter(t=>t.type==='receipt').map(t=>t.amountPence)),paidPence=sum(transactions.filter(t=>t.type==='payment').map(t=>t.amountPence)),expensesPence=sum(transactions.filter(t=>t.type==='expense').map(t=>t.amountPence));
  const balances=[...new Set([...charges.map(c=>c.playerId),...transactions.map(t=>t.playerId).filter(Boolean)])].map(playerId=>{
-  const duePence=sum(charges.filter(c=>c.playerId===playerId).map(c=>c.amountPence)),earnedPence=sum(prizes.filter(p=>p.playerId===playerId).map(p=>p.amountPence));
+  const duePence=sum(charges.filter(c=>c.playerId===playerId).map(c=>c.amountPence)),earnedPence=sum(prizes.filter(p=>p.playerId===playerId).map(p=>p.amountPence))+sum(transactions.filter(t=>t.playerId===playerId&&t.type==='prize-adjustment').map(t=>t.amountPence));
   const receipts=sum(transactions.filter(t=>t.playerId===playerId&&t.type==='receipt').map(t=>t.amountPence)),paid=sum(transactions.filter(t=>t.playerId===playerId&&t.type==='payment').map(t=>t.amountPence));
   return {playerId,duePence,earnedPence,receivedPence:receipts,paidPence:paid,outstandingPence:Math.max(0,duePence-receipts),owedPence:Math.max(0,earnedPence-paid),overpaidPence:Math.max(0,paid-earnedPence)};
  });
@@ -174,11 +192,11 @@ export function swindleTransaction({id,type,playerId,amountPence,description,rec
 }
 export function swindleStartError(c,state,ids){
  const league=(state.leagues||[]).find(l=>l.id===c.leagueId&&isSwindle(l));if(!league)return null;
- if(c.format!=='stableford'||['front9','back9'].includes(c.holesMode))return 'Swindle events require 18-hole Individual Stableford.';
+ if(c.format!=='stableford'||['front9','back9'].includes(c.holesMode))return 'Roll-up events require 18-hole Individual Stableford.';
  if(!c.swindleDraw?.length)return 'Ask the organiser to confirm attendance and draw playing groups before starting.';
  if(!c.swindleDraw.some(g=>g.playerIds.length===ids.length&&ids.every(id=>g.playerIds.includes(id))))return 'Use the playing group drawn by the organiser.';
  const events=swindleHistory(league,state).events,index=events.findIndex(e=>e.competition.id===c.id);
- if(events.slice(0,index).some(e=>!e.active))return 'An earlier Swindle event is awaiting final cards or a tie decision. Confirm it before starting with the next handicap.';
+ if(events.slice(0,index).some(e=>!e.active))return 'An earlier Roll-up event is awaiting final cards or a tie decision. Confirm it before starting with the next handicap.';
  return null;
 }
 // Adapter for the existing private My Money screen.

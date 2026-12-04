@@ -197,7 +197,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
       rows = results.map((r) => row([r.player.id], r, (r.rankValue >= 0 ? "+" : "") + r.rankValue));
     } else if (c.format === "sixes") {
       const sixes = splitSixesResult(comp, masked);
-      rows = sixes.rows.map((r) => row([r.player.id], r, r.points + " pts"));
+      rows = sixes.rows.map((r) => row([r.player.id], {...r, complete: sixes.played}, r.points + " pts"));
     } else {
       if (!FORMAT_RULES[c.format]?.verified)
         throw Error("Public sharing is not available for this format yet");

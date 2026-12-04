@@ -176,3 +176,23 @@ test("deployed function bundle uses identical application scoring engines", asyn
       name + " has drifted",
     );
 });
+
+test('shared Split Sixes totals match the app for winter routes with blank earlier holes',async()=>{
+ const {buildPublicLeaderboard:buildEdgeLeaderboard}=await import('../supabase/functions/beta12-public-leaderboard/publicLeaderboard.js');
+ const holes=Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}));
+ const c={id:'winter-sixes',name:'Winter Sixes',format:'sixes',holesMode:'18',handicapAllowance:100,entries:['a','b','c'],courseSnapshot:{name:'QA',tee:{name:'Green',slope:113,rating:72,holes}}};
+ const state={players:['a','b','c'].map(id=>({id,name:id,hi:0})),comps:[c],cards:[{id:'a',compId:c.id,playerId:'a',playingHandicap:0,gross:[3,'','',4,3]},{id:'b',compId:c.id,playerId:'b',playingHandicap:0,gross:[4,'','',4,4]},{id:'c',compId:c.id,playerId:'c',playingHandicap:0,gross:[5,'','',5,4]}],courses:[],leagues:[],societies:[]};
+ const app=buildPublicLeaderboard(c,state,at),edge=buildEdgeLeaderboard(c,state,at);
+ assert.deepEqual(edge,app);
+ assert.deepEqual(edge.rows.map(r=>r.result),['11 pts','6 pts','1 pts']);
+ state.cards[0].gross[7]=4;
+ const partial=buildEdgeLeaderboard(c,state,at);
+ assert.deepEqual(partial,buildPublicLeaderboard(c,state,at));
+ assert.deepEqual(partial.rows.map(r=>r.complete),[3,3,3]);
+ assert.deepEqual(partial.rows.map(r=>r.result),['11 pts','6 pts','1 pts']);
+});
+
+test('deployed public scoring package uses the current advanced scoring engine',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ assert.equal(await readFile(new URL('../supabase/functions/beta12-public-leaderboard/advancedScoring.js',import.meta.url),'utf8'),await readFile(new URL('../src/advancedScoring.js',import.meta.url),'utf8'));
+});

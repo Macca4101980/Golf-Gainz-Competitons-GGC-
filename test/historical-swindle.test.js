@@ -1,3 +1,4 @@
+import {historicalSwindlePrizeDisplay} from '../src/historicalSwindle.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {historicalSwindleTables,historicalSwindleMoney,historicalSwindleRows} from '../src/historicalSwindle.js';
 import {buildPublicLeagueLeaderboard,buildPublicLeaderboard} from '../src/publicLeaderboard.js';
@@ -31,4 +32,17 @@ test('private archive imports every golfer/event and matches cached best-eight a
  assert.equal(money.rows.reduce((n,r)=>n+r.blobCount,0),money.funds.blobs);
  assert.equal(money.funds.celebrationPence-money.funds.charityExpensePence-money.funds.prizeExpensePence,money.funds.remainingPence);
  assert.ok(s.comps.every(c=>c.status==='completed'&&c.entries.length>0));
+});
+
+test('weekly prize highlights pass down after overall and front winners, one prize per golfer',()=>{
+ const comp={historicalSwindle:{rows:[{playerId:'a',front:25,back:25},{playerId:'b',front:24,back:24},{playerId:'c',front:23,back:23}]}};
+ const before=structuredClone(comp),r=historicalSwindlePrizeDisplay(comp);
+ assert.deepEqual(r.awards,[{playerId:'a',category:'overall'},{playerId:'b',category:'front'},{playerId:'c',category:'back'}]);
+ assert.equal(new Set(r.awards.map(a=>a.playerId)).size,3);assert.deepEqual(comp,before);
+});
+test('ambiguous archive ties are unmarked instead of awarding duplicate prizes',()=>{
+ const comp={historicalSwindle:{rows:[{playerId:'a',front:20,back:20},{playerId:'b',front:20,back:20},{playerId:'c',front:18,back:19}]}};
+ assert.deepEqual(historicalSwindlePrizeDisplay(comp),{awards:[],pending:['overall']});
+ comp.historicalSwindle.rows[0].cashWonPence=5000;comp.historicalSwindle.rows[1].cashWonPence=2500;
+ assert.deepEqual(historicalSwindlePrizeDisplay(comp).awards.map(a=>a.playerId),['a','b','c']);
 });

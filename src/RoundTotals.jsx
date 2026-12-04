@@ -2,7 +2,7 @@ import React from 'react';
 import './roundTotals.css';
 
 function Score({score}){
- return <><strong>{score.text}</strong><small>{score.entered}/{score.total} holes entered{score.entered<score.total?' · in progress':''}</small></>;
+ return <><strong>{score.text}</strong>{score.netPar&&<small>{score.netPar}</small>}<small>{score.entered}/{score.total} holes entered{score.entered<score.total?' · in progress':''}</small></>;
 }
 export function IndividualTotalRows({totals}){
  return totals.windows.map((window,index)=><React.Fragment key={window.id}>

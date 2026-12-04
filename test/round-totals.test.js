@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FORMAT_RULES} from '../src/scoring.js';
+import {GROUP_FORMAT_RULES} from '../src/groupScoring.js';
 import {buildRoundTotals} from '../src/roundTotals.js';
 
 function fixture(format='stableford'){
@@ -123,6 +125,51 @@ test('sixes column totals share six points on compared holes, including ties and
  assert.equal(totals.teams.length,0);assert.equal(JSON.stringify(state),before);
 });
 test('other non-Stableford formats never inherit a Stableford points total',()=>{
- const {c,state,add}=fixture('skins');delete c.resultsEmbargo;add('a',[3,4]);
- assert.equal(buildRoundTotals(c,state,['a']).individuals[0].scores[0].text,'7 net');
+ const {c,state,add}=fixture('skins');delete c.resultsEmbargo;add('a',[3,4]);add('b',[4,5]);
+ assert.equal(buildRoundTotals(c,state,['a']).individuals[0].scores[0].text,'2 skins');
+});
+
+test('net par compares only entered holes, respects handicap and does not turn pickups into pars',()=>{
+ const {c,state,add}=fixture('stableford');delete c.resultsEmbargo;
+ add('a',[4,5,''],{playingHandicap:18});
+ let s=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(s.netPar,'-1 vs net par');
+ state.cards[0].gross[2]=0;s=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(s.netPar,'N/R vs net par');
+});
+test('matchplay shows opposite match positions with no net-par comparison',()=>{
+ const {c,state,add}=fixture('matchplay');delete c.resultsEmbargo;c.entries=['a','b'];add('a',[3]);add('b',[4]);
+ const scores=buildRoundTotals(c,state,['a','b']).individuals.map(p=>p.scores[0]);
+ assert.deepEqual(scores.map(s=>s.text),['1 up','1 down']);assert.ok(scores.every(s=>s.netPar===null));
+});
+test('shared-ball formats use team gross cards and do not deduct a whole round handicap from one hole',()=>{
+ for(const format of ['scramble','scramble-standard','florida','pairs-scramble','foursomes','greensomes','gruesomes','pinehurst']){
+ const {c,state}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b'],teamGross:[4],teamPlayingHandicap:18}];
+ const totals=buildRoundTotals(c,state,['a','b']);assert.equal(totals.teams[0].scores[0].text,'3 net',format);assert.equal(totals.teams[0].scores[0].netPar,'-1 vs net par',format);
+ }
+});
+test('team Stableford formats show team points and net par for counted balls',()=>{
+ for(const format of ['best1','best2','best3','shamble','bowmaker','alliance','cha-cha-cha','irish-fourball','yellow-ball']){
+ const {c,state,add}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b','c']}];add('a',[3]);add('b',[4]);add('c',[5]);
+ const totals=buildRoundTotals(c,state,['a','b','c']);assert.match(totals.teams[0].scores[0].text,/pts$/,format);assert.match(totals.teams[0].scores[0].netPar,/vs net par$/,format);
+ }
+});
+test('quota uses quota result instead of Stableford or nett stroke fallback',()=>{
+ const {c,state,add}=fixture('quota');delete c.resultsEmbargo;add('a',Array(18).fill(4));
+ const score=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(score.text,'E vs quota');assert.equal(score.netPar,'E vs net par');
+});
+
+test('every verified format projects a scorecard without mutation; match formats never show net par',()=>{
+ for(const format of Object.keys(FORMAT_RULES).filter(f=>FORMAT_RULES[f].verified)){
+ const {c,state,add}=fixture(format);delete c.resultsEmbargo;
+ c.entries=['a','b'];c.pairs=[{id:'ab',ids:['a','b']},{id:'cd',ids:['c','d']}];
+ c.roundGroups=[{id:'ab',playerIds:['a','b'],teamGross:[4]},{id:'cd',playerIds:['c','d'],teamGross:[5]}];
+ for(const id of ['a','b','c','d'].slice(0,format==='sixes'?3:4))add(id,[4]);
+ const before=JSON.stringify(state),totals=buildRoundTotals(c,state,['a','b','c','d']);
+ assert.equal(JSON.stringify(state),before,format);
+ assert.ok(totals.individuals.every(p=>p.scores[0].text),format);
+ if(['matchplay','4bbb-match','fourball-match','foursomes-match','nassau'].includes(format)){
+  assert.ok(totals.individuals.every(p=>!p.scores[0].netPar),format);
+  assert.ok(totals.teams.every(p=>!p.scores[0].netPar),format);
+ }
+ if(GROUP_FORMAT_RULES[format])assert.equal(totals.teams.length,2,format);
+ }
 });

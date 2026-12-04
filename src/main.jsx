@@ -2189,7 +2189,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         ? savedDraft.map(resolvePlayerId)
         : defaultIds,
   );
-  const [setup, setSetup] = useState(!ownSavedGroup);
+  const [setup, setSetup] = useState(!ownSavedGroup?.startedAt);
   const [roundManager, setRoundManager] = useState(admin);
   const [showBoard, setShowBoard] = useState(false);
   useEffect(() => {
@@ -2333,7 +2333,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     }
     const now = new Date().toISOString();
     const roundGroupId = savedGroup?.id || uid();
-    const isNewRound = !savedGroup?.id;
+    const isNewRound = !savedGroup?.startedAt;
     let next = { ...state };
     const cards = [...state.cards];
     for (const id of ids) {
@@ -2450,7 +2450,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     if (!admin) return;
     setSelectedGroupId(row.synthetic ? "__orphan__" : row.id);
     setGroupIds([...(row.playerIds || [])]);
-    setSetup(false);
+    setSetup(!row.startedAt);
     setRoundManager(false);
   }
   function newAdminRound() {

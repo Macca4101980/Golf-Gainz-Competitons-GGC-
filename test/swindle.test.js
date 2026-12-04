@@ -1,3 +1,4 @@
+import {swindleDrawEmail} from '../src/swindle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -141,4 +142,22 @@ test('private spreadsheet: blob fines and year-end fund arithmetic reconcile', {
  assert.equal(blobs,f.blobs);assert.equal(blobs*50,f.blobFinesPence);
  assert.equal(f.blobFinesPence+f.subscriptionsPence+f.joiningPence+f.charityPence,f.celebrationPence);
  assert.equal(f.celebrationPence-f.charityExpensePence-f.prizeExpensePence,f.remainingPence);
+});
+
+test('randomise pre-creates scorecard groups, replaces attendance and versions each confirmed draw',()=>{
+ const {league,c,state}=fixture();state.cards=[];
+ c.entries=[...ids,'not-playing'];
+ const before=structuredClone(c),draw=swindleDraw(league,c,state,ids,[],()=>.25);
+ assert.deepEqual(c,before);
+ assert.deepEqual(draw.entries,ids);
+ assert.deepEqual(draw.roundGroups.map(g=>g.playerIds),draw.swindleDraw.map(g=>g.playerIds));
+ assert.ok(draw.roundGroups.every(g=>g.planned&&!g.startedAt));
+ assert.match(draw.swindleDrawRevision,/^[a-f0-9-]{36}$/);
+ assert.notEqual(swindleDraw(league,draw,state,ids,[],()=>.25).swindleDrawRevision,draw.swindleDrawRevision);
+});
+
+test('draw order remains numbered in email drafts without alphabetical sorting or captain instructions',()=>{
+ const {c,state}=fixture();state.players[0].name='Zed';state.players[1].name='Amy';
+ const mail=decodeURIComponent(swindleDrawEmail(c,{playerIds:['p0','p1']},state));
+ assert.ok(mail.includes('1. Zed\n2. Amy'));assert.ok(!mail.includes('Captain'));
 });

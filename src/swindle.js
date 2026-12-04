@@ -144,7 +144,7 @@ export function swindleDraw(league,c,state,ids,guests=[],random=Math.random){
  // Balanced threes/fours avoid leaving a lone golfer in the final group.
  const count=Math.ceil(players.length/4),groups=[];let start=0;
  for(let i=0;i<count;i++){const size=Math.floor(players.length/count)+(i<players.length%count?1:0),playerIds=players.slice(start,start+size);groups.push({id:`swindle-${c.id}-${i+1}`,playerIds,captainId:playerIds[0],teeTime:''});start+=size;}
- return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,entries:[...new Set([...(c.entries||[]),...ids])],updatedAt:new Date().toISOString()};
+ return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,swindleDrawRevision:crypto.randomUUID(),roundGroups:groups.map(g=>({id:g.id,playerIds:[...g.playerIds],planned:true})),entries:[...ids],updatedAt:new Date().toISOString()};
 }
 export function swindleMoneyLedger(league,state,now=Date.now()){
  const history=swindleHistory(league,state,now),r=history.rules,visits=new Set(),charges=[],prizes=[];
@@ -187,4 +187,11 @@ export function swindlePlayerMoneySummary(league,state,playerId,now=Date.now()){
  let paid=row?.paidPence||0;
  const prizes=ledger.prizes.filter(p=>p.playerId===playerId).map(p=>{const allocated=Math.min(p.amountPence,paid);paid-=allocated;return {...p,key:`${p.competitionId}:${p.category}:${playerId}`,reason:`${state.comps.find(c=>c.id===p.competitionId)?.name} ${p.category}`,displayPaidPence:allocated,owedPence:p.amountPence-allocated}});
  return {league,entryPaid:!!row&&row.outstandingPence===0,entryDuePence:row?.outstandingPence||0,earnedPence:row?.earnedPence||0,paidPence:row?.paidPence||0,owedPence:row?.owedPence||0,prizes,history:ledger.transactions.filter(t=>t.playerId===playerId)};
+}
+
+export function swindleDrawEmail(c,group,state){
+ const players=(group.playerIds||[]).map(id=>state.players.find(p=>p.id===id));
+ const names=players.map((p,i)=>`${i+1}. ${p?.name||'Golfer'}`).join('\n');
+ const recipients=players.map(p=>p?.email).filter(email=>email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+ return `mailto:${recipients.map(encodeURIComponent).join(',')}?subject=${encodeURIComponent(c.name+' · Playing group')}&body=${encodeURIComponent(c.name+'\n'+names+(group.teeTime?'\nTee time: '+group.teeTime:''))}`;
 }

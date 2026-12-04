@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FORMAT_RULES} from '../src/scoring.js';
+import {GROUP_FORMAT_RULES} from '../src/groupScoring.js';
 import {buildRoundTotals} from '../src/roundTotals.js';
 
 function fixture(format='stableford'){
  const holes=Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}));
- const c={id:'comp',format,holesMode:'18',handicapAllowance:100,courseSnapshot:{name:'QA',tee:{name:'Green',slope:113,rating:72,holes}}};
+ const c={id:'comp',resultsEmbargo:{enabled:true,releaseAt:'2999-01-01',visibleThroughHole:15},format,holesMode:'18',handicapAllowance:100,courseSnapshot:{name:'QA',tee:{name:'Green',slope:113,rating:72,holes}}};
  const state={players:['a','b','c','d'].map(id=>({id,name:id.toUpperCase(),hi:0})),comps:[c],leagues:[],courses:[],cards:[]};
  const add=(id,gross,extra={})=>state.cards.push({id:'card-'+id,compId:c.id,playerId:id,playingHandicap:0,gross,...extra});
  return {c,state,add};
@@ -18,7 +20,7 @@ test('column totals keep first 15 distinct from 18 and count N/R as entered, wit
  assert.equal(JSON.stringify(state),before);
 });
 test('provisional window uses hole positions, never replaces N/R with holes 16–18',()=>{
- const {c,state,add}=fixture();c.resultsEmbargo={visibleThroughHole:15};add('a',[0,...Array(14).fill(4),1,1,1]);
+ const {c,state,add}=fixture();c.resultsEmbargo={enabled:true,releaseAt:'2999-01-01',visibleThroughHole:15};add('a',[0,...Array(14).fill(4),1,1,1]);
  const result=buildRoundTotals(c,state,['a']);
  assert.equal(result.individuals[0].scores[0].text,'28 pts');
  assert.equal(result.individuals[0].scores[1].text,'43 pts');
@@ -100,4 +102,82 @@ test('individual columns preserve the competition allowance when no handicap was
  const {c,state,add}=fixture('4bbb-stableford');delete c.handicapAllowance;state.players[0].hi=18;
  add('a',Array(18).fill(4),{playingHandicap:undefined});
  assert.equal(buildRoundTotals(c,state,['a']).individuals[0].scores[1].text,'51 pts');
+});
+
+test('provisional totals require enabled settings and the provisional display window',()=>{
+ const {c,state,add}=fixture();add('a',Array(18).fill(4));
+ const now=Date.parse('2026-12-04T12:00:00Z');
+ for(const embargo of [undefined,{enabled:false,releaseAt:'2999-01-01'},{enabled:true,releaseAt:'2026-12-03'},{enabled:true,releaseAt:'2999-01-01',provisionalAt:'2026-12-05'}]){
+  c.resultsEmbargo=embargo;
+  const totals=buildRoundTotals(c,state,['a'],now);
+  assert.deepEqual(totals.windows.map(w=>w.id),['full']);
+  assert.equal(totals.individuals[0].scores[0].text,'36 pts');
+ }
+ c.resultsEmbargo={enabled:true,releaseAt:'2999-01-01',provisionalAt:'2026-12-03',visibleThroughHole:12};
+ assert.deepEqual(buildRoundTotals(c,state,['a'],now).windows.map(w=>w.indexes.length),[12,18]);
+});
+test('sixes column totals share six points on compared holes, including ties and N/R',()=>{
+ const {c,state,add}=fixture('sixes');delete c.resultsEmbargo;
+ add('a',[3,4,0,3]);add('b',[4,4,4]);add('c',[5,5,5]);
+ const before=JSON.stringify(state),totals=buildRoundTotals(c,state,['a','b','c']);
+ assert.deepEqual(totals.individuals.map(p=>p.scores[0].text),['7 sixes pts','9 sixes pts','2 sixes pts']);
+ assert.deepEqual(totals.individuals.map(p=>p.scores[0].entered),[3,3,3]);
+ assert.equal(totals.teams.length,0);assert.equal(JSON.stringify(state),before);
+});
+test('other non-Stableford formats never inherit a Stableford points total',()=>{
+ const {c,state,add}=fixture('skins');delete c.resultsEmbargo;add('a',[3,4]);add('b',[4,5]);
+ assert.equal(buildRoundTotals(c,state,['a']).individuals[0].scores[0].text,'2 skins');
+});
+
+test('matchplay shows opposite match positions with no net-par comparison',()=>{
+ const {c,state,add}=fixture('matchplay');delete c.resultsEmbargo;c.entries=['a','b'];add('a',[3]);add('b',[4]);
+ const scores=buildRoundTotals(c,state,['a','b']).individuals.map(p=>p.scores[0]);
+ assert.deepEqual(scores.map(s=>s.text),['1 up','1 down']);assert.ok(scores.every(s=>s.netPar==null));
+});
+test('shared-ball formats use team gross cards and do not deduct a whole round handicap from one hole',()=>{
+ for(const format of ['scramble','scramble-standard','florida','pairs-scramble','foursomes','greensomes','gruesomes','pinehurst']){
+ const {c,state}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b'],teamGross:[4],teamPlayingHandicap:18}];
+ const totals=buildRoundTotals(c,state,['a','b']);assert.equal(totals.teams[0].scores[0].text,'3 net',format);
+ }
+});
+test('team Stableford formats show team points and net par for counted balls',()=>{
+ for(const format of ['best1','best2','best3','shamble','bowmaker','alliance','cha-cha-cha','irish-fourball','yellow-ball']){
+ const {c,state,add}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b','c']}];add('a',[3]);add('b',[4]);add('c',[5]);
+ const totals=buildRoundTotals(c,state,['a','b','c']);assert.match(totals.teams[0].scores[0].text,/pts$/,format);
+ }
+});
+test('quota uses quota result instead of Stableford or nett stroke fallback',()=>{
+ const {c,state,add}=fixture('quota');delete c.resultsEmbargo;add('a',Array(18).fill(4));
+ const score=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(score.text,'E vs quota');
+});
+
+test('every verified format projects a scorecard without mutation; match formats never show net par',()=>{
+ for(const format of Object.keys(FORMAT_RULES).filter(f=>FORMAT_RULES[f].verified)){
+ const {c,state,add}=fixture(format);delete c.resultsEmbargo;
+ c.entries=['a','b'];c.pairs=[{id:'ab',ids:['a','b']},{id:'cd',ids:['c','d']}];
+ c.roundGroups=[{id:'ab',playerIds:['a','b'],teamGross:[4]},{id:'cd',playerIds:['c','d'],teamGross:[5]}];
+ for(const id of ['a','b','c','d'].slice(0,format==='sixes'?3:4))add(id,[4]);
+ const before=JSON.stringify(state),totals=buildRoundTotals(c,state,['a','b','c','d']);
+ assert.equal(JSON.stringify(state),before,format);
+ assert.ok(totals.individuals.every(p=>p.scores[0].text),format);
+ if(['matchplay','4bbb-match','fourball-match','foursomes-match','nassau'].includes(format)){
+  assert.ok(totals.individuals.every(p=>!p.scores[0].netPar),format);
+  assert.ok(totals.teams.every(p=>!p.scores[0].netPar),format);
+ }
+ if(GROUP_FORMAT_RULES[format])assert.equal(totals.teams.length,2,format);
+ }
+});
+
+test('switching a four-player team competition to Sixes ignores stale pairs, groups and league links',()=>{
+ const {c,state,add}=fixture('multiplier-stableford');
+ c.pairs=[{id:'old-ab',ids:['a','b']},{id:'old-cd',ids:['c','d']}];
+ c.roundGroups=[{id:'old-group',playerIds:['a','b','c','d']}];
+ c.leagueId='old-league';state.leagues=[{id:'old-league',teams:[{id:'old-team',memberIds:['a','b']}]}];
+ for(const id of ['a','b','c'])add(id,Array(18).fill(4));
+ c.format='sixes';c.entries=['a','b','c'];c.resultsEmbargo={enabled:false,visibleThroughHole:15};
+ const before=JSON.stringify(state),totals=buildRoundTotals(c,state,c.entries);
+ assert.equal(totals.teams.length,0);assert.equal(totals.league,false);
+ assert.deepEqual(totals.windows.map(w=>w.id),['full']);
+ assert.deepEqual(totals.individuals.map(p=>p.scores[0].text),['36 sixes pts','36 sixes pts','36 sixes pts']);
+ assert.equal(JSON.stringify(state),before);
 });

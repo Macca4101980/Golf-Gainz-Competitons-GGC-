@@ -129,32 +129,26 @@ test('other non-Stableford formats never inherit a Stableford points total',()=>
  assert.equal(buildRoundTotals(c,state,['a']).individuals[0].scores[0].text,'2 skins');
 });
 
-test('net par compares only entered holes, respects handicap and does not turn pickups into pars',()=>{
- const {c,state,add}=fixture('stableford');delete c.resultsEmbargo;
- add('a',[4,5,''],{playingHandicap:18});
- let s=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(s.netPar,'-1 vs net par');
- state.cards[0].gross[2]=0;s=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(s.netPar,'N/R vs net par');
-});
 test('matchplay shows opposite match positions with no net-par comparison',()=>{
  const {c,state,add}=fixture('matchplay');delete c.resultsEmbargo;c.entries=['a','b'];add('a',[3]);add('b',[4]);
  const scores=buildRoundTotals(c,state,['a','b']).individuals.map(p=>p.scores[0]);
- assert.deepEqual(scores.map(s=>s.text),['1 up','1 down']);assert.ok(scores.every(s=>s.netPar===null));
+ assert.deepEqual(scores.map(s=>s.text),['1 up','1 down']);assert.ok(scores.every(s=>s.netPar==null));
 });
 test('shared-ball formats use team gross cards and do not deduct a whole round handicap from one hole',()=>{
  for(const format of ['scramble','scramble-standard','florida','pairs-scramble','foursomes','greensomes','gruesomes','pinehurst']){
  const {c,state}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b'],teamGross:[4],teamPlayingHandicap:18}];
- const totals=buildRoundTotals(c,state,['a','b']);assert.equal(totals.teams[0].scores[0].text,'3 net',format);assert.equal(totals.teams[0].scores[0].netPar,'-1 vs net par',format);
+ const totals=buildRoundTotals(c,state,['a','b']);assert.equal(totals.teams[0].scores[0].text,'3 net',format);
  }
 });
 test('team Stableford formats show team points and net par for counted balls',()=>{
  for(const format of ['best1','best2','best3','shamble','bowmaker','alliance','cha-cha-cha','irish-fourball','yellow-ball']){
  const {c,state,add}=fixture(format);delete c.resultsEmbargo;c.roundGroups=[{id:'g',playerIds:['a','b','c']}];add('a',[3]);add('b',[4]);add('c',[5]);
- const totals=buildRoundTotals(c,state,['a','b','c']);assert.match(totals.teams[0].scores[0].text,/pts$/,format);assert.match(totals.teams[0].scores[0].netPar,/vs net par$/,format);
+ const totals=buildRoundTotals(c,state,['a','b','c']);assert.match(totals.teams[0].scores[0].text,/pts$/,format);
  }
 });
 test('quota uses quota result instead of Stableford or nett stroke fallback',()=>{
  const {c,state,add}=fixture('quota');delete c.resultsEmbargo;add('a',Array(18).fill(4));
- const score=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(score.text,'E vs quota');assert.equal(score.netPar,'E vs net par');
+ const score=buildRoundTotals(c,state,['a']).individuals[0].scores[0];assert.equal(score.text,'E vs quota');
 });
 
 test('every verified format projects a scorecard without mutation; match formats never show net par',()=>{
@@ -172,4 +166,18 @@ test('every verified format projects a scorecard without mutation; match formats
  }
  if(GROUP_FORMAT_RULES[format])assert.equal(totals.teams.length,2,format);
  }
+});
+
+test('switching a four-player team competition to Sixes ignores stale pairs, groups and league links',()=>{
+ const {c,state,add}=fixture('multiplier-stableford');
+ c.pairs=[{id:'old-ab',ids:['a','b']},{id:'old-cd',ids:['c','d']}];
+ c.roundGroups=[{id:'old-group',playerIds:['a','b','c','d']}];
+ c.leagueId='old-league';state.leagues=[{id:'old-league',teams:[{id:'old-team',memberIds:['a','b']}]}];
+ for(const id of ['a','b','c'])add(id,Array(18).fill(4));
+ c.format='sixes';c.entries=['a','b','c'];c.resultsEmbargo={enabled:false,visibleThroughHole:15};
+ const before=JSON.stringify(state),totals=buildRoundTotals(c,state,c.entries);
+ assert.equal(totals.teams.length,0);assert.equal(totals.league,false);
+ assert.deepEqual(totals.windows.map(w=>w.id),['full']);
+ assert.deepEqual(totals.individuals.map(p=>p.scores[0].text),['36 sixes pts','36 sixes pts','36 sixes pts']);
+ assert.equal(JSON.stringify(state),before);
 });

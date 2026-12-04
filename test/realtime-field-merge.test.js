@@ -36,3 +36,22 @@ test('realtime card merge requires review when both devices edit the same hole',
 
  assert.deepEqual(result.conflicts,['cards/card1/gross[0]']);
 });
+
+test('clearing a hole stays blank when another device updates a different hole',async()=>{
+ const base=card([4,5,0]);
+ const remote=card([4,6,0]);
+ const coordinator=createRecordSaveCoordinator({load:async()=>structuredClone(remote)});
+ coordinator.initialize(snapshot(base));
+ const local=snapshot(card(['',5,0]));
+ const next=await coordinator.acceptRemoteRecord('cards','card1',{currentSnapshot:local});
+ assert.deepEqual(next.cards[0].gross,['',6,0]);
+});
+
+test('clearing a hole conflicts with a simultaneous score on the same hole',async()=>{
+ const base=card([4,5]);
+ const remote=card([3,5]);
+ const coordinator=createRecordSaveCoordinator({load:async()=>structuredClone(remote)});
+ coordinator.initialize(snapshot(base));
+ const next=await coordinator.acceptRemoteRecord('cards','card1',{currentSnapshot:snapshot(card(['',5]))});
+ assert.deepEqual(next.conflicts,['cards/card1/gross[0]']);
+});

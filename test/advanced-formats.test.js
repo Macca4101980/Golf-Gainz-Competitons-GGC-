@@ -86,3 +86,29 @@ test('Foursomes match compares two shared-ball pair cards',()=>{
  const result=sharedBallMatchResult(c,state);
  assert.deepEqual({winner:result.winner,played:result.played,complete:result.complete},{winner:0,played:10,complete:true});
 });
+
+
+test('Split Sixes counts completed holes after gaps in winter playing order',()=>{
+ const{c,state,card}=fixture('sixes');
+ card('a',[3,'','',4,3]);card('b',[4,'','',4,4]);card('c',[5,'','',5,4]);
+ const result=splitSixesResult(c,state);
+ assert.equal(result.played,3);
+ assert.deepEqual(Object.fromEntries(result.rows.map(r=>[r.player.id,r.points])),{a:11,b:6,c:1});
+ assert.equal(result.rows.reduce((sum,r)=>sum+r.points,0),18);
+});
+
+test('Split Sixes skips partly entered holes and counts N/R on later completed holes',()=>{
+ const{c,state,card}=fixture('sixes');
+ card('a',['',3,0,4]);card('b',['',4,4,4]);card('c',['','',5,4]);
+ const result=splitSixesResult(c,state);
+ assert.equal(result.played,2);
+ assert.deepEqual(Object.fromEntries(result.rows.map(r=>[r.player.id,r.points])),{a:2,b:6,c:4});
+});
+
+test('Split Sixes keeps the selected nine when holes are played out of order',()=>{
+ const{c,state,card}=fixture('sixes');c.holesMode='back9';
+ for(const [id,score] of [['a',3],['b',4],['c',5]]){const gross=Array(18).fill('');gross[0]=score;gross[12]=score;card(id,gross)}
+ const result=splitSixesResult(c,state);
+ assert.equal(result.played,1);
+ assert.deepEqual(Object.fromEntries(result.rows.map(r=>[r.player.id,r.points])),{a:4,b:2,c:0});
+});

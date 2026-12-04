@@ -239,3 +239,16 @@ test('failed startup leaves coordinator uninitialized and permits a read-only re
  assert.equal(session.coordinator.isInitialized(),true);
  assert.equal(client.writes,0);
 });
+
+test('cleared hole is saved and reloaded as blank without changing a partner card',async()=>{
+ const initial={cards:[{id:'a',playerId:'p1',compId:'c',gross:[4,0,5]},{id:'b',playerId:'p2',compId:'c',gross:[3,4,5]}]};
+ const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);
+ coordinator.initialize(initial);
+ const cleared=structuredClone(initial);cleared.cards[0].gross[0]='';
+ await coordinator.enqueue(cleared);
+ const reopened=await store.loadAll(['cards']);
+ assert.deepEqual(reopened.cards.find(c=>c.id==='a').gross,['',0,5]);
+ assert.deepEqual(reopened.cards.find(c=>c.id==='b').gross,[3,4,5]);
+ assert.equal(store.writes.length,1);
+ assert.equal(store.writes[0].id,'a');
+});

@@ -1,3 +1,4 @@
+import SwipeScore from './SwipeScore.jsx';
 import HistoricalSwindleResults,{HistoricalSwindleWeek} from './HistoricalSwindleResults.jsx';
 import {isHistoricalSwindle} from './historicalSwindle.js';
 import {swindleCardHandicap,swindleStartError} from './swindle.js';
@@ -2857,6 +2858,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
           </div>
         )}
         <div className="groupCardWrap">
+          <p className="scoreSwipeHint">Swipe left on a score, then tap Clear to leave the hole blank.</p>
           <div
             className={`groupGrid ${pairFormat ? "pairedGrid" : ""}`}
             style={{ "--players": cols }}
@@ -2942,7 +2944,10 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                                 ? "doubleBogey"
                                 : "";
                   return (
-                    <div
+                    <SwipeScore
+                      value={v}
+                      label={`${p.name} hole ${h.n} score`}
+                      onClear={() => changeScore(p.id, i, () => '')}
                       className={`groupCell ${entered ? "scoreEntered " : "scoreEmpty "}${nr ? "noReturn " : ""}${pairFormat ? (pi < 2 ? "teamA" : "teamB") : ""}`}
                       key={`${p.id}-${i}`}
                     >
@@ -2999,7 +3004,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                           +
                         </button>
                       </div>
-                    </div>
+                    </SwipeScore>
                   );
                 }),
               ];

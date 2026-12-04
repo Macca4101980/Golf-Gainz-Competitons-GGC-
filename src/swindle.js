@@ -1,3 +1,4 @@
+import {swindleFinancialRules} from './swindleFinancialRules.js';
 import {scoreCard,playingHandicap,competitionHandicapIndex} from './scoring.js';
 import {competitionCourse} from './competitionCourse.js';
 import {publicVisibility} from './resultVisibility.js';
@@ -94,14 +95,15 @@ export function swindleHistory(league,state,now=Date.now()){
   const attendance=c.swindlePlayerIds||rows.map(row=>row.playerId);
   let fieldValid=true;try{assertSwindleField(league,attendance,[...guests]);}catch{fieldValid=false}
   const ready=closed(c)&&!publicVisibility(c,now).provisional&&fieldValid;
-  const potPence=attendance.length*(r.entryPence-r.seasonPence-r.holeInOnePence);
-  const result=ready?swindleDailyAwards(rows,r,potPence,c.swindleDecisions):{awards:[],pending:[],lowestIds:[],unawardedPence:potPence};
+  const moneyRules=swindleFinancialRules(league,c);
+  const potPence=attendance.length*(moneyRules.entryPence-moneyRules.seasonPence-moneyRules.holeInOnePence);
+  const result=ready?swindleDailyAwards(rows,{...r,...moneyRules},potPence,c.swindleDecisions):{awards:[],pending:[],lowestIds:[],unawardedPence:potPence};
   const missingCards=attendance.filter(id=>!rows.some(row=>row.playerId===id));
   const active=ready&&!blocked&&!missingCards.length&&!result.pending.length;
   const adjustments=active?swindleAdjustments(rows,result.awards,result.lowestIds,r):[];
   // Guests receive a fresh course handicap less three each visit, without carryover.
   for(const a of adjustments)if(!guests.has(a.playerId))offsets[a.playerId]=(offsets[a.playerId]||0)+a.adjustment;
-  events.push({competition:c,rows,attendance,before,after:{...offsets},potPence,...result,awards:active?result.awards:[],adjustments,active,fieldValid,missingCards,waitingForPrevious:ready&&blocked});
+  events.push({competition:c,moneyRules,rows,attendance,before,after:{...offsets},potPence,...result,awards:active?result.awards:[],adjustments,active,fieldValid,missingCards,waitingForPrevious:ready&&blocked});
   if(!ready||missingCards.length||result.pending.length)blocked=true;
  }
  return {events,offsets,rules:r};
@@ -144,25 +146,25 @@ export function swindleDraw(league,c,state,ids,guests=[],random=Math.random){
  // Balanced threes/fours avoid leaving a lone golfer in the final group.
  const count=Math.ceil(players.length/4),groups=[];let start=0;
  for(let i=0;i<count;i++){const size=Math.floor(players.length/count)+(i<players.length%count?1:0),playerIds=players.slice(start,start+size);groups.push({id:`swindle-${c.id}-${i+1}`,playerIds,captainId:playerIds[0],teeTime:''});start+=size;}
- return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,swindleDrawRevision:crypto.randomUUID(),roundGroups:groups.map(g=>({id:g.id,playerIds:[...g.playerIds],planned:true})),entries:[...ids],updatedAt:new Date().toISOString()};
+ return {...c,swindlePlayerIds:[...ids],swindleGuestIds:[...guests],swindleDraw:groups,swindleMoneyRules:swindleFinancialRules(league,c),swindleDrawRevision:crypto.randomUUID(),roundGroups:groups.map(g=>({id:g.id,playerIds:[...g.playerIds],planned:true})),entries:[...ids],updatedAt:new Date().toISOString()};
 }
 export function swindleMoneyLedger(league,state,now=Date.now()){
  const history=swindleHistory(league,state,now),r=history.rules,visits=new Set(),charges=[],prizes=[];
  const funds={seasonPence:0,holeInOnePence:0,joiningPence:0,charityPence:0,blobPence:0};
  for(const event of history.events.filter(e=>e.active)){
-  const c=event.competition;
+  const c=event.competition,fees=event.moneyRules;
   for(const id of event.attendance){
    const first=!visits.has(id);visits.add(id);const blobs=event.rows.find(row=>row.playerId===id)?.blobs||0;
-   charges.push({key:`${c.id}:${id}`,competitionId:c.id,playerId:id,first,blobs,amountPence:(first?r.firstEntryPence:r.entryPence)+blobs*r.blobPence});
-   for(const key of ['seasonPence','holeInOnePence'])funds[key]+=r[key];
-   if(first)for(const key of ['joiningPence','charityPence'])funds[key]+=r[key];
-   funds.blobPence+=blobs*r.blobPence;
+   charges.push({key:`${c.id}:${id}`,competitionId:c.id,playerId:id,first,blobs,amountPence:(first?fees.firstEntryPence:fees.entryPence)+blobs*fees.blobPence});
+   for(const key of ['seasonPence','holeInOnePence'])funds[key]+=fees[key];
+   if(first)for(const key of ['joiningPence','charityPence'])funds[key]+=fees[key];
+   funds.blobPence+=blobs*fees.blobPence;
   }
   prizes.push(...event.awards.map(a=>({...a,competitionId:c.id})));
  }
  const transactions=Object.values(league.swindleTransactionsById||{}).filter(t=>!t.voided),receivedPence=sum(transactions.filter(t=>t.type==='receipt').map(t=>t.amountPence)),paidPence=sum(transactions.filter(t=>t.type==='payment').map(t=>t.amountPence)),expensesPence=sum(transactions.filter(t=>t.type==='expense').map(t=>t.amountPence));
  const balances=[...new Set([...charges.map(c=>c.playerId),...transactions.map(t=>t.playerId).filter(Boolean)])].map(playerId=>{
-  const duePence=sum(charges.filter(c=>c.playerId===playerId).map(c=>c.amountPence)),earnedPence=sum(prizes.filter(p=>p.playerId===playerId).map(p=>p.amountPence));
+  const duePence=sum(charges.filter(c=>c.playerId===playerId).map(c=>c.amountPence)),earnedPence=sum(prizes.filter(p=>p.playerId===playerId).map(p=>p.amountPence))+sum(transactions.filter(t=>t.playerId===playerId&&t.type==='prize-adjustment').map(t=>t.amountPence));
   const receipts=sum(transactions.filter(t=>t.playerId===playerId&&t.type==='receipt').map(t=>t.amountPence)),paid=sum(transactions.filter(t=>t.playerId===playerId&&t.type==='payment').map(t=>t.amountPence));
   return {playerId,duePence,earnedPence,receivedPence:receipts,paidPence:paid,outstandingPence:Math.max(0,duePence-receipts),owedPence:Math.max(0,earnedPence-paid),overpaidPence:Math.max(0,paid-earnedPence)};
  });

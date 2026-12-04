@@ -8,7 +8,7 @@ export const SWINDLE_DEFAULTS = Object.freeze({
  joiningPence:400,charityPence:400,blobPence:50,overallPercent:50,frontPercent:25,backPercent:25,nearestPinHole:11,
 });
 export const isSwindle = league => league?.builderTemplateId==='swindle-rollup';
-export const swindleRules = league => ({...SWINDLE_DEFAULTS,...league?.swindleRules});
+export const swindleRules = league => ({...SWINDLE_DEFAULTS,...league?.swindleRules,...league?.swindleMoneyDefaults});
 export function validateSwindleRules(value){
  const r={...SWINDLE_DEFAULTS,...value};
  for(const [key,n] of Object.entries(r))if(typeof SWINDLE_DEFAULTS[key]==='number'&&(!Number.isSafeInteger(n)||n<0||n>1000000))throw Error('Swindle amounts and settings must be non-negative whole numbers.');

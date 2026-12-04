@@ -1,5 +1,5 @@
 import {isSwindle} from './swindleRules.js';
-import {swindlePlayerMoneySummary} from './swindle.js';
+import {swindleFinancePlayerSummary} from './swindleFinance.js';
 import {seasonMoneyLedger} from './seasonMoney.js';
 import {winterLeagueTable} from './winterLeague.js';
 import {completedPlayoffPlacings,entrantPrizeShares,leaguePrizeForecast,linkedPrizePlayoffs,seasonPrizePots} from './leagueMoneyModel.js';
@@ -40,5 +40,5 @@ export function leagueMoneyLedger(state,league,now=Date.now()){
 }
 
 export function playerMoneySummaries(state,playerId,now=Date.now()){
- return(state.leagues||[]).filter(l=>!['matchplay-series','team-event','interclub-series'].includes(l.recordType)&&(l.memberIds||[]).includes(playerId)).map(league=>{if(isSwindle(league))return swindlePlayerMoneySummary(league,state,playerId,now);const ledger=leagueMoneyLedger(state,league,now),balance=ledger.balances.get(playerId);return{league,entryPaid:!!ledger.entryPaid[playerId],entryDuePence:ledger.entryDuePence,earnedPence:balance?.earnedPence||0,paidPence:balance?.paidPence||0,owedPence:balance?.owedPence||0,prizes:balance?.prizes||[],history:balance?.history||[]};});
+ return(state.leagues||[]).filter(l=>!['matchplay-series','team-event','interclub-series'].includes(l.recordType)&&(l.memberIds||[]).includes(playerId)).map(league=>{if(isSwindle(league))return swindleFinancePlayerSummary(league,state,playerId);const ledger=leagueMoneyLedger(state,league,now),balance=ledger.balances.get(playerId);return{league,entryPaid:!!ledger.entryPaid[playerId],entryDuePence:ledger.entryDuePence,earnedPence:balance?.earnedPence||0,paidPence:balance?.paidPence||0,owedPence:balance?.owedPence||0,prizes:balance?.prizes||[],history:balance?.history||[]};});
 }

@@ -1,3 +1,4 @@
+import {SWINDLE_MONEY_FIELDS} from './swindleFinancialRules.js';
 import React,{useEffect,useState} from 'react';
 import SwindleRulesFields from './SwindleRulesFields.jsx';
 import {swindleRules,validateSwindleRules} from './swindleRules.js';
@@ -12,7 +13,7 @@ export default function SwindleManager({league,state,disabled,onSaveLeague,onSav
  const name=id=>state.players.find(p=>p.id===id)?.name||'Golfer';
  const candidates=[...new Set([...(league.memberIds||[]),...(state.societies.find(g=>g.id===league.societyId)?.members||[]),...ids])];
  function attempt(fn){try{fn();setError('')}catch(e){setError(e.message)}}
- function saveRules(){attempt(()=>{const rules=validateSwindleRules(draft);onSaveLeague(l=>({...l,swindleRules:rules,oomSettings:{...l.oomSettings,mode:'stableford-total',bestCount:rules.bestCount},handicapSettings:{...l.handicapSettings,allowance:rules.allowance}}))})}
+ function saveRules(){attempt(()=>{const rules=validateSwindleRules(draft);onSaveLeague(l=>({...l,swindleRules:rules,swindleMoneyDefaults:Object.fromEntries(SWINDLE_MONEY_FIELDS.map(key=>[key,rules[key]])),oomSettings:{...l.oomSettings,mode:'stableford-total',bestCount:rules.bestCount},handicapSettings:{...l.handicapSettings,allowance:rules.allowance}}))})}
  return <section className="card"><h3>SWINDLE RULES & EVENT MANAGEMENT</h3><details><summary>Scoring, handicaps and money rules</summary><SwindleRulesFields value={draft} onChange={setDraft} disabled={disabled||locked}/><button className="primary" disabled={disabled||locked} onClick={saveRules}>SAVE SWINDLE RULES</button>{locked&&<p>Rules are locked after scoring starts, preserving the season’s handicap and financial history.</p>}</details>
  <details><summary>Celebration attendance concessions</summary><p>Allow the captain or an approved member to attend the celebration without changing their scores or season points.</p>{(league.memberIds||[]).map(id=><label className="check" key={id}><input type="checkbox" disabled={disabled} checked={(league.swindleCelebrationExemptIds||[]).includes(id)} onChange={e=>{const checked=e.target.checked;onSaveLeague(l=>({...l,swindleCelebrationExemptIds:checked?[...new Set([...(l.swindleCelebrationExemptIds||[]),id])]:(l.swindleCelebrationExemptIds||[]).filter(v=>v!==id)}))}}/>{name(id)}</label>)}</details>
  <label>Event<select value={compId} onChange={e=>setCompId(e.target.value)}><option value="">Choose event</option>{comps.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

@@ -1264,7 +1264,7 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .swindleSectionHeading>span{white-space:nowrap;font-size:.875rem;color:#5f7166}
 .swindleScoreTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#e8eee9;border-radius:12px}
 .swindleScoreTabs button{margin:0;min-width:0;min-height:44px;border:0;border-radius:9px;padding:8px 4px;font-size:1rem;font-weight:750;background:transparent;color:#405a49;white-space:nowrap}
-.swindleScoreTabs button[aria-selected=true]{background:#123e27;color:#fff;box-shadow:0 2px 5px #0b251520}
+.swindleScoreTabs button[aria-selected=true]{background:var(--green);color:var(--ink);box-shadow:0 2px 5px #0b251520}
 .swindleTableHelp{font-size:.875rem;color:#617167;line-height:1.45;margin:12px 0}
 .swindleStandingGrid{display:grid!important;grid-template-columns:1.75rem minmax(0,1fr) 2.75rem 3rem;align-items:center;gap:8px;min-width:0}
 .swindleTableHead{padding:10px 0!important;font-size:.875rem;font-weight:650;color:#607066;border-bottom:1px solid #dfe7e1;text-align:center}
@@ -1314,3 +1314,6 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .swipeScore .scoreClearActions button{width:auto;min-width:44px;min-height:44px;padding:8px;font-size:.875rem}
 .swipeScore .scoreClearActions .scoreClearConfirm{background:#a82d32;color:#fff;border-color:#a82d32}
 .scoreSwipeHint{font-size:.875rem;line-height:1.4;margin:8px 0;color:inherit}
+
+.swindleWeekScore .swindleAwardedScore{color:var(--green);background:#102015;border-radius:7px;padding:7px 2px;font-weight:850}
+.swindleAwardedScore small{display:block;font-size:.5rem;line-height:1.35;margin-top:3px;white-space:normal;letter-spacing:0}

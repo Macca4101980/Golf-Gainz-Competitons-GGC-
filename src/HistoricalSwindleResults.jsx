@@ -3,7 +3,7 @@ import {Share2,ChevronDown} from 'lucide-react';
 import {historicalSwindleTables,historicalSwindleRows,swindleWeekLabel} from './historicalSwindle.js';
 import {SwindleStandings,SwindleWeeklyScores} from './SwindleScoreTables.jsx';
 export function HistoricalSwindleWeek({c,state,embedded=false}){
- return <div className={embedded?'swindleWeekBody':'card swindleArchive'}>{!embedded&&<h3>{swindleWeekLabel(c)}</h3>}<SwindleWeeklyScores rows={historicalSwindleRows(c)} state={state}/>{c.historicalSwindle?.nearestPinWinners?.length>0&&<p className="swindleNearestPin"><b>Nearest pin</b> {c.historicalSwindle.nearestPinWinners.map(w=>(state.players.find(p=>p.id===w.playerId)?.name||'Golfer')+(w.count>1?` ×${w.count}`:'')).join(', ')}</p>}</div>;
+ return <div className={embedded?'swindleWeekBody':'card swindleArchive'}>{!embedded&&<h3>{swindleWeekLabel(c)}</h3>}<SwindleWeeklyScores rows={historicalSwindleRows(c)} state={state} awards={c.historicalSwindle?.awards||[]}/>{c.historicalSwindle?.nearestPinWinners?.length>0&&<p className="swindleNearestPin"><b>Nearest pin</b> {c.historicalSwindle.nearestPinWinners.map(w=>(state.players.find(p=>p.id===w.playerId)?.name||'Golfer')+(w.count>1?` ×${w.count}`:'')).join(', ')}</p>}</div>;
 }
 export default function HistoricalSwindleResults({league,state,onShare}){
  const data=historicalSwindleTables(league,state);

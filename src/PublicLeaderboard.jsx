@@ -1,3 +1,4 @@
+import "./publicMedal.css";
 import React, { useEffect, useRef, useState } from "react";
 import LeaderboardBadge from './LeaderboardBadge.jsx';
 import { Share2 } from "lucide-react";
@@ -85,16 +86,16 @@ export function PublicLeaderboard({ url, apiKey, token }) {
           <div className="historicalLeagueResults">
             <div className="card wlOomCard">
               <div className="wlCardTitle">
-                <span>{data.provisional ? "PROVISIONAL LEAGUE STANDINGS" : "LEAGUE STANDINGS"}</span>
+                <span>{data.provisional ? "PROVISIONAL LEADERBOARD" : "LEADERBOARD"}</span>
                 <div className="wlTitleRow">
-                  <h3>{data.title} LEAGUE TABLE</h3>
+                  <h3>{data.title}</h3>
                   <ShareLeaderboardButton url={publicShareUrl(token)} title={data.title} label="" compact/>
                 </div>
               </div>
               {data.summary && <small>{data.summary}</small>}
               {data.provisional && <p className="muted">Results are provisional{data.visibleThrough && data.visibleThrough < 18 ? " through hole " + data.visibleThrough : ""}.</p>}
               {data.rows?.length ? <div className="wlMobileTable">
-                {data.rows.map((r, i) => <details className={`wlMobileRow wlPos${r.position}`} key={i}>
+                {data.rows.map((r, i) => <details className={`wlMobileRow wlPos${r.position}${/^Gross /.test(String(r.result)) ? " medalRow" : ""}`} key={i}>
                   <summary>
                     <strong className="wlPosition">{r.position}</strong>
                     <LeaderboardBadge badgeImage={r.badgeImage} name={r.teamName || r.name} memberLine={r.memberLine}/>
@@ -103,9 +104,9 @@ export function PublicLeaderboard({ url, apiKey, token }) {
                       {r.memberLine && <small>{r.memberLine}</small>}
                       <small>{r.played != null ? `Played ${r.played} · ${r.provisionalCut ? "Provisional WL cut" : "WL cut"} ${r.cut ? "-" + Number(r.cut).toFixed(1) : "—"}` : `${r.complete}/${r.totalHoles} holes`}</small>
                     </span>
-                    <em>{String(r.result).replace(/\s*pts$/i, "")}<small>PTS</small></em>
+                    <em>{/^Gross /.test(String(r.result)) ? String(r.result).split(" · ").map(part => <span key={part}>{part}</span>) : <>{String(r.result).replace(/\s*pts$/i, "")}{/\spts$/i.test(String(r.result)) && <small>PTS</small>}</>}</em>
                   </summary>
-                  <div className="wlCounting">Counting scores: <b>{r.counting?.length ? r.counting.join(" · ") : "—"}</b></div>
+                  {r.counting && <div className="wlCounting">Counting scores: <b>{r.counting.length ? r.counting.join(" · ") : "—"}</b></div>}
                 </details>)}
               </div> : <p className="muted">{data.visibleThrough === 0 ? "Results are scheduled for later." : "No published scores yet."}</p>}
             </div>

@@ -63,8 +63,8 @@ export function formatLeaderboardResult(r,format){
  if(r.noReturn)return 'N/R';
  if(format==='stroke'||format==='gross-stroke'){
   if(!r.complete)return '—';
-  const value=leaderboardValue(r,format);
-  return value===0?'E':value>0?`+${value}`:`${value}`;
+  const signed=value=>value===0?'E':value>0?`+${value}`:`${value}`;
+  return `Gross ${signed(r.grossToPar)} · Net ${signed(r.netToPar)}`;
  }
  return formatResult(r,format);
 }

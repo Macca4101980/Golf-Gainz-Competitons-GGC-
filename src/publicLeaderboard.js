@@ -3,6 +3,8 @@ import {
   scoreCard,
   FORMAT_RULES,
   formatResult,
+  formatLeaderboardResult,
+  compareLeaderboardResults,
   pairScore,
   fourballMatchResult,
 } from "./scoring.js";
@@ -205,12 +207,8 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         .filter((x) => x.compId === c.id)
         .map((card) => scoreCard(card, comp, masked))
         .filter((r) => r.player);
-      rs.sort((a, b) =>
-        FORMAT_RULES[c.format].lowerWins
-          ? a.rankValue - b.rankValue
-          : b.rankValue - a.rankValue,
-      );
-      rows = rs.map((r) => row([r.player.id], r, formatResult(r, c.format)));
+      rs.sort((a,b)=>compareLeaderboardResults(a,b,c.format));
+      rows = rs.map((r) => row([r.player.id], r, formatLeaderboardResult(r, c.format)));
     }
   }
   return {

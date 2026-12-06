@@ -45,3 +45,16 @@ test('cancelled weeks and configured best count apply to the same app/public res
  state.comps[0].status='cancelled';
  assert.equal(buildPublicLeagueLeaderboard(league,state,now).rows[0].result,'30 pts');
 });
+
+test('written Winter League cancellation counts agree in the app and packaged public engine',async()=>{
+ const {buildPublicLeagueLeaderboard:buildEdge}=await import('../supabase/functions/beta12-public-leaderboard/publicLeaderboard.js');
+ const {league,state}=fixture();league.oomSettings={bestCount:8,cancellationPolicy:'retain-one-discard'};
+ const base=state.comps[0],card=state.cards[0];
+ state.comps=Array.from({length:10},(_,i)=>({...base,id:'w'+i,status:i<2?'cancelled':'completed',starts:`2026-01-${String(i+1).padStart(2,'0')}`,resultsEmbargo:null}));
+ state.cards=state.comps.map(c=>({...card,id:c.id,compId:c.id,gross:Array(18).fill(4)}));
+ const result=buildPublicLeagueLeaderboard(league,state,now);
+ assert.deepEqual(buildEdge(league,state,now),result);
+ assert.equal(winterLeagueTable(league,state,new Date(now)).bestCount,7);
+ assert.equal(result.rows[0].counting.length,7);
+ assert.equal(result.rows[0].result,'252 pts');
+});

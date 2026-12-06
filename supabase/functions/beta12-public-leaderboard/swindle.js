@@ -1,3 +1,4 @@
+import {countingLimit} from './countingRules.js';
 import {swindleFinancialRules} from './swindleFinancialRules.js';
 import {scoreCard,playingHandicap,competitionHandicapIndex} from './scoring.js';
 import {competitionCourse} from './competitionCourse.js';
@@ -150,6 +151,7 @@ export function swindleStandingsFromResults(results,memberIds,rules){
 export function swindleStandings(league,state,now=Date.now()){
  const history=swindleHistory(league,state,now);
  const excluded=new Set(league.oomSettings?.excludedCompIds||[]);
+ if(league.oomSettings?.cancellationPolicy==='retain-one-discard')history.rules={...history.rules,bestCount:countingLimit(history.rules.bestCount,swindleCompetitions(league,state).filter(c=>!excluded.has(c.id)).length,'retain-one-discard')};
  const results=history.events.filter(e=>e.active&&!excluded.has(e.competition.id)).flatMap(e=>e.rows.map(row=>({...row,competitionId:e.competition.id})));
  const tables=swindleStandingsFromResults(results,(league.memberIds||[]).filter(id=>!league.swindleGuestIds?.includes(id)),history.rules);
  for(const rows of Object.values(tables))for(const row of rows)if((league.swindleCelebrationExemptIds||[]).includes(row.playerId)){row.eligible=true;row.attendanceExemption=true;}

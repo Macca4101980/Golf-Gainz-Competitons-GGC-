@@ -85,3 +85,23 @@ test('switching views changes positions when dropped rounds change the standings
  assert.equal(best.tables.overall[0].countingCompetitionIds.length,1);
  assert.equal(all.tables.overall[0].countingCompetitionIds.length,3);
 });
+
+test('the written eight-week club cancellation convention is explicit and reusable',async()=>{
+ const {countingLimit}=await import('../src/countingRules.js');
+ for(const [available,expected] of [[8,6],[7,6],[6,5],[5,4],[4,3],[3,2],[2,1],[1,1],[0,0]])assert.equal(countingLimit(6,available,'retain-one-discard'),expected);
+ assert.equal(countingLimit(8,8),8); // Other fixed-limit leagues retain their rule.
+ assert.equal(countingLimit(0,8,'retain-one-discard'),8); // Explicit all rounds.
+});
+
+test('this season adapts the written convention to its saved best-eight limit',()=>{
+ const{league,state}=fixture();league.oomSettings={bestCount:8,cancellationPolicy:'retain-one-discard'};
+ for(const [cancelled,expected] of [[0,8],[1,8],[2,7],[3,6],[4,5],[5,4],[6,3],[7,2],[8,1]]){
+  state.comps.forEach((c,i)=>{c.status=i<cancelled?'cancelled':'completed'});
+  const best=leagueCountingView(league,state),all=leagueCountingView(league,state,true);
+  assert.equal(best.best,expected);assert.equal(best.available,10-cancelled);
+  const normal=leagueDisplayTable(league,state),view=leagueDisplayTable(best.league,state),allTable=leagueDisplayTable(all.league,state);
+  assert.equal(normal.bestCount,expected);assert.equal(view.bestCount,expected);assert.equal(allTable.bestCount,10-cancelled);
+  assert.deepEqual(normal.table,view.table);
+  for(const row of allTable.table){const official=normal.table.find(r=>r.id===row.id);assert.equal(row.finalCut,official.finalCut);assert.deepEqual(row.adjustments,official.adjustments)}
+ }
+});

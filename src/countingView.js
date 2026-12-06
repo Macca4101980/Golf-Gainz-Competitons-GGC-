@@ -1,3 +1,4 @@
+import {countingLimit} from './countingRules.js';
 import {effectiveSeasonRules} from './seasonCompetition.js';
 import {swindleRules,isSwindle} from './swindleRules.js';
 
@@ -11,10 +12,10 @@ export function leagueCountingView(league,state,showAll=false){
  else if(league.seasonRules)configured=effectiveSeasonRules(league).bestCount;
  else configured=league.oomSettings?.bestCount??league.handicapSettings?.bestCount??8;
  configured=Math.max(0,Math.floor(Number(configured)||0));
- const best=Math.min(available,configured);
+ const best=countingLimit(configured,available,league.oomSettings?.cancellationPolicy);
  const hasChoice=best>0&&best<available,all=showAll&&hasChoice;
  const count=all||!configured?available:best;
- const projected={...league,oomSettings:{...league.oomSettings,bestCount:all?0:configured}};
+ const projected={...league,oomSettings:{...league.oomSettings,bestCount:all||configured===0?0:best,...(all?{cancellationPolicy:'fixed'}:{})}};
  if(league.seasonRules)projected.seasonRules={...league.seasonRules,bestCount:all?0:configured};
  if(isSwindle(league)){
   projected.swindleRules={...league.swindleRules,bestCount:Math.max(1,count)};

@@ -1,3 +1,4 @@
+import {countingLimit} from './countingRules.js';
 import {isHistoricalSwindle,historicalSwindleTables} from './historicalSwindle.js';
 import {swindleStandings} from './swindle.js';
 import {isSwindle,swindleRules} from './swindleRules.js';
@@ -213,7 +214,7 @@ export function seasonStandings(record, state, {throughRound,now=Date.now()}={})
       });
   });
   const lowerWins = ["aggregate-gross", "aggregate-nett",'nett-par'].includes(rules.scoring);
-  const bestCount = Math.max(0, Math.floor(asNumber(rules.bestCount)));
+  const bestCount = record.oomSettings?.cancellationPolicy==='retain-one-discard'?countingLimit(rules.bestCount,scheduled.filter(c=>!(record.oomSettings?.excludedCompIds||[]).includes(c.id)).length,'retain-one-discard'):Math.max(0, Math.floor(asNumber(rules.bestCount)));
   const rows = [...byPlayer].map(([playerId, results]) => {
     const ordered = lowerWins
       ? [...results].sort((a, b) => a.value - b.value)

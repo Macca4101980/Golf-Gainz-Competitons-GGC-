@@ -1,3 +1,4 @@
+import {countingLimit} from './countingRules.js';
 // Historical nine-hole totals are imported as results, never invented scorecards.
 export const isHistoricalSwindle=league=>league?.historicalSwindle?.schemaVersion===1;
 const number=v=>typeof v==='number'&&Number.isFinite(v);
@@ -5,7 +6,8 @@ export function historicalSwindleRows(c){return (c?.historicalSwindle?.rows||[])
 export function historicalSwindleTables(league,state){
  const competitions=(state.comps||[]).filter(c=>c.leagueId===league.id&&c.historicalSwindle&&!['cancelled','deleted'].includes(c.status)).sort((a,b)=>String(a.starts).localeCompare(String(b.starts)));
  const results=competitions.flatMap(c=>historicalSwindleRows(c).map(row=>({...row,competitionId:c.id,competitionName:c.name})));
- const best=league.historicalSwindle?.bestCount||8;
+ const configured=league.historicalSwindle?.bestCount||8;
+ const best=league.oomSettings?.cancellationPolicy==='retain-one-discard'?countingLimit(configured,competitions.length,'retain-one-discard'):configured;
  const tables=Object.fromEntries(['front','back','overall'].map(category=>{
   const rows=(league.memberIds||[]).map(playerId=>{
    const scores=results.filter(r=>r.playerId===playerId&&number(r[category]));

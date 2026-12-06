@@ -1323,3 +1323,11 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .swindlePayoutRow{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;padding:16px 0;border-bottom:1px solid #dfe7e1;align-items:center}.swindlePayoutRow>div>small,.swindlePayoutRow>div>b{display:block}.swindlePayoutRow small{color:#607066;font-size:.75rem;line-height:1.4}.swindlePayoutRow>b,.swindlePayoutRow>div>b{overflow-wrap:anywhere}.swindlePayoutName{width:100%;text-align:left;color:#14231a;overflow-wrap:anywhere}.swindlePayoutName small{display:block;margin-top:4px}.swindlePayoutActions,.swindlePayoutHistory{grid-column:1/-1;min-width:0}.swindlePayoutActions{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:8px}.swindleMoney label{color:#294c36}.swindleMoney input,.swindleMoney select{background:white;color:#14231a;border-color:#b8c7bc}.swindlePayoutActions button{min-height:44px;font-size:.75rem;margin:0}.swindlePayoutHistory{font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}.swindleMoney .swindleMoneyRow{grid-template-columns:minmax(0,1fr) auto auto}@media(max-width:500px){.swindlePayoutRow{grid-template-columns:repeat(3,minmax(0,1fr))}.swindlePayoutName{grid-column:1/-1}.swindlePayoutActions{grid-template-columns:1fr 1fr}.swindlePayoutActions label{grid-column:1/-1;margin:0}.swindleMoneyGrid strong{font-size:1.05rem}}
 
 .swindleMoney button:disabled{opacity:.45;cursor:not-allowed}
+
+.countingRoundsControl{margin:12px 0;max-width:100%}
+.countingRoundsToggle{display:flex;gap:4px;padding:4px;border:1px solid var(--border,#63776c);border-radius:12px;max-width:100%;width:fit-content}
+.countingRoundsToggle button{width:auto;flex:1;min-height:44px;padding:9px 12px;font-size:.875rem;border:0;background:transparent;color:inherit;border-radius:8px}
+.countingRoundsToggle button[aria-pressed="true"]{background:var(--gold,#d7b25a);color:#17251c;font-weight:700}
+.countingRoundsToggle button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.countingRoundsControl small{display:block;margin-top:6px;font-size:.875rem;line-height:1.4}
+.countingRoundsSummary{font-size:.875rem;margin:10px 0}

@@ -6,6 +6,7 @@ const dir = new URL(
 await mkdir(dir, { recursive: true });
 for (const name of [
   "publicLeaderboard.js",
+  "leaderboardVisibility.js",
   "historicalSwindle.js",
   "leagueDisplay.js",
   "seasonCompetition.js",

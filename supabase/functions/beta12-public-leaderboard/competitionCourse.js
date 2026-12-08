@@ -28,7 +28,10 @@ export function buildCourseSnapshot(course,teeName){
 
 export function competitionCourse(c,state,card=null){
  const snapshot=c?.courseSnapshot;
- const snapshotTee=snapshot?.tee;
+ const requestedTee=card?.tee||c?.tee;
+ const sameCourse=!card?.courseId||!(snapshot?.id||c?.course)||card.courseId===(snapshot?.id||c?.course);
+ const candidates=[...(snapshot?.tee?[snapshot.tee]:[]),...(snapshot?.tees||[])];
+ const snapshotTee=sameCourse?(requestedTee?(candidates.find(t=>t.name===requestedTee)||(candidates.length===1&&!candidates[0].name?candidates[0]:null)):candidates.length===1?candidates[0]:null):null;
  if(snapshot&&snapshotTee&&(snapshotTee.holes||[]).length){
   const tee={...snapshotTee,name:snapshotTee.name||c?.tee||'Tee',holes:(snapshotTee.holes||[]).map(h=>({...h}))};
   const course={id:snapshot.id||c?.course||null,name:snapshot.name||'Course',source:snapshot.source||null,sourceCourseId:snapshot.sourceCourseId||null,tees:[tee]};

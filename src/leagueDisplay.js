@@ -25,8 +25,9 @@ export function leagueDisplayTable(league,state,now=Date.now()){
   result.table=result.table.map(team=>{
    const visible=team.weeks.filter(w=>visibility.get(w.compId)?.visibleThrough!==0&&Number.isFinite(w.points));
    const counting=[...visible].sort((a,b)=>b.points-a.points).slice(0,result.bestCount);
-   const official=team.weeks.filter(w=>!blocked.has(w.compId)&&Number.isFinite(w.points));
-   return {...team,total:counting.reduce((n,w)=>n+w.points,0),played:visible.length,counting,countingIds:new Set(counting.map(w=>w.compId)),finalCut:Math.max(0,...official.map(w=>w.cut||0))};
+   // Keep the engine's accumulated cut and provisional marker together. The
+   // largest single weekly cut is not the handicap adjustment carried forward.
+   return {...team,total:counting.reduce((n,w)=>n+w.points,0),played:visible.length,counting,countingIds:new Set(counting.map(w=>w.compId))};
   });
   result.table.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   result.table.forEach((team,i)=>{team.position=team.played?i+1:null});

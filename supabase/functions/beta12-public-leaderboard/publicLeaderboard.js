@@ -1,3 +1,4 @@
+import {maskLeaderboardCard,maskLeaderboardCompetition} from './leaderboardVisibility.js';
 import {isHistoricalSwindle,historicalSwindleTables,historicalSwindleRows,historicalSwindlePublicResult} from './historicalSwindle.js';
 import {
   scoreCard,
@@ -50,24 +51,8 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
   const visibility = publicVisibility(c, now);
   const through = visibility.visibleThrough;
   // All score-bearing sources must be masked, including scramble teamGross.
-  const masked = {
-    ...state,
-    cards: (state.cards || []).map((card) =>
-      card.compId === c.id
-        ? {
-            ...card,
-            gross: (card.gross || []).map((v, i) => (i < through ? v : "")),
-          }
-        : card,
-    ),
-  };
-  const comp = {
-    ...c,
-    roundGroups: (c.roundGroups || []).map((g) => ({
-      ...g,
-      teamGross: (g.teamGross || []).map((v, i) => (i < through ? v : "")),
-    })),
-  };
+  const masked = {...state,cards:(state.cards||[]).map(card=>card.compId===c.id?maskLeaderboardCard(card,through):card)};
+  const comp = maskLeaderboardCompetition(c,through);
   const totalHoles =
     c.holesMode === "front9" || c.holesMode === "back9" ? 9 : 18;
   const row = (ids, r, result, teamId = null) => ({
@@ -149,7 +134,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
           lower ? a.r.rankValue - b.r.rankValue : b.r.rankValue - a.r.rankValue,
         );
         rows = rs.map(({ p, r }) =>
-          row(p.ids, r, lower ? r.net + " net" : r.points + " pts"),
+          row(p.ids, r, r.noReturn ? "N/R" : lower ? r.net + " net" : r.points + " pts"),
         );
       }
     } else if (c.format === "blind-pairs") {

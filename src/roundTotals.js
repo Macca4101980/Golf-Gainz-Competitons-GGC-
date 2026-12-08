@@ -49,14 +49,6 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
    const result=scoreCard(card,{...c,format,handicapAllowance:c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance},projected);
    const source=format==='eclectic'?eclecticBestGross(card,holes.length,true):card.gross;
  const count=window.indexes.filter(i=>entered(source?.[i])&&Number.isFinite(Number(source?.[i]))).length;
-   // N/R is an entered hole worth zero Stableford points, or a loss against par.
-   const nr=window.indexes.filter(i=>isNoReturnScore(source?.[i])).length;
-   if(format==='par-bogey')result.bogey-=nr;
-   if(format==='modified-stableford')result.modified+=nr*Number(c.modifiedPoints?.double??-3);
-   if(format==='max-score')for(const i of window.indexes.filter(i=>isNoReturnScore(source?.[i]))){
-    const cap=c.maxScoreMode==='double-par'?holes[i].par*2:c.maxScoreMode==='net-double-bogey'?holes[i].par+2+result.holes[i].shots:Math.max(1,Number(c.maxScore)||8);
-    result.net+=cap-result.holes[i].shots;
-   }
    let text=count?formatResult(result,format):'—',compared=count;
    if(sixes){const row=sixes.rows.find(r=>r.player?.id===id);text=row&&sixes.played?`${row.points} sixes pts`:'—';compared=sixes.played}
    if(c.format==='skins'){const skins=skinsResult(c,projected),row=skins.rows.find(r=>r.player?.id===id);text=row&&skins.played?`${row.skins} skins`:'—';compared=skins.played}

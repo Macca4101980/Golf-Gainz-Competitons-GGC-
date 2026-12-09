@@ -6,7 +6,8 @@ test('same-hole conflict notice names the affected hole and explains neither val
  const message=buildRecordConflictMessage({conflictDetails:[{hole:2,localScore:'8',cloudScore:'7'}]});
  assert.match(message,/hole 3/);
  assert.match(message,/not silently overwritten/);
- assert.match(message,/Refresh to use the cloud score/);
+ assert.match(message,/retained for administrator review/);
+ assert.match(message,/Other scorecards can still save/);
 });
 
 test('generic record conflicts still produce an actionable warning',()=>{

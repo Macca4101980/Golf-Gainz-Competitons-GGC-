@@ -76,7 +76,7 @@ export function createRecordSaveCoordinator(store){
  let failedDesired=null;
  const blockedRecords=new Map();
  // A verified baseline must not be silently replaced by a later cloud refresh.
- function initialize(snapshot){if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');baseline=structuredClone(snapshot);latestDesired=null;failedDesired=null;lastFailure=null;generation++;}
+ function initialize(snapshot){if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');baseline=structuredClone(snapshot);latestDesired=null;failedDesired=null;lastFailure=null;generation++;for(const record of snapshot.syncBlockedRecords||[]){if(RECORD_COLLECTIONS.includes(record.kind)&&record.id!=null&&Array.isArray(record.conflicts))blockedRecords.set(record.kind+':'+record.id,structuredClone(record));}}
  async function initializeFromCloud(snapshot){
   if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');
   const signature=JSON.stringify(snapshot);
@@ -259,6 +259,10 @@ export function createRecordSaveCoordinator(store){
    }
    const staged=store.loadStaged?await store.loadStaged(kind,change.id):null;
    const remote=staged?staged.record:await store.load(kind,change.id);
+   const held=blockedRecords.get(kind+':'+change.id);
+   // Reopening establishes a fresh cloud baseline. That must not turn a
+   // previously disputed local score into an apparently uncontested new edit.
+   if(held&&!recordsEqual(remote,mine)){block(held.conflicts);continue;}
    if(!before){
     if(remote===null){if(staged)stagedReads.push(staged);continue;} // Keep the local insert pending; enqueue will verify the ID is still absent.
     if(recordsEqual(remote,mine)){
@@ -315,9 +319,10 @@ export function createRecordSaveCoordinator(store){
   if(JSON.stringify(currentSnapshot)!==JSON.stringify(latestDesired))return null;
   if(stagedReads.length)store.commitStagedReads(stagedReads);
   baseline=remoteBaseline;
-  latestDesired=structuredClone(rebased);
   blockedRecords.clear();
   for(const [key,record] of nextBlocked)blockedRecords.set(key,record);
+  if(isolateConflicts||Object.hasOwn(rebased,'syncBlockedRecords'))rebased.syncBlockedRecords=structuredClone([...nextBlocked.values()]);
+  latestDesired=structuredClone(rebased);
   failedDesired=conflicts.length?structuredClone(rebased):null;
   lastFailure=conflicts.length?new Error('GGC_VERSION_CONFLICT: '+conflicts.join('; ')):null;
   return {snapshot:rebased,conflicts,conflictDetails};
@@ -357,6 +362,7 @@ export function createRecordSaveCoordinator(store){
    remoteBaseline.cards=remoteBaseline.cards.map(x=>String(x.id)===change.id?remote:x);
   }
   if(JSON.stringify(baseline)!==JSON.stringify(original)||JSON.stringify(latestDesired)!==JSON.stringify(currentSnapshot))throw Error('GGC_CONFLICT_STATE_CHANGED');
+  if(Object.hasOwn(rebased,'syncBlockedRecords'))rebased.syncBlockedRecords=[];
   baseline=remoteBaseline;latestDesired=structuredClone(rebased);lastFailure=null;failedDesired=null;blockedRecords.clear();
   return rebased;
  }
@@ -412,6 +418,7 @@ export function createRecordSaveCoordinator(store){
      }
      failure.savedCount=savedCount;
      failure.failedRecords=[...pendingFailures.map(({kind,id})=>({kind,id})),{kind:change.kind,id:change.id}];
+     failure.blockedRecords=structuredClone([...blockedRecords.values()]);
      throw failure;
     }
     // Acknowledge only this confirmed record; preserve other pending edits.
@@ -426,6 +433,7 @@ export function createRecordSaveCoordinator(store){
     const error=new Error(pendingFailures.map(record=>record.error.message).join('; '),{cause:pendingFailures[0].error});
     error.savedCount=savedCount;
     error.failedRecords=pendingFailures.map(({kind,id})=>({kind,id}));
+    error.blockedRecords=structuredClone([...blockedRecords.values()]);
     throw error;
    }
    return changes.length;

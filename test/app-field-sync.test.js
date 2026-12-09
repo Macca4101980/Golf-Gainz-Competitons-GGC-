@@ -54,6 +54,16 @@ test('isolated recovery never overwrites a contested hole while saving another g
  assert.deepEqual((await store.load('cards','mine')).gross,[6]);
  assert.deepEqual((await store.load('cards','partner')).gross,[5]);
  assert.deepEqual(coordinator.getDesired().cards.find(card=>card.id==='mine').gross,[3]);
+ // Retain the held copy through a full app restart, then run recovery again.
+ // A new cloud baseline cannot authorize the previously contested local 3.
+ const reopenedInitial={...initial,cards:[{...initial.cards[0],gross:[6]},local.cards[1]],syncBlockedRecords:recovered.snapshot.syncBlockedRecords};
+ const reopenedStore=mockStore(reopenedInitial),reopened=createRecordSaveCoordinator(reopenedStore);reopened.initialize(reopenedInitial);
+ await assert.rejects(reopened.enqueue(recovered.snapshot),/GGC_VERSION_CONFLICT/);
+ const again=await reopened.recoverVersionConflict(recovered.snapshot,{isolateConflicts:true});
+ assert.ok(again.conflicts.length);
+ await assert.rejects(reopened.enqueue(again.snapshot),/GGC_VERSION_CONFLICT/);
+ assert.deepEqual((await reopenedStore.load('cards','mine')).gross,[6]);
+ assert.deepEqual(again.snapshot.cards.find(card=>card.id==='mine').gross,[3]);
 });
 
 test('recovery acknowledges an identical new record returned with JSONB key order',async()=>{
@@ -244,6 +254,20 @@ function readClient(initial,tombstones={}){
 }
 
 const {createAppRecordSession}=await import('../src/appRecordSync.js');
+
+test('startup retains a held local score even when the cloud card is newer',async()=>{
+ const cloud={id:'held',compId:'week',playerId:'me',gross:[6],updatedAt:'2026-12-09T12:00:00Z'};
+ const local={...cloud,gross:[3],updatedAt:'2026-12-08T12:00:00Z'};
+ const markers=[{kind:'cards',id:'held',conflicts:['held/gross[0]']}];
+ const client=readClient({cards:[cloud],appFields:[{id:'user:me:currentSocietyId',scope:'user',userId:'me',field:'currentSocietyId',value:'default-society'}]}),session=createAppRecordSession(client);
+ const loaded=await session.load({cards:[local],syncBlockedRecords:markers},{userId:'me'});
+ assert.deepEqual(loaded.snapshot.cards[0].gross,[3]);
+ const snapshot=toRecordSnapshot(loaded.snapshot,{userId:'me'});
+ assert.deepEqual(snapshot.syncBlockedRecords,markers);
+ await assert.rejects(session.coordinator.enqueue(snapshot),/GGC_VERSION_CONFLICT/);
+ assert.equal(client.writes,0);
+ assert.deepEqual(mergeRecordSnapshotIntoAppState(loaded.snapshot,{...snapshot,syncBlockedRecords:[]},{userId:'me'}).syncBlockedRecords,[]);
+});
 
 test('record startup reads real groups without importing hidden default IDs or stale settings',async()=>{
  const client=readClient({societies:[{id:'real-group',name:'Winter League'}],appFields:[{id:'user:u1:setting:theme',scope:'user',userId:'u1',field:'setting',subjectId:'theme',value:'dark'}]});

@@ -3,7 +3,7 @@
  * The queue serialises saves from a single device.
  */
 import {planRecordChanges,RECORD_COLLECTIONS} from './recordChanges.js';
-import {changedFields,reconcileRecord} from './editProtection.js';
+import {changedFields,reconcileRecord,recordsEqual} from './editProtection.js';
 import {mergeScorecardConflict} from './scorecardConflict.js';
 
 // Audit history is append-only operational evidence, not interactive app
@@ -74,8 +74,9 @@ export function createRecordSaveCoordinator(store){
  let initializationSignature=null;
  let lastFailure=null;
  let failedDesired=null;
+ const blockedRecords=new Map();
  // A verified baseline must not be silently replaced by a later cloud refresh.
- function initialize(snapshot){if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');baseline=structuredClone(snapshot);latestDesired=null;failedDesired=null;lastFailure=null;generation++;}
+ function initialize(snapshot){if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');baseline=structuredClone(snapshot);latestDesired=null;failedDesired=null;lastFailure=null;generation++;for(const record of snapshot.syncBlockedRecords||[]){if(RECORD_COLLECTIONS.includes(record.kind)&&record.id!=null&&Array.isArray(record.conflicts))blockedRecords.set(record.kind+':'+record.id,structuredClone(record));}}
  async function initializeFromCloud(snapshot){
   if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');
   const signature=JSON.stringify(snapshot);
@@ -228,37 +229,52 @@ export function createRecordSaveCoordinator(store){
  /** Rebase a rejected card save against the server without ever dropping a hole edit.
   * Return conflicts for human review instead of automatically choosing a winner.
   */
- async function recoverVersionConflict(currentSnapshot,{canCommit=()=>true}={}){
-  if(!baseline||!lastFailure||!/(GGC_VERSION_CONFLICT|GGC_ACCESS_DENIED)/.test(lastFailure.message||''))return null;
+ async function recoverVersionConflict(currentSnapshot,{canCommit=()=>true,isolateConflicts=false}={}){
+  if(!baseline||!lastFailure||!/(GGC_VERSION_CONFLICT|GGC_ACCESS_DENIED|GGC_RECORD_ALREADY_EXISTS)/.test(lastFailure.message||''))return null;
   await pending;
   const original=structuredClone(baseline);
   const changes=planRecordChanges(original,currentSnapshot);
   if(!changes.length)return null;
   // Deletes need explicit review; additions and field edits can be safely rebased
   // when the remote row is absent or the edited fields do not conflict.
-  if(changes.some(change=>change.deleted))
+  if(!isolateConflicts&&changes.some(change=>change.deleted))
    return {conflicts:changes.filter(change=>change.deleted).map(change=>change.kind+'/'+change.id+'/deletion requires review')};
   const rebased=structuredClone(currentSnapshot),remoteBaseline=structuredClone(original);
   const conflicts=[],conflictDetails=[],stagedReads=[];
+  const nextBlocked=new Map();
   for(const change of changes){
    const kind=change.kind;
+   const block=messages=>{nextBlocked.set(kind+':'+change.id,{kind,id:change.id,conflicts:messages});conflicts.push(...messages)};
+   if(change.deleted){block([kind+'/'+change.id+'/deletion requires review']);continue;}
    const before=(original[kind]||[]).find(record=>String(record.id)===change.id);
    const mine=(currentSnapshot[kind]||[]).find(record=>String(record.id)===change.id);
    if(!mine)return {conflicts:[kind+'/'+change.id+'/local record missing requires review']};
-   const staged=store.loadStaged?await store.loadStaged(kind,change.id):null;
-   const remote=staged?staged.record:await store.load(kind,change.id);
-   if(staged)stagedReads.push(staged);
-   if(!before){
-    if(remote===null)continue; // Keep the local insert pending; enqueue will verify the ID is still absent.
-    if(JSON.stringify(remote)===JSON.stringify(mine)){
-     rebased[kind]=rebased[kind].map(record=>String(record.id)===change.id?remote:record);
-     if(!remoteBaseline[kind].some(record=>String(record.id)===change.id))remoteBaseline[kind].push(remote);
-     continue;
-    }
-    conflicts.push('new '+kind+' record already exists remotely: '+change.id);
+   // A different device/admin may already have recovered this golfer's card
+   // under another ID. Preserve the local copy for review rather than creating
+   // a second competing card and changing historical League results.
+   if(kind==='cards'&&!before&&mine.compId&&mine.playerId&&
+      (original.cards||[]).some(card=>String(card.id)!==change.id&&card.compId===mine.compId&&card.playerId===mine.playerId)){
+    block(['cards/'+change.id+'/another scorecard for this golfer and competition requires review']);
     continue;
    }
-   if(!remote)return {conflicts:[kind+' record deleted remotely: '+change.id]};
+   const staged=store.loadStaged?await store.loadStaged(kind,change.id):null;
+   const remote=staged?staged.record:await store.load(kind,change.id);
+   const held=blockedRecords.get(kind+':'+change.id);
+   // Reopening establishes a fresh cloud baseline. That must not turn a
+   // previously disputed local score into an apparently uncontested new edit.
+   if(held&&!recordsEqual(remote,mine)){block(held.conflicts);continue;}
+   if(!before){
+    if(remote===null){if(staged)stagedReads.push(staged);continue;} // Keep the local insert pending; enqueue will verify the ID is still absent.
+    if(recordsEqual(remote,mine)){
+     rebased[kind]=rebased[kind].map(record=>String(record.id)===change.id?remote:record);
+     if(!remoteBaseline[kind].some(record=>String(record.id)===change.id))remoteBaseline[kind].push(remote);
+     if(staged)stagedReads.push(staged);
+     continue;
+    }
+    block(['new '+kind+' record already exists remotely: '+change.id]);
+    continue;
+   }
+   if(!remote){if(!isolateConflicts)return {conflicts:[kind+' record deleted remotely: '+change.id]};block([kind+' record deleted remotely: '+change.id]);continue;}
    let result;
    if(kind==='cards'){
     result=mergeScorecardConflict({baseline:before,local:mine,remote});
@@ -268,7 +284,7 @@ export function createRecordSaveCoordinator(store){
      const entries=mergeAppendOnlyIds(before.entries||[],mine.entries||[],remote.entries||[],'entries');
      const groups=mergeRoundGroups(before.roundGroups||[],mine.roundGroups||[],remote.roundGroups||[]);
      if(entries.conflicts.length||groups.conflicts.length){
-      conflicts.push(...entries.conflicts.map(x=>'comps/'+change.id+'/'+x),...groups.conflicts.map(x=>'comps/'+change.id+'/'+x));
+      block([...entries.conflicts.map(x=>'comps/'+change.id+'/'+x),...groups.conflicts.map(x=>'comps/'+change.id+'/'+x)]);
       continue;
      }
      if(JSON.stringify(mine.entries||[])!==JSON.stringify(before.entries||[])||JSON.stringify(remote.entries||[])!==JSON.stringify(before.entries||[]))localForMerge.entries=entries.merged;
@@ -287,25 +303,29 @@ export function createRecordSaveCoordinator(store){
     if(Object.prototype.hasOwnProperty.call(mine,'updatedAt')&&JSON.stringify(mine.updatedAt)!==JSON.stringify(before.updatedAt))result.merged.updatedAt=structuredClone(mine.updatedAt);
    }
    if(result.conflicts.length){
-    conflicts.push(...result.conflicts.map(field=>(kind==='cards'?'':kind+'/')+change.id+'/'+field));
+    block(result.conflicts.map(field=>(kind==='cards'?'':kind+'/')+change.id+'/'+field));
     if(kind==='cards')for(const field of result.conflicts){const match=/^gross\[(\d+)\]$/.exec(field);if(match){const hole=Number(match[1]);conflictDetails.push({cardId:change.id,playerId:mine.playerId,compId:mine.compId,hole,localScore:mine.gross?.[hole]??'',cloudScore:remote.gross?.[hole]??''});}}
     continue;
    }
    rebased[kind]=rebased[kind].map(record=>String(record.id)===change.id?result.merged:record);
    remoteBaseline[kind]=remoteBaseline[kind].map(record=>String(record.id)===change.id?remote:record);
+   if(staged)stagedReads.push(staged);
   }
   // The form can change before its debounce enqueues the next desired snapshot.
   // Recheck that live form as well as the queue before advancing either baseline.
   if(!canCommit())return null;
-  if(conflicts.length)return {conflicts,conflictDetails};
+  if(conflicts.length&&!isolateConflicts)return {conflicts,conflictDetails};
   if(JSON.stringify(baseline)!==JSON.stringify(original))return null;
   if(JSON.stringify(currentSnapshot)!==JSON.stringify(latestDesired))return null;
   if(stagedReads.length)store.commitStagedReads(stagedReads);
   baseline=remoteBaseline;
+  blockedRecords.clear();
+  for(const [key,record] of nextBlocked)blockedRecords.set(key,record);
+  if(isolateConflicts||Object.hasOwn(rebased,'syncBlockedRecords'))rebased.syncBlockedRecords=structuredClone([...nextBlocked.values()]);
   latestDesired=structuredClone(rebased);
-  failedDesired=null;
-  lastFailure=null;
-  return {snapshot:rebased,conflicts:[]};
+  failedDesired=conflicts.length?structuredClone(rebased):null;
+  lastFailure=conflicts.length?new Error('GGC_VERSION_CONFLICT: '+conflicts.join('; ')):null;
+  return {snapshot:rebased,conflicts,conflictDetails};
  }
  /** Resolve only explicitly reviewed score conflicts. Recheck every remote score
   * before applying the decision; a newly changed cloud score needs new review.
@@ -342,7 +362,8 @@ export function createRecordSaveCoordinator(store){
    remoteBaseline.cards=remoteBaseline.cards.map(x=>String(x.id)===change.id?remote:x);
   }
   if(JSON.stringify(baseline)!==JSON.stringify(original)||JSON.stringify(latestDesired)!==JSON.stringify(currentSnapshot))throw Error('GGC_CONFLICT_STATE_CHANGED');
-  baseline=remoteBaseline;latestDesired=structuredClone(rebased);lastFailure=null;failedDesired=null;
+  if(Object.hasOwn(rebased,'syncBlockedRecords'))rebased.syncBlockedRecords=[];
+  baseline=remoteBaseline;latestDesired=structuredClone(rebased);lastFailure=null;failedDesired=null;blockedRecords.clear();
   return rebased;
  }
  function enqueue(snapshot){
@@ -356,12 +377,22 @@ export function createRecordSaveCoordinator(store){
    const changes=planRecordChanges(baseline,desired);
    // Persist new golfers before any group reference to them. Membership itself is managed by the authoritative membership API.
    const ordered=[...changes.filter(c=>c.kind==='players'&&!c.deleted),...changes.filter(c=>!(c.kind==='players'&&!c.deleted))];
-   const rejectedCompetitions=[];
+   const pendingFailures=[];
    let savedCount=0;
    for(const change of ordered){
     if(requestGeneration!==generation)throw Error('GGC_BASELINE_CHANGED');
     // Skip stale queued writes when a more recent snapshot has superseded this one.
     if(desired!==latestDesired)return 0;
+    if(change.kind==='cards'&&!change.deleted&&change.data.compId&&change.data.playerId&&
+       !(baseline.cards||[]).some(card=>String(card.id)===change.id)&&
+       (baseline.cards||[]).some(card=>card.compId===change.data.compId&&card.playerId===change.data.playerId)){
+     blockedRecords.set('cards:'+change.id,{kind:'cards',id:change.id,conflicts:['cards/'+change.id+'/another scorecard for this golfer and competition requires review']});
+    }
+    const blocked=blockedRecords.get(change.kind+':'+change.id);
+    if(blocked){
+     pendingFailures.push({kind:change.kind,id:change.id,error:new Error('GGC_VERSION_CONFLICT ['+change.kind+'/'+change.id+']: '+blocked.conflicts.join('; '))});
+     continue;
+    }
     try{
     // New records must first establish that the ID is absent remotely.
     if(!store.hasBaseline(change.kind,change.id)){
@@ -382,11 +413,12 @@ export function createRecordSaveCoordinator(store){
      // Stop on deletes, golfer failures and transport errors: these may be
      // dependencies or a connection failure rather than an isolated edit.
      if(change.kind==='comps'&&!change.deleted&&/GGC_ACCESS_DENIED|GGC_VERSION_CONFLICT/.test(error?.message||'')){
-      rejectedCompetitions.push({kind:change.kind,id:change.id,error:failure});
+      pendingFailures.push({kind:change.kind,id:change.id,error:failure});
       continue;
      }
      failure.savedCount=savedCount;
-     failure.failedRecords=[...rejectedCompetitions.map(({kind,id})=>({kind,id})),{kind:change.kind,id:change.id}];
+     failure.failedRecords=[...pendingFailures.map(({kind,id})=>({kind,id})),{kind:change.kind,id:change.id}];
+     failure.blockedRecords=structuredClone([...blockedRecords.values()]);
      throw failure;
     }
     // Acknowledge only this confirmed record; preserve other pending edits.
@@ -397,10 +429,11 @@ export function createRecordSaveCoordinator(store){
     else collection.push(structuredClone(change.data));
     savedCount++;
    }
-   if(rejectedCompetitions.length){
-    const error=new Error(rejectedCompetitions.map(record=>record.error.message).join('; '),{cause:rejectedCompetitions[0].error});
+   if(pendingFailures.length){
+    const error=new Error(pendingFailures.map(record=>record.error.message).join('; '),{cause:pendingFailures[0].error});
     error.savedCount=savedCount;
-    error.failedRecords=rejectedCompetitions.map(({kind,id})=>({kind,id}));
+    error.failedRecords=pendingFailures.map(({kind,id})=>({kind,id}));
+    error.blockedRecords=structuredClone([...blockedRecords.values()]);
     throw error;
    }
    return changes.length;

@@ -3,12 +3,12 @@ import {createRecordStore} from './recordStore.js';
 import {createRecordSaveCoordinator} from './recordSaveCoordinator.js';
 
 const localScoreChangedAt=record=>Date.parse(record?.updatedAt||record?.submittedAt||record?.startedAt||0)||0;
-const retainNewerLocalRows=(remote=[],local=[])=>{
+const retainNewerLocalRows=(remote=[],local=[],heldIds=new Set())=>{
  const localById=new Map((local||[]).map(item=>[String(item.id),item]));
  const output=(remote||[]).map(item=>{
   const pending=localById.get(String(item.id));
   localById.delete(String(item.id));
-  return pending&&localScoreChangedAt(pending)>localScoreChangedAt(item)?structuredClone(pending):item;
+  return pending&&(heldIds.has(String(item.id))||localScoreChangedAt(pending)>localScoreChangedAt(item))?structuredClone(pending):item;
  });
  // A locally-created row with an explicit edit timestamp has not reached the
  // server yet. Retain it so the normal coordinator can insert it after load.
@@ -23,7 +23,8 @@ function retainNewerLocalScoreEdits(snapshot,local,store){
  // not an offline card awaiting its first upload.
  const recoverableCards=(local?.cards||[]).filter(card=>
   remoteCardIds.has(String(card.id))||!store.hasBaseline('cards',String(card.id)));
- next.cards=retainNewerLocalRows(snapshot.cards,recoverableCards);
+ const heldCardIds=new Set((local?.syncBlockedRecords||[]).filter(record=>record.kind==='cards').map(record=>String(record.id)));
+ next.cards=retainNewerLocalRows(snapshot.cards,recoverableCards,heldCardIds);
  const localComps=new Map((local?.comps||[]).map(comp=>[String(comp.id),comp]));
  next.comps=(snapshot.comps||[]).map(comp=>{
   const pending=localComps.get(String(comp.id));
@@ -64,7 +65,7 @@ export function createAppRecordSession(client){
     // safely save operational records. Initialising immediately keeps a large
     // audit history from disabling score entry and pull-to-refresh on startup.
     // New audit events are still added as independent versioned records.
-    coordinator.initialize(records);
+    coordinator.initialize({...records,...(Array.isArray(snapshot.syncBlockedRecords)?{syncBlockedRecords:structuredClone(snapshot.syncBlockedRecords)}:{})});
     const finishHydration=Promise.resolve({records,audit:[]});
     return {snapshot:next,records,finishHydration};
    })().catch(error=>{loading=null;throw error});

@@ -44,6 +44,7 @@ export function toRecordSnapshot(state,options={}){
   return playerId===card.playerId?card:{...card,playerId};
  });
  snapshot.appFields=rootFieldRecords(state||{},options);
+ if(Array.isArray(state?.syncBlockedRecords))snapshot.syncBlockedRecords=clone(state.syncBlockedRecords);
  // Tombstone IDs are control metadata used only while translating a local
  // deletion into the versioned row's deleted flag.
  for(const key of ['deletedCompIds','deletedCardIds','deletedSocietyIds','deletedCourseIds','deletedLeagueIds']){
@@ -54,6 +55,7 @@ export function toRecordSnapshot(state,options={}){
 
 export function applyRecordSnapshot(base,records,{userId}={}){
  const next={...base};
+ if(Array.isArray(records?.syncBlockedRecords))next.syncBlockedRecords=clone(records.syncBlockedRecords);
  for(const kind of COLLECTIONS)next[kind]=clone(records?.[kind]||[]);
  const user=String(userId||'anonymous');
  const appFields=records?.appFields||[];

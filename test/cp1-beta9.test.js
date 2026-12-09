@@ -8,7 +8,7 @@ const wl=fs.readFileSync(new URL('../src/winterLeague.js',import.meta.url),'utf8
 const pkg=JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 
 test('current build marker is V5',()=>{
-  assert.equal(pkg.version,'5.1.0');
+  assert.equal(pkg.version,'5.1.1');
   assert.match(main,/APP_VERSION_LABEL/);
   assert.match(leagues,/APP_VERSION_LABEL/);
 });

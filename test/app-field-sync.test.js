@@ -26,6 +26,65 @@ test('all persistent collections are on the record-level path',()=>{
  assert.deepEqual(changes.map(({kind,id})=>({kind,id})),[{kind:'players',id:'p1'}]);
 });
 
+test('an offline duplicate cannot replace a recovered historical card or block the current card',async()=>{
+ const paper={id:'paper-recovery',compId:'week6',playerId:'me',gross:[4,5],submitted:true};
+ const initial={players:[],societies:[],comps:[],cards:[paper],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.cards.push({id:'old-offline',compId:'week6',playerId:'me',gross:[8,9]},{id:'current',compId:'week7',playerId:'me',gross:[3,4]});
+ await assert.rejects(coordinator.enqueue(local),/another scorecard/);
+ assert.deepEqual(await store.load('cards','paper-recovery'),paper);
+ assert.equal(await store.load('cards','old-offline'),null);
+ assert.deepEqual((await store.load('cards','current')).gross,[3,4]);
+ const recovered=await coordinator.recoverVersionConflict(local,{isolateConflicts:true});
+ assert.match(recovered.conflicts.join(' '),/another scorecard/);
+ assert.deepEqual(recovered.snapshot.cards.find(card=>card.id==='old-offline').gross,[8,9]);
+ await assert.rejects(coordinator.enqueue(recovered.snapshot),/another scorecard/);
+ assert.deepEqual(await store.load('cards','paper-recovery'),paper);
+});
+
+test('isolated recovery never overwrites a contested hole while saving another golfer',async()=>{
+ const initial={players:[],societies:[],comps:[],cards:[{id:'mine',compId:'week',playerId:'me',gross:[4]}],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.cards[0].gross=[3];local.cards.push({id:'partner',compId:'week',playerId:'partner',gross:[5]});
+ store.rejectNextSave();await assert.rejects(coordinator.enqueue(local),/GGC_VERSION_CONFLICT/);
+ store.setRemote('cards','mine',{...initial.cards[0],gross:[6]},2);
+ const recovered=await coordinator.recoverVersionConflict(local,{isolateConflicts:true});
+ assert.equal(recovered.conflictDetails[0].hole,0);
+ await assert.rejects(coordinator.enqueue(recovered.snapshot),/GGC_VERSION_CONFLICT/);
+ assert.deepEqual((await store.load('cards','mine')).gross,[6]);
+ assert.deepEqual((await store.load('cards','partner')).gross,[5]);
+ assert.deepEqual(coordinator.getDesired().cards.find(card=>card.id==='mine').gross,[3]);
+});
+
+test('recovery acknowledges an identical new record returned with JSONB key order',async()=>{
+ const initial={players:[],societies:[],comps:[],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.appFields=[{id:'setting',scope:'user',userId:'me',field:'setting',subjectId:'theme',value:{foreground:'white',background:'black'}}];
+ store.rejectNextSave();await assert.rejects(coordinator.enqueue(local),/GGC_VERSION_CONFLICT/);
+ store.setRemote('appFields','setting',{value:{background:'black',foreground:'white'},subjectId:'theme',field:'setting',userId:'me',scope:'user',id:'setting'},2);
+ const recovered=await coordinator.recoverVersionConflict(local);
+ assert.deepEqual(recovered.conflicts,[]);
+ await coordinator.enqueue(recovered.snapshot);
+ assert.equal(store.writes.length,1);
+});
+
+test('an old playing-group recovery conflict retains the old edit while saving the current cards',async()=>{
+ const initial={players:[],societies:[],comps:[{id:'old',entries:['me'],roundGroups:[{id:'old-group',playerIds:['me']}]},{id:'current',entries:['me'],roundGroups:[]}],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.comps[0].roundGroups[0].startedAt='2026-10-17T09:00:00Z';local.comps[1].roundGroups=[{id:'now',playerIds:['me'],startedAt:'2026-12-09T09:00:00Z'}];local.cards=[{id:'new-card',compId:'current',playerId:'me',gross:[4,5]}];
+ store.rejectNextSave();await assert.rejects(coordinator.enqueue(local),/GGC_VERSION_CONFLICT/);
+ // An administrator removed an old group while the phone was offline.
+ store.setRemote('comps','old',{id:'old',entries:['me'],roundGroups:[]},2);
+ const recovered=await coordinator.recoverVersionConflict(local,{isolateConflicts:true});
+ assert.ok(recovered.snapshot);
+ assert.match(recovered.conflicts.join(' '),/roundGroups deletion/);
+ await assert.rejects(coordinator.enqueue(recovered.snapshot),/GGC_VERSION_CONFLICT/);
+ assert.deepEqual((await store.load('cards','new-card')).gross,[4,5]);
+ assert.deepEqual((await store.load('comps','old')).roundGroups,[]);
+ assert.deepEqual(coordinator.getDesired().comps[0],local.comps[0]);
+ assert.deepEqual(planRecordChanges(coordinator.getBaseline(),recovered.snapshot).map(x=>x.id),['old']);
+});
+
 test('a denied old competition does not block another round or its cards, and remains pending',async()=>{
  const initial={players:[],societies:[],comps:[{id:'week1',roundGroups:[]},{id:'week7',roundGroups:[]}],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
  const store=mockStore(initial),saveFields=store.saveFields;

@@ -24,6 +24,7 @@ test('recognizes missing baseline, sign-in, network and offline', () => {
 test('recognizes known validation and service errors from the original cause', () => {
   assert.match(formatSaveFailure(wrapped('cards', 'bad write', { code: '22P02' })), /invalid data/);
   assert.match(formatSaveFailure(wrapped('cards', 'unavailable', { status: 503 })), /service unavailable/);
+  assert.match(formatSaveFailure(wrapped('comps', 'Patch fields do not match payload', { code: 'P0001' })), /invalid data/);
 });
 
 test('does not leak unknown details, record identifiers or codes inside identifiers', () => {

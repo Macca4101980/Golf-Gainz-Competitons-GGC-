@@ -41,12 +41,16 @@ function mergeRoundGroups(baseline=[],local=[],remote=[]){
    if(gross.conflicts.length)conflicts.push(...gross.conflicts.map(x=>'roundGroups/'+id+'/'+x));
    const drives=mergeHoleArray(b.selectedDrivePlayerIds||[],m.selectedDrivePlayerIds||[],r.selectedDrivePlayerIds||[],'selectedDrivePlayerIds');
    if(drives.conflicts.length)conflicts.push(...drives.conflicts.map(x=>'roundGroups/'+id+'/'+x));
-   const localMeta={...m,teamGross:structuredClone(r.teamGross||[]),selectedDrivePlayerIds:structuredClone(r.selectedDrivePlayerIds||[])};
+   const localMeta={...m};
+   for(const field of ['teamGross','selectedDrivePlayerIds']){
+    if(Object.hasOwn(r,field))localMeta[field]=structuredClone(r[field]);
+    else delete localMeta[field];
+   }
    const dirty=changedFields(b,localMeta).filter(f=>!['startedAt','startedBy'].includes(f));
    const result=reconcileRecord({baseline:b,local:localMeta,remote:r,dirtyFields:dirty});
    if(result.conflicts.length)conflicts.push(...result.conflicts.map(x=>'roundGroups/'+id+'/'+x));
-   result.merged.teamGross=gross.merged;
-   result.merged.selectedDrivePlayerIds=drives.merged;
+   if([b,m,r].some(group=>Object.hasOwn(group,'teamGross')))result.merged.teamGross=gross.merged;
+   if([b,m,r].some(group=>Object.hasOwn(group,'selectedDrivePlayerIds')))result.merged.selectedDrivePlayerIds=drives.merged;
    if(JSON.stringify(m.startedAt)!==JSON.stringify(b.startedAt))result.merged.startedAt=m.startedAt;
    if(JSON.stringify(m.startedBy)!==JSON.stringify(b.startedBy))result.merged.startedBy=m.startedBy;
    out.push(result.merged);
@@ -352,28 +356,52 @@ export function createRecordSaveCoordinator(store){
    const changes=planRecordChanges(baseline,desired);
    // Persist new golfers before any group reference to them. Membership itself is managed by the authoritative membership API.
    const ordered=[...changes.filter(c=>c.kind==='players'&&!c.deleted),...changes.filter(c=>!(c.kind==='players'&&!c.deleted))];
+   const rejectedCompetitions=[];
+   let savedCount=0;
    for(const change of ordered){
     if(requestGeneration!==generation)throw Error('GGC_BASELINE_CHANGED');
     // Skip stale queued writes when a more recent snapshot has superseded this one.
     if(desired!==latestDesired)return 0;
+    try{
     // New records must first establish that the ID is absent remotely.
     if(!store.hasBaseline(change.kind,change.id)){
      if((baseline[change.kind]||[]).some(record=>String(record.id)===change.id))throw Error('GGC_VERSION_CONFLICT: acknowledged record needs reconciliation');
      const existing=await store.load(change.kind,change.id);
      if(existing!==null)throw Error('GGC_RECORD_ALREADY_EXISTS: '+change.kind+'/'+change.id);
     }
-    try{
      if(store.hasBaseline(change.kind,change.id)&&store.saveFields){
       const before=(baseline[change.kind]||[]).find(record=>String(record?.id)===change.id)||{};
       await store.saveFields(change.kind,change.id,change.data,change.deleted?[]:changedFields(before,change.data),{deleted:change.deleted});
      }else await store.save(change.kind,change.id,change.data,{deleted:change.deleted});
-    }catch(error){throw new Error('GGC_RECORD_SAVE_FAILED ['+change.kind+'/'+change.id+']: '+(error?.message||String(error)),{cause:error});}
+    }catch(error){
+     const failure=new Error('GGC_RECORD_SAVE_FAILED ['+change.kind+'/'+change.id+']: '+(error?.message||String(error)),{cause:error});
+     // A retained historical playing-group edit must not prevent another
+     // competition and its cards from reaching the server. Each later write
+     // still passes its own version and permission checks. Keep the failed
+     // competition's baseline unchanged and report it as pending afterwards.
+     // Stop on deletes, golfer failures and transport errors: these may be
+     // dependencies or a connection failure rather than an isolated edit.
+     if(change.kind==='comps'&&!change.deleted&&/GGC_ACCESS_DENIED|GGC_VERSION_CONFLICT/.test(error?.message||'')){
+      rejectedCompetitions.push({kind:change.kind,id:change.id,error:failure});
+      continue;
+     }
+     failure.savedCount=savedCount;
+     failure.failedRecords=[...rejectedCompetitions.map(({kind,id})=>({kind,id})),{kind:change.kind,id:change.id}];
+     throw failure;
+    }
     // Acknowledge only this confirmed record; preserve other pending edits.
     const collection=baseline[change.kind];
     const index=collection.findIndex(record=>String(record?.id)===change.id);
     if(change.deleted){if(index>=0)collection.splice(index,1);}
     else if(index>=0)collection[index]=structuredClone(change.data);
     else collection.push(structuredClone(change.data));
+    savedCount++;
+   }
+   if(rejectedCompetitions.length){
+    const error=new Error(rejectedCompetitions.map(record=>record.error.message).join('; '),{cause:rejectedCompetitions[0].error});
+    error.savedCount=savedCount;
+    error.failedRecords=rejectedCompetitions.map(({kind,id})=>({kind,id}));
+    throw error;
    }
    return changes.length;
   };

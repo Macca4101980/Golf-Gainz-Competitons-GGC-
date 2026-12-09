@@ -26,6 +26,62 @@ test('all persistent collections are on the record-level path',()=>{
  assert.deepEqual(changes.map(({kind,id})=>({kind,id})),[{kind:'players',id:'p1'}]);
 });
 
+test('a denied old competition does not block another round or its cards, and remains pending',async()=>{
+ const initial={players:[],societies:[],comps:[{id:'week1',roundGroups:[]},{id:'week7',roundGroups:[]}],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),saveFields=store.saveFields;
+ store.saveFields=async(kind,id,...args)=>{if(kind==='comps'&&id==='week1')throw Error('GGC_ACCESS_DENIED');return saveFields(kind,id,...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);
+ local.comps[0].roundGroups=[{id:'old-retained',playerIds:['me','partner']}];
+ local.comps[1].roundGroups=[{id:'current',playerIds:['me','partner']}];
+ local.cards=[{id:'my-card',compId:'week7',playerId:'me',gross:[4,5]},{id:'partner-card',compId:'week7',playerId:'partner',gross:[5,4]}];
+ await assert.rejects(coordinator.enqueue(local),error=>{
+  assert.match(error.message,/GGC_ACCESS_DENIED/);
+  assert.equal(error.savedCount,3);
+  assert.deepEqual(error.failedRecords,[{kind:'comps',id:'week1'}]);
+  return true;
+ });
+ assert.deepEqual((await store.load('comps','week1')).roundGroups,[]);
+ assert.deepEqual((await store.load('comps','week7')).roundGroups,local.comps[1].roundGroups);
+ assert.deepEqual((await store.load('cards','partner-card')).gross,[5,4]);
+ assert.deepEqual(planRecordChanges(coordinator.getBaseline(),local).map(({kind,id})=>({kind,id})),[{kind:'comps',id:'week1'}]);
+ assert.deepEqual(coordinator.getFailedDesired(),local);
+ // A later hole edit must also upload despite the retained rejection.
+ local.cards[0].gross[1]=3;
+ await assert.rejects(coordinator.enqueue(local),/GGC_ACCESS_DENIED/);
+ assert.deepEqual((await store.load('cards','my-card')).gross,[4,3]);
+});
+
+test('a failed current competition does not bypass permission checks on its partner card',async()=>{
+ const initial={players:[],societies:[],comps:[{id:'week',roundGroups:[]}],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),save=store.save;
+ store.saveFields=async()=>{throw Error('GGC_ACCESS_DENIED')};
+ store.save=async(kind,id,...args)=>{if(kind==='cards')throw Error('GGC_ACCESS_DENIED');return save(kind,id,...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.comps[0].roundGroups=[{id:'mine',playerIds:['me','outsider']}];local.cards=[{id:'forbidden',compId:'week',playerId:'outsider',gross:[2]}];
+ await assert.rejects(coordinator.enqueue(local),/GGC_ACCESS_DENIED/);
+ assert.equal(await store.load('cards','forbidden'),null);
+ assert.deepEqual(coordinator.getBaseline(),initial);
+ assert.deepEqual(coordinator.getFailedDesired(),local);
+});
+
+test('recovering a denied round leaves unrelated playing groups byte-for-byte unchanged',async()=>{
+ const other={id:'other',playerIds:['other-player'],startedAt:'2026-12-01T09:00:00Z',startedBy:'other-player'};
+ const initial={players:[],societies:[],comps:[{id:'week',entries:['me','other-player'],roundGroups:[other]}],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
+ const store=mockStore(initial),saveFields=store.saveFields;
+ let denied=true;
+ store.saveFields=async(...args)=>{if(denied)throw Error('GGC_ACCESS_DENIED');return saveFields(...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);local.comps[0].roundGroups.push({id:'mine',playerIds:['me'],startedAt:'2026-12-09T09:00:00Z',startedBy:'me'});
+ await assert.rejects(coordinator.enqueue(local),/GGC_ACCESS_DENIED/);
+ const recovered=await coordinator.recoverVersionConflict(local);
+ assert.deepEqual(recovered.conflicts,[]);
+ assert.deepEqual(recovered.snapshot.comps[0].roundGroups.find(g=>g.id==='other'),other);
+ denied=false;
+ await coordinator.enqueue(recovered.snapshot);
+ assert.deepEqual((await store.load('comps','week')).roundGroups[0],other);
+});
+
 test('one changed control sends only that field to the record patch RPC',async()=>{
  const initial={players:[{id:'p1',name:'A',hi:4}],societies:[],comps:[],cards:[],leagues:[],courses:[],audit:[],societyInvites:[],appFields:[]};
  const store=mockStore(initial),coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);

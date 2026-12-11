@@ -66,3 +66,15 @@ test('selected Group uses a fixed-height chat screen with independently scrollin
  assert.match(css,/\.ggcChatScreen>\.ggcGroupMemberAccordion\s*\{/);
  assert.match(css,/\.ggcChatScreen \.ggcChatComposerWrap\s*\{/);
 });
+
+test('iOS keyboard prevents focus zoom and resizes chat to the visual viewport',()=>{
+ const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(css,/\.ggcChatScreen \.ggcChatTextInput textarea\s*\{\s*font-size:16px!important/);
+ assert.match(ui,/window\.visualViewport/);
+ assert.match(ui,/ggcChatKeyboardOpen/);
+ assert.match(ui,/viewport\?\.addEventListener\('resize',sync\)/);
+ assert.match(css,/height:var\(--ggc-chat-visible-height,100dvh\)!important/);
+ assert.match(css,/body\.ggcChatKeyboardOpen \.app:has\(\.ggcChatScreen\)>nav\s*\{\s*display:none!important/);
+ assert.match(css,/body\.ggcChatKeyboardOpen \.ggcChatScreen>\.ggcGroupMemberAccordion\s*\{\s*display:none!important/);
+});

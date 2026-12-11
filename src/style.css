@@ -1537,3 +1537,40 @@ body:has(.ggcChatScreen){height:100dvh;overflow:hidden;overscroll-behavior:none}
  .ggcChatScreen .ggcChatTop{min-height:34px}
  .ggcChatScreen>.ggcGroupMemberAccordion>summary{min-height:36px}
 }
+
+/* iPhone keyboard: prevent Safari focus zoom and keep the composer in the visual viewport. */
+.ggcChatTextInput textarea,
+.ggcChatScreen .ggcChatTextInput textarea{
+ font-size:16px!important;line-height:1.25!important;
+ -webkit-text-size-adjust:100%;
+ touch-action:manipulation;
+}
+body.ggcChatKeyboardOpen{overflow:hidden!important;overscroll-behavior:none}
+body.ggcChatKeyboardOpen .app:has(.ggcChatScreen){
+ position:fixed!important;
+ top:var(--ggc-chat-visible-offset,0px);
+ left:50%;right:auto;
+ transform:translateX(-50%);
+ width:min(720px,100vw);
+ height:var(--ggc-chat-visible-height,100dvh)!important;
+ min-height:0!important;max-height:none;
+ margin:0!important;
+}
+body.ggcChatKeyboardOpen .app:has(.ggcChatScreen)>nav{
+ display:none!important;
+}
+body.ggcChatKeyboardOpen .app:has(.ggcChatScreen)>main{
+ padding-bottom:5px!important;
+}
+body.ggcChatKeyboardOpen .ggcChatScreen>.ggcGroupMemberAccordion{
+ display:none!important;
+}
+body.ggcChatKeyboardOpen .ggcChatScreen>.ggcGroupChat{
+ flex:1 1 auto;min-height:0;
+}
+body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatScroll{
+ min-height:0!important;overflow-y:auto!important;
+}
+body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
+ padding-bottom:6px;
+}

@@ -27,7 +27,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[pollExtras,setPollExtras]=useState({}),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
  const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false),[messageMenu,setMessageMenu]=useState(null),[addingChoice,setAddingChoice]=useState(null),[choiceDraft,setChoiceDraft]=useState('');
  const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[showJumpToLatest,setShowJumpToLatest]=useState(false);
- const pane=useRef(null),first=useRef(true),swipe=useRef(null),holdTimer=useRef(null),nearBottom=useRef(true);
+ const pane=useRef(null),first=useRef(true),swipe=useRef(null),holdTimer=useRef(null),nearBottom=useRef(true),userInteracted=useRef(false);
  // iOS Safari otherwise zooms a sub-16px textarea and pans the entire PWA
  // beyond the fixed chat composer when the software keyboard appears.
  useEffect(()=>{
@@ -78,7 +78,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   }catch(e){setError(chatMessageError(e))}
   finally{setLoading(false)}
  },[client,groupId,actor]);
- useEffect(()=>{first.current=true;nearBottom.current=true;setShowJumpToLatest(false);setMessages([]);setUpdates([]);setLoading(true);void refresh();
+ useEffect(()=>{first.current=true;nearBottom.current=true;userInteracted.current=false;setShowJumpToLatest(false);setMessages([]);setUpdates([]);setLoading(true);void refresh();
    const timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},9000);
    const wake=()=>{if(document.visibilityState==='visible')void refresh()};
    document.addEventListener('visibilitychange',wake);
@@ -108,9 +108,20 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   const atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<70;
   nearBottom.current=atBottom;setShowJumpToLatest(!atBottom);
  },[]);
+ // Mobile Safari can settle the chat's flex height after the React layout pass.
+ // Do not consume the initial-scroll flag until a post-paint scroll has run.
+ useEffect(()=>{
+  if(loading||!first.current)return;
+  first.current=false;
+  let cancelled=false;
+  const align=()=>{if(!cancelled&&!userInteracted.current)scrollToLatest()};
+  const frame=requestAnimationFrame(()=>{align();requestAnimationFrame(align)});
+  const settle1=setTimeout(align,100);
+  const settle2=setTimeout(align,320);
+  return()=>{cancelled=true;cancelAnimationFrame(frame);clearTimeout(settle1);clearTimeout(settle2)};
+ },[loading,groupId,scrollToLatest]);
  useLayoutEffect(()=>{
-  if(loading)return;
-  if(first.current){first.current=false;scrollToLatest();return}
+  if(loading||first.current)return;
   if(nearBottom.current)scrollToLatest();
   else trackChatScroll();
  },[loading,entries.length,systemUpdates.length,showSystemUpdates,scrollToLatest,trackChatScroll]);
@@ -166,7 +177,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    <button className="ggcChatNotify" disabled={busy} onClick={toggleNotifications} title="Mute or unmute chat alerts">{settings.mute_notifications?<BellOff/>:<Bell/>}<small>{settings.mute_notifications?'MUTED':'ALERTS'}</small></button>
   </div>
   {settings.mute_notifications&&<p className="ggcChatNotice"><BellOff/> Chat alerts muted. Admin announcements still notify you.</p>}
-  <div className="ggcChatScroll" role="log" ref={pane} onScroll={trackChatScroll}>
+  <div className="ggcChatScroll" role="log" ref={pane} onScroll={trackChatScroll} onTouchStart={()=>{userInteracted.current=true}} onWheel={()=>{userInteracted.current=true}}>
    {loading&&<p className="ggcChatEmpty">Loading Group chat…</p>}
    {systemUpdates.length>0&&<div className="ggcChatSystemDigest">
     <button className="ggcChatDigestToggle" type="button" aria-expanded={showSystemUpdates} onClick={()=>setShowSystemUpdates(v=>!v)}>

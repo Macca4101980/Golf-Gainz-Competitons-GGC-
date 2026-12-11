@@ -28,6 +28,8 @@ test('Chat UI has reply, live poll voting, admin announcement, mute and closeabl
  assert.match(main,/ggcGroupMemberAccordion/);
  assert.match(main,/ggc_group_chat_mute_member/);
  assert.match(main,/GroupChat key=\{s\.id\}/);
+ assert.match(main,/params\.get\('tab'\)==='groups'/);
+ assert.match(main,/new URLSearchParams\(location\.search\)\.get\('group'\)/);
 });
 test('Database SQL separates chat notification mutes from announcement push delivery',()=>{
  const sql=fs.readFileSync(new URL('../supabase/migrations/20261211160500_group_chat_reply_mute_polls.sql',import.meta.url),'utf8');

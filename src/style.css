@@ -1669,3 +1669,33 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
 }
 .ggcChatJumpLatest svg{width:17px;height:17px}
 .ggcChatJumpLatest:focus-visible{outline:2px solid #a6e8b0;outline-offset:2px}
+
+/* Independent Chat accordion: stays expanded initially, preserving the fixed chat viewport. */
+.ggcChatScreen>.ggcChatAccordion{
+ display:flex;flex:1 1 auto;flex-direction:column;
+ min-height:0;min-width:0;overflow:hidden;
+ margin-bottom:5px;
+ border:1px solid #345241;border-radius:12px;background:#102418;
+}
+.ggcChatScreen>.ggcChatAccordion.collapsed{flex:0 0 auto}
+.ggcChatAccordionToggle{
+ flex:0 0 auto;width:100%;min-height:42px;display:flex;align-items:center;gap:9px;
+ background:#1c3123!important;color:#f4fff4!important;
+ border:0!important;padding:9px 12px!important;
+ font-size:12px;font-weight:850;letter-spacing:.03em;text-align:left;
+}
+.ggcChatAccordionToggle>svg:first-child{width:18px;height:18px;flex-shrink:0}
+.ggcChatAccordionToggle>span{flex:1}
+.ggcChatAccordionChevron{width:18px;height:18px;transform:rotate(90deg);transition:transform .14s ease}
+.ggcChatAccordionToggle[aria-expanded="false"] .ggcChatAccordionChevron{transform:rotate(0deg)}
+.ggcChatAccordionContent{
+ display:flex;flex:1 1 auto;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
+}
+.ggcChatScreen .ggcChatAccordionContent>.ggcGroupChat{
+ margin:0!important;display:flex;flex:1 1 auto;flex-direction:column;
+ min-height:0;overflow:hidden;border:0!important;border-radius:0;
+}
+body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
+ flex:1 1 auto;min-height:0;
+}
+@media(max-height:620px){.ggcChatAccordionToggle{min-height:36px;padding:6px 9px!important}}

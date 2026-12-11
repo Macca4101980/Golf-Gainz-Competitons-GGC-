@@ -47,7 +47,14 @@ Deno.serve(async req=>{
  let chatDelivered=0,chatFailed=0;
  for(const item of chatDeliveries||[]){
   try{
-   await webpush.sendNotification(item.subscription,JSON.stringify({title:item.title,body:item.body,url:item.url,tag:'ggc-chat-'+item.message_id,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png'}),{TTL:86400,urgency:'normal'});
+   // Resolve the subscribed golfer and compute their total unread count from
+   // the database, not from the push queue or the sending client's cache.
+   const{data:recipient,error:recipientError}=await admin.from('ggc_push_subscriptions')
+    .select('player_id').eq('id',item.subscription_id).single();
+   if(recipientError||!recipient?.player_id)throw recipientError||Error('Push recipient unavailable');
+   const{data:unreadCount,error:unreadError}=await admin.rpc('ggc_chat_unread_for_player',{p_player_id:recipient.player_id});
+   if(unreadError)throw unreadError;
+   await webpush.sendNotification(item.subscription,JSON.stringify({title:item.title,body:item.body,url:item.url,tag:'ggc-chat-'+item.message_id,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',unreadCount:Number(unreadCount||0)}),{TTL:86400,urgency:'normal'});
    await admin.rpc('ggc_finish_chat_push_delivery',{p_delivery_id:item.delivery_id,p_success:true,p_disable_subscription:false,p_error:null});
    chatDelivered++;
   }catch(cause){

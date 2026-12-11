@@ -17,9 +17,9 @@ test('members can read and vote without direct table access',()=>{
  assert.match(app,/ggc_vote_group_poll/);
 });
 
-test('unread updates drive navigation, but opening GGC clears the launcher badge',()=>{
+test('unread Updates remain independent from the persistent chat launcher badge',()=>{
  assert.doesNotMatch(app,/navigator\.setAppBadge\(unread\)/);
- assert.match(app,/clearLauncherBadge\(\)/);
+ assert.match(app,/clearDeliveredUpdateNotifications\(\)/);
  assert.match(app,/visibilitychange/);
  assert.match(main,/groupUpdates\.unread>0/);
 });

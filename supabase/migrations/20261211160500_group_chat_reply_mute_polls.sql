@@ -224,7 +224,7 @@ begin
  where m.deleted_at is null and m.created_at>now()-interval '7 days'
    and coalesce(prefs.mute_notifications,false)=false
    and (prefs.player_id is null or (m.created_at>coalesce(prefs.last_read_at,'epoch'::timestamptz) and m.created_at>=prefs.updated_at))
- on conflict(message_id,subscription_id) do nothing;
+ on conflict on constraint ggc_chat_push_deliveries_message_id_subscription_id_key do nothing;
  return query
  with picked as (
  select d.id from public.ggc_chat_push_deliveries d

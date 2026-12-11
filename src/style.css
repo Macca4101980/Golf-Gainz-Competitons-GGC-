@@ -1468,3 +1468,72 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
  .ggcChatAnnouncement,.ggcChatPoll{margin:0 8px}
  .ggcGroupMemberAccordion .memberRow.card{padding:10px}
 }
+
+/* Dedicated chat viewport: the app screen stays fixed while the conversation scrolls. */
+body:has(.ggcChatScreen){height:100dvh;overflow:hidden;overscroll-behavior:none}
+.app:has(.ggcChatScreen){height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding-bottom:0!important}
+.app:has(.ggcChatScreen)>header{flex:0 0 auto;position:relative}
+.app:has(.ggcChatScreen)>main{
+ flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;
+ padding:5px 10px calc(var(--ggc-nav-h,76px) + env(safe-area-inset-bottom) + 7px)!important;
+}
+.ggcChatScreen{display:flex;flex-direction:column;gap:0;min-height:0;min-width:0;height:100%;width:100%;overflow:hidden;position:relative}
+.ggcChatGroupBar{
+ display:flex;flex:0 0 auto;align-items:center;gap:9px;
+ min-height:54px;padding:7px 9px;margin-bottom:5px;
+ border:1px solid #345241;border-radius:12px;background:#122419;color:#f4f8f4;
+}
+.ggcChatBack{display:flex;align-items:center;gap:4px;padding:6px 7px;border:0!important;border-radius:8px;background:transparent!important;color:#c9e8ce!important;font-size:15px;font-weight:750;white-space:nowrap}
+.ggcChatBack span{font-size:10px;letter-spacing:.03em}
+.ggcChatGroupIdentity{min-width:0;display:flex;flex:1;flex-direction:column;gap:2px}
+.ggcChatGroupIdentity>b{font-size:14px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ggcChatGroupIdentity>small{font-size:10px;color:#afc5b5;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ggcChatGroupActions{display:flex;align-items:center;flex:0 0 auto;gap:2px}
+.ggcChatGroupIcon{width:36px;height:36px;padding:7px;display:grid;place-items:center;border:0!important;border-radius:9px;background:#213d2a!important;color:#91f49a!important}
+.ggcChatGroupIcon svg{width:18px;height:18px}
+.ggcChatScreen>.ggcGroupChat{
+ margin:0 0 5px!important;display:flex;flex:1 1 auto;flex-direction:column;
+ min-height:0;overflow:hidden;border-radius:13px;
+}
+.ggcChatScreen .ggcChatTop{flex:0 0 auto;padding:7px 10px;min-height:42px}
+.ggcChatScreen .ggcChatLogo{width:30px;height:30px;flex-basis:30px;font-size:10px}
+.ggcChatScreen .ggcChatTop>span b{font-size:13px}
+.ggcChatScreen .ggcChatTop>span small{font-size:10px}
+.ggcChatScreen .ggcChatNotify{min-width:38px;padding:3px}
+.ggcChatScreen .ggcChatNotify svg{width:19px;height:19px}
+.ggcChatScreen .ggcChatNotify small{font-size:8px}
+.ggcChatScreen .ggcChatScroll{
+ flex:1 1 auto;min-height:0!important;height:auto!important;max-height:none!important;
+ overflow-y:auto!important;overflow-x:hidden;overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:9px 10px 8px;
+}
+.ggcChatScreen .ggcChatComposerWrap{flex:0 0 auto;padding:6px 8px}
+.ggcChatScreen .ggcChatSheet{flex:0 0 auto;max-height:min(52dvh,380px);overflow-y:auto}
+.ggcChatScreen .ggcChatNotice,.ggcChatScreen .ggcChatError{flex:0 0 auto}
+.ggcChatScreen>.ggcGroupMemberAccordion{
+ flex:0 0 auto;min-height:0;max-height:55%;margin:0!important;display:flex;flex-direction:column;
+ border-radius:11px;overflow:hidden;
+}
+.ggcChatScreen>.ggcGroupMemberAccordion>summary{
+ flex:0 0 auto;min-height:42px;padding:9px 11px;
+ font-size:12px;letter-spacing:0;line-height:1.3;
+}
+.ggcChatScreen>.ggcGroupMemberAccordion>.ggcAccordionBody{
+ min-height:0;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;padding:0 10px 10px;
+}
+@media(max-width:520px){
+ .app:has(.ggcChatScreen)>main{padding-left:7px!important;padding-right:7px!important}
+ .ggcChatGroupBar{min-height:48px;padding:5px 6px;gap:6px}
+ .ggcChatBack{padding:5px 3px}.ggcChatBack span{font-size:9px}
+ .ggcChatGroupIdentity>b{font-size:13px}
+ .ggcChatGroupIdentity>small{font-size:9px}
+ .ggcChatGroupIcon{width:33px;height:33px}
+ .ggcChatScreen .ggcChatTop{min-height:38px}
+ .ggcChatScreen>.ggcGroupMemberAccordion>summary{min-height:40px}
+}
+@media(max-height:620px){
+ .ggcChatGroupBar{min-height:42px}
+ .ggcChatScreen .ggcChatTop{min-height:34px}
+ .ggcChatScreen>.ggcGroupMemberAccordion>summary{min-height:36px}
+}

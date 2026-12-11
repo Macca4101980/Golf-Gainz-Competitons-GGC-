@@ -24,7 +24,7 @@ function UpdateComposer({kind,onPost,onClose,busy}){
 export default function GroupChat({group,me,client,memberCount=0,isAdmin=false}){
  const groupId=group?.id,actor=me?.id;
  const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
- const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false);
+ const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false);
  const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const pane=useRef(null),first=useRef(true),swipe=useRef(null);
  const refresh=useCallback(async()=>{
@@ -51,9 +51,10 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',wake)};
  },[refresh]);
  useEffect(()=>{if(client&&groupId&&actor&&document.visibilityState==='visible')void client.rpc('ggc_group_chat_mark_read',{p_group_id:groupId})},[client,groupId,actor,messages.length]);
+ const systemUpdates=useMemo(()=>updates.filter(item=>item.kind==='announcement'&&item.created_by_name==='GGC'),[updates]);
  const entries=useMemo(()=>[
    ...messages.map(item=>({...item,eventType:'message',orderTime:item.created_at})),
-   ...updates.map(item=>({...item,eventType:item.kind,orderTime:item.created_at}))
+   ...updates.filter(item=>!(item.kind==='announcement'&&item.created_by_name==='GGC')).map(item=>({...item,eventType:item.kind,orderTime:item.created_at}))
  ].sort((a,b)=>new Date(a.orderTime)-new Date(b.orderTime)||String(a.id).localeCompare(String(b.id))),[messages,updates]);
  const mutedUntil=settings.muted_until,moderationMuted=!!mutedUntil&&(mutedUntil==='infinity'||mutedUntil.startsWith('9999')||new Date(mutedUntil).getTime()>Date.now());
  const send=async()=>{
@@ -99,7 +100,13 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   {settings.mute_notifications&&<p className="ggcChatNotice"><BellOff/> Chat alerts muted. Admin announcements still notify you.</p>}
   <div className="ggcChatScroll" role="log" ref={pane}>
    {loading&&<p className="ggcChatEmpty">Loading Group chat…</p>}
-   {!loading&&!entries.length&&<p className="ggcChatEmpty">No messages yet. Say hello to your Group! ⛳</p>}
+   {systemUpdates.length>0&&<div className="ggcChatSystemDigest">
+    <button className="ggcChatDigestToggle" type="button" aria-expanded={showSystemUpdates} onClick={()=>setShowSystemUpdates(v=>!v)}>
+     <Megaphone/><span><b>GGC competition updates</b><small>{systemUpdates.length} automatic update{systemUpdates.length===1?'':'s'} · {showSystemUpdates?'Hide':'View history'}</small></span><span className="ggcChatDigestChevron">{showSystemUpdates?'⌃':'⌄'}</span>
+    </button>
+    {showSystemUpdates&&<div className="ggcChatDigestHistory">{[...systemUpdates].reverse().map(item=><div className="ggcChatDigestEntry" key={item.id}><small>{time(item.created_at)}</small><b>{item.title}</b>{item.body&&<p>{item.body}</p>}</div>)}</div>}
+   </div>}
+   {!loading&&!entries.length&&!systemUpdates.length&&<p className="ggcChatEmpty">No messages yet. Say hello to your Group! ⛳</p>}
    {entries.map(item=>{
     if(item.eventType==='announcement')return <article className="ggcChatAnnouncement" key={'u'+item.id}><small><Megaphone/> ANNOUNCEMENT · {item.created_by_name} · {time(item.created_at)}</small><b>{item.title}</b>{item.body&&<p>{item.body}</p>}</article>;
     if(item.eventType==='poll'){
@@ -122,10 +129,10 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   {moderationMuted&&<p className="ggcChatNotice"><BellOff/> You have been muted in this Group{mutedUntil==='infinity'?' until an admin unmutes you':' until '+new Date(mutedUntil).toLocaleString()}.</p>}
   {mode?<UpdateComposer kind={mode} busy={busy} onPost={post} onClose={()=>setMode(null)}/>:<div className="ggcChatComposerWrap">
    {reply&&<div className="ggcChatReply"><span><b>Reply to {reply.sender_name}</b><small>{shorten(reply.body)}</small></span><button aria-label="Cancel reply" onClick={()=>setReply(null)}><X/></button></div>}
-   {menu&&<div className="ggcChatMenu"><button onClick={()=>{setMenu(false);setMode('poll')}}><BarChart3/> Create poll</button>{isAdmin&&<button onClick={()=>{setMenu(false);setMode('announcement')}}><Megaphone/> Admin announcement</button>}</div>}
+   {menu&&<div className="ggcChatMenu" role="menu"><button role="menuitem" onClick={()=>{setMenu(false);setMode('poll')}}><BarChart3/> Poll</button>{isAdmin&&<button role="menuitem" onClick={()=>{setMenu(false);setMode('announcement')}}><Megaphone/> Announcement</button>}</div>}
    {showEmoji&&<div className="ggcChatEmoji">{EMOJI.map(x=><button key={x} onClick={()=>{setText(t=>t+x);setShowEmoji(false)}}>{x}</button>)}</div>}
    <div className="ggcChatComposer">
-    <button aria-label="Chat actions" disabled={busy||moderationMuted} onClick={()=>{setMenu(v=>!v);setShowEmoji(false)}}><Plus/></button>
+    <button aria-label="Chat actions" disabled={busy||moderationMuted} onClick={()=>{setMenu(v=>!v);setShowEmoji(false)}} aria-expanded={menu} title="Poll or announcement"><Plus/></button>
     <label className="ggcChatTextInput"><textarea rows={1} maxLength={4000} disabled={moderationMuted} placeholder="Message group…" aria-label="Message group" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void send()}}}/><button type="button" aria-label="Insert emoji" onClick={()=>setShowEmoji(v=>!v)}><Smile/></button></label>
     <button className="ggcChatSend" aria-label="Send" disabled={busy||moderationMuted||!text.trim()} onClick={send}><Send/></button>
    </div>

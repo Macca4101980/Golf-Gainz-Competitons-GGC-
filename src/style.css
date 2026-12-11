@@ -1341,3 +1341,70 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
  .memberControls .memberIdentityBadges em{font-size:9px}
  .memberControls .mini{padding:7px 8px!important}
 }
+
+/* GGC group conversation: messages, inline polls, moderation and collapsible roster. */
+.ggcGroupChat{background:#07120b;border:1px solid #274331;border-radius:22px;margin:12px 0 15px;overflow:hidden;color:#f5faf5}
+.ggcChatTop{display:flex;align-items:center;gap:12px;padding:14px 13px;border-bottom:1px solid #304537}
+.ggcChatLogo{width:43px;height:43px;flex:0 0 43px;border-radius:50%;display:grid;place-items:center;border:1px solid #76e768;color:#fff;font-size:13px;font-weight:900}
+.ggcChatTop>span{display:grid;gap:3px;min-width:0;flex:1}.ggcChatTop>span b{font-size:16px;line-height:1.2}.ggcChatTop>span small{font-size:11px;color:#aebdb2}
+.ggcChatNotify{display:grid;justify-items:center;gap:2px;border:0;background:transparent;color:#a5dfad;padding:5px;min-width:49px}.ggcChatNotify svg{width:23px;height:23px}.ggcChatNotify small{font-size:9px}
+.ggcChatScroll{height:min(44dvh,450px);min-height:250px;overflow:auto;overscroll-behavior:contain;padding:15px 12px 9px;display:flex;flex-direction:column;gap:12px}
+.ggcChatEmpty{text-align:center;color:#a9bbad;font-size:13px;margin:auto}
+.ggcChatRow{display:flex;align-items:flex-end;gap:7px;width:100%}.ggcChatRow.own{justify-content:flex-end}
+.ggcChatInitial{flex:0 0 29px;width:29px;height:29px;background:#8fab92;color:#102318;border-radius:50%;display:grid;place-items:center;text-transform:uppercase;font-weight:800}
+.ggcChatBubble{background:#233229;border-radius:16px 16px 16px 5px;padding:9px 10px;max-width:85%;min-width:95px;box-shadow:0 1px 3px #0003;color:white;overflow-wrap:anywhere}
+.ggcChatRow.own .ggcChatBubble{background:#247c39;border-radius:16px 16px 5px 16px}
+.ggcChatSender{display:block;font-size:12px;color:#aaffb0;margin-bottom:3px}
+.ggcChatBubble>p{font-size:13px;white-space:pre-wrap;margin:2px 0 4px;line-height:1.4;color:inherit}
+.ggcChatBubble blockquote{margin:0 0 5px;border-left:3px solid #93f69a;border-radius:4px;background:#0002;padding:5px 8px;display:grid;gap:3px;font-size:11px}
+.ggcChatBubble blockquote span{opacity:.8}
+.ggcChatBubble footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:3px}
+.ggcChatBubble footer small{color:#d4e3d6;font-size:10px}
+.ggcChatBubble footer button{background:transparent;border:0;color:#e1f2e4;display:flex;align-items:center;gap:3px;font-size:10px;padding:0}
+.ggcChatBubble footer svg{width:13px;height:13px}
+.ggcChatAnnouncement,.ggcChatPoll{border:1px solid #406747;background:#18271d;border-radius:15px;padding:13px;display:grid;gap:9px;font-size:13px;white-space:pre-wrap}
+.ggcChatAnnouncement{border-color:#66ca74;background:#122f1a}
+.ggcChatAnnouncement>small,.ggcChatPoll>small{display:flex;align-items:center;gap:5px;color:#b9d8c0;font-size:11px}
+.ggcChatAnnouncement>small svg,.ggcChatPoll>small svg{width:14px;height:14px}
+.ggcChatAnnouncement>b,.ggcChatPoll>b{font-size:15px;color:#fff}
+.ggcChatAnnouncement>p{margin:0;color:#e2f3e6;line-height:1.4}
+.ggcChatPoll>button{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#2a3b30;border:1px solid #5a775e;border-radius:11px;padding:10px;text-align:left;color:white}
+.ggcChatPoll>button span{display:flex;align-items:center;gap:5px}.ggcChatPoll>button span svg{width:14px;height:14px}
+.ggcChatPoll>button.selected{border-color:#6ee77b;background:#21472b}.ggcChatPoll>button:disabled{opacity:.75}
+.ggcChatNotice{display:flex;align-items:center;gap:6px;margin:0;padding:9px 12px;background:#203926;color:#d3f7d6;font-size:12px}
+.ggcChatNotice svg{width:15px;height:15px;flex-shrink:0}
+.ggcChatError{color:#ffe4e4;background:#572c2c;margin:5px 10px;padding:8px 10px;border-radius:9px;font-size:12px;display:flex;gap:9px;align-items:center}
+.ggcChatError button{background:transparent;border:1px solid #fff6;border-radius:8px;color:white;padding:4px 8px}
+.ggcChatComposerWrap{padding:10px;border-top:1px solid #304537}
+.ggcChatComposer{display:flex;align-items:flex-end;gap:6px}
+.ggcChatComposer>button{border:1px solid #607264;border-radius:12px;background:#17291c;color:white;min-width:40px;height:44px;display:grid;place-items:center;padding:7px}
+.ggcChatComposer>button svg{width:21px;height:21px}
+.ggcChatComposer>button.ggcChatSend{border-radius:50%;background:#68ed5c;color:#0a1e0b;border:0;width:44px;height:44px}
+.ggcChatComposer>button:disabled{opacity:.45}
+.ggcChatTextInput{display:flex;align-items:end;gap:6px;flex:1;min-width:0;border:1px solid #718675;border-radius:24px;background:#233329;padding:5px 9px}
+.ggcChatTextInput textarea{background:transparent!important;border:0!important;color:#fff!important;flex:1;min-width:0;min-height:28px;max-height:90px;resize:vertical;outline:none!important;font-size:14px;padding:5px!important;margin:0!important}
+.ggcChatTextInput button{background:transparent;border:0;color:#fff;padding:5px;align-self:center}.ggcChatTextInput button svg{width:20px;height:20px}
+.ggcChatReply,.ggcChatMenu,.ggcChatEmoji{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1b3422;border-radius:10px;padding:8px;margin-bottom:8px}
+.ggcChatReply span{display:grid;gap:2px;font-size:12px}.ggcChatReply span small{opacity:.7}
+.ggcChatReply button{border:0;background:transparent;color:#fff}.ggcChatReply button svg{width:18px}
+.ggcChatMenu{flex-wrap:wrap}.ggcChatMenu button{border:1px solid #45654b;border-radius:9px;color:#fff;background:#27462d;display:flex;align-items:center;gap:5px;padding:8px;font-size:12px}
+.ggcChatMenu svg{width:16px;height:16px}.ggcChatEmoji{flex-wrap:wrap;justify-content:space-around}.ggcChatEmoji button{background:transparent;border:0;font-size:23px}
+.ggcChatSheet{display:grid;gap:10px;background:#1c2f22;padding:12px;border-top:1px solid #45644b}
+.ggcChatSheet header{display:flex;justify-content:space-between;align-items:center}.ggcChatSheet header button{background:transparent;border:0;color:white}.ggcChatSheet header svg{width:18px}
+.ggcChatSheet label{display:grid;gap:5px;color:#def0e1;font-size:12px}
+.ggcChatSheet input,.ggcChatSheet textarea{background:#fff!important;color:#0a1910!important;min-width:0;width:100%}.ggcChatSheet>p{font-size:12px;color:#e0f2e1;margin:0}
+.ggcGroupMemberAccordion{border:1px solid #375142;background:#1d2b20;border-radius:17px;margin:13px 0;overflow:hidden}
+.ggcGroupMemberAccordion>summary{padding:14px;cursor:pointer;list-style:none;color:white;font-weight:900;display:flex;align-items:center;gap:9px}
+.ggcGroupMemberAccordion>summary::-webkit-details-marker{display:none}
+.ggcGroupMemberAccordion>summary svg{width:19px;height:19px}.ggcGroupMemberAccordion>summary span{flex:1}
+.ggcGroupMemberAccordion>summary:after{content:'⌄';font-size:23px;line-height:1}.ggcGroupMemberAccordion[open]>summary:after{content:'⌃'}
+.ggcGroupMemberAccordion>.ggcAccordionBody{padding:0 11px 12px}
+.ggcAccordionHelp{font-size:11px;color:#cfdfd0;margin:0 0 12px}
+.ggcGroupMemberAccordion .memberRow.card{background:#f5f6f5;color:#142018;border-radius:13px;margin:8px 0}
+.ggcGroupMemberAccordion .memberRow.memberInvitePending{background:#e1e4e2!important}
+.ggcMuteAction{border-radius:9px!important;background:#ecf1ed!important;color:#17321d!important;border:1px solid #afbeb2!important;font-size:10px!important;white-space:nowrap}
+.ggcMemberMutePanel{display:flex;flex-wrap:wrap;align-items:center;gap:4px;justify-content:flex-end}
+.ggcMuteDuration{border:1px solid #9faea2!important;border-radius:8px!important;background:#fff!important;color:#1f2e23!important;padding:6px 4px!important;font-size:11px!important}
+.ggcMutedLabel{color:#745122;font-size:10px;font-weight:800}
+.ggcGroupMemberAccordion .memberControls{max-width:64%}
+@media(max-width:520px){.ggcGroupMemberAccordion .memberControls{max-width:65%}.ggcMuteDuration{max-width:115px}.ggcGroupMemberAccordion .memberRow.card{padding:10px}.ggcGroupMemberAccordion .memberIdentityBadges em{font-size:9px}.ggcChatScroll{height:42dvh}.ggcChatBubble{max-width:88%}}

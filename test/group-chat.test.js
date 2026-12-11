@@ -103,3 +103,16 @@ test('long press displays contextual Reply and Delete and keeps swipe-to-reply',
  assert.match(chat,/className="ggcChatLongPressMenu"/);
  assert.match(chat,/setReply\(item\);setMessageMenu\(null\)/);
 });
+
+test('expanded roster scrolls independently and chat mute sits inside Manage',()=>{
+ const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(main,/className="ggcManageChatMute"/);
+ assert.match(main,/canModerateGroupChat\(admin,s,me\?\.id,manageMember\.id\)/);
+ assert.match(main,/changeMemberChatMute\(manageMember,Number\(value\)\)/);
+ assert.doesNotMatch(main,/className="ggcMemberMutePanel"/);
+ assert.match(css,/\.ggcChatScreen>\.ggcGroupMemberAccordion\[open\]\s*\{/);
+ assert.match(css,/\.ggcChatScreen>\.ggcGroupMemberAccordion\[open\]>.ggcAccordionBody\s*\{/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(css,/-webkit-overflow-scrolling:touch/);
+});

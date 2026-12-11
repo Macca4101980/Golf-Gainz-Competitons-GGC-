@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useRef,useState}from'react';
 import{Bell,BellOff,BarChart3,Check,CornerUpLeft,Megaphone,Plus,Send,Smile,Trash2,X}from'lucide-react';
 import{flushPushNotifications}from'./pushNotifications.js';
 import{chatMessageError,canModerateGroupChat}from'./groupChatModel.js';
-import{emitChatReadChanged}from'./chatUnread.js';
+import{emitChatReadChanged,closeReadChatNotifications}from'./chatUnread.js';
 
 const time=x=>x?new Date(x).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
 const shorten=(s,n=100)=>String(s||'').length>n?String(s).slice(0,n)+'…':String(s||'');
@@ -88,7 +88,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   if(!client||!groupId||!actor||document.visibilityState!=='visible'||loading)return;
   let cancelled=false;
   void client.rpc('ggc_group_chat_mark_read',{p_group_id:groupId}).then(({error})=>{
-   if(!error&&!cancelled)emitChatReadChanged();
+   if(!error&&!cancelled){emitChatReadChanged();void closeReadChatNotifications(groupId)}
   }).catch(()=>{});
   return()=>{cancelled=true};
  },[client,groupId,actor,loading,messages.length]);

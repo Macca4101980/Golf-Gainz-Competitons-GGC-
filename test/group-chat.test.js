@@ -40,3 +40,16 @@ test('Database SQL separates chat notification mutes from announcement push deli
  assert.match(sql,/revoke all on public\.ggc_group_chat_messages from public,anon,authenticated/);
  assert.match(sql,/p_reply_to is not null/);
 });
+
+test('automatic GGC updates fold into history without hiding admin announcements or polls',()=>{
+ const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(ui,/item\.kind==='announcement'&&item\.created_by_name==='GGC'/);
+ assert.match(ui,/showSystemUpdates/);
+ assert.match(ui,/ggcChatDigestToggle/);
+ assert.match(ui,/ggcChatAnnouncement/);
+ assert.match(ui,/ggcChatPoll/);
+ assert.match(css,/\.ggcChatMenu\{position:absolute/);
+ assert.match(ui,/setMode\('poll'\)/);
+ assert.match(ui,/setMode\('announcement'\)/);
+});

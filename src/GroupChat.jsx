@@ -161,12 +161,12 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
       <small>{extra.voters??total} voter{(extra.voters??total)===1?'':'s'} · {total} selection{total===1?'':'s'} · {closed?'Closed':'Open for voting'}</small></article>;
     }
     const mine=item.sender_player_id===actor,canDelete=mine||canModerateGroupChat(isAdmin,group,actor,item.sender_player_id);
-    return <article className={'ggcChatRow '+(mine?'own':'other')} key={'m'+item.id} onTouchStart={e=>startSwipe(e,item)} onTouchEnd={e=>endSwipe(e,item)}>
+    return <article className={'ggcChatRow '+(mine?'own':'other')} key={'m'+item.id} onTouchStart={e=>startSwipe(e,item)} onTouchMove={moveTouch} onTouchEnd={e=>endSwipe(e,item)} onTouchCancel={clearHold} onContextMenu={e=>{e.preventDefault();clearHold();setMessageMenu(item.id)}}>
       {!mine&&<span className="ggcChatInitial">{String(item.sender_name||'?').slice(0,1)}</span>}
       <div className="ggcChatBubble">{!mine&&<b className="ggcChatSender">{item.sender_name}</b>}
       {item.reply_to&&<blockquote><strong>{item.reply_sender_name}</strong><span>{shorten(item.reply_body)}</span></blockquote>}
       <p>{item.body}</p>
-      <footer><small>{time(item.created_at)}</small>{item.body!=='Message deleted'&&<button onClick={()=>setReply(item)} aria-label={'Reply to '+item.sender_name}><CornerUpLeft/> Reply</button>}{item.body!=='Message deleted'&&canDelete&&<button onClick={()=>removeMessage(item)} title="Delete message"><Trash2/></button>}</footer></div>
+      {messageMenu===item.id&&item.body!=='Message deleted'&&<div className="ggcChatLongPressMenu"><div className="ggcChatReactions">{EMOJI.slice(0,5).map(emoji=><button type="button" key={emoji} onClick={()=>{setText(value=>value+emoji);setMessageMenu(null)}}>{emoji}</button>)}</div><button onClick={()=>{setReply(item);setMessageMenu(null)}}><CornerUpLeft/> Reply</button>{canDelete&&<button onClick={()=>{setMessageMenu(null);void removeMessage(item)}}><Trash2/> Delete</button>}<button onClick={()=>setMessageMenu(null)}>Close</button></div>}<footer><small>{time(item.created_at)}</small>{item.body!=='Message deleted'&&<button onClick={()=>setReply(item)} aria-label={'Reply to '+item.sender_name}><CornerUpLeft/> Reply</button>}{item.body!=='Message deleted'&&canDelete&&<button onClick={()=>removeMessage(item)} title="Delete message"><Trash2/></button>}</footer></div>
     </article>
    })}
   </div>

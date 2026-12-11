@@ -78,3 +78,28 @@ test('iOS keyboard prevents focus zoom and resizes chat to the visual viewport',
  assert.match(css,/body\.ggcChatKeyboardOpen \.app:has\(\.ggcChatScreen\)>nav\s*\{\s*display:none!important/);
  assert.match(css,/body\.ggcChatKeyboardOpen \.ggcChatScreen>\.ggcGroupMemberAccordion\s*\{\s*display:none!important/);
 });
+
+test('poll creator supports multiple votes, member-added options, and legacy compatibility',()=>{
+ const chat=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ const updates=fs.readFileSync(new URL('../src/GroupUpdates.jsx',import.meta.url),'utf8');
+ const sql=fs.readFileSync(new URL('../supabase/migrations/20261211174500_poll_multi_choice_and_member_options.sql',import.meta.url),'utf8');
+ assert.match(chat,/Allow multiple answers/);
+ assert.match(chat,/Allow members to add choices/);
+ assert.match(chat,/ggc_group_chat_publish_poll_v2/);
+ assert.match(chat,/ggc_vote_group_poll_choices/);
+ assert.match(chat,/ggc_group_poll_add_choice/);
+ assert.match(chat,/ggc_my_group_poll_enhancements/);
+ assert.match(updates,/ggc_vote_group_poll_choices/);
+ assert.match(updates,/ggc_group_poll_add_choice/);
+ assert.match(sql,/GGC_POLL_TOO_MANY_CHOICES/);
+ assert.match(sql,/GGC_POLL_CHOICES_LOCKED/);
+});
+test('long press displays contextual Reply and Delete and keeps swipe-to-reply',()=>{
+ const chat=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ assert.match(chat,/setTimeout\(\(\)=>\{setMessageMenu\(item.id\)/);
+ assert.match(chat,/450\)/);
+ assert.match(chat,/onTouchMove=\{moveTouch\}/);
+ assert.match(chat,/onContextMenu=\{e=>\{e.preventDefault\(\)/);
+ assert.match(chat,/className="ggcChatLongPressMenu"/);
+ assert.match(chat,/setReply\(item\);setMessageMenu\(null\)/);
+});

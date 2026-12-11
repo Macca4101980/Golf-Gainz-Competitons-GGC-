@@ -153,10 +153,12 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    {entries.map(item=>{
     if(item.eventType==='announcement')return <article className="ggcChatAnnouncement" key={'u'+item.id}><small><Megaphone/> ANNOUNCEMENT · {item.created_by_name} · {time(item.created_at)}</small><b>{item.title}</b>{item.body&&<p>{item.body}</p>}</article>;
     if(item.eventType==='poll'){
-     const counts=item.vote_counts||{},total=Object.values(counts).reduce((n,v)=>n+Number(v||0),0),closed=item.closes_at&&new Date(item.closes_at)<=new Date();
+     const extra=pollExtras[item.id]||{},counts=extra.vote_counts||item.vote_counts||{},total=Object.values(counts).reduce((n,v)=>n+Number(v||0),0),myChoices=extra.my_options||[],closed=item.closes_at&&new Date(item.closes_at)<=new Date();
      return <article className="ggcChatPoll" key={'u'+item.id}><small><BarChart3/> POLL · {item.created_by_name} · {time(item.created_at)}</small><b>{item.title}</b>
-      {(item.options||[]).map(opt=>{const count=Number(counts[opt.id]||0),selected=item.my_option_id===opt.id;return <button key={opt.id} className={selected?'selected':''} disabled={busy||closed} onClick={()=>vote(item,opt.id)}><span>{selected&&<Check/>} {opt.label}</span><strong>{count}{total?' · '+Math.round(count/total*100)+'%':''}</strong></button>})}
-      <small>{total} vote{total===1?'':'s'} · {closed?'Closed':'Open for voting'}</small></article>;
+      {extra.allow_multiple&&<small>Select as many answers as you like</small>}
+      {(item.options||[]).map(opt=>{const count=Number(counts[opt.id]||0),selected=myChoices.includes(opt.id);return <button key={opt.id} className={selected?'selected':''} disabled={busy||closed} onClick={()=>vote(item,opt.id)}><span>{selected?<Check/>:<span className="ggcPollEmptyTick"/>} {opt.label}</span><strong>{count}{total?' · '+Math.round(count/total*100)+'%':''}</strong></button>})}
+      {extra.allow_add_options&&!closed&&<div className="ggcPollAddChoice">{addingChoice===item.id?<><input aria-label="New poll choice" maxLength={100} value={choiceDraft} onChange={e=>setChoiceDraft(e.target.value)} placeholder="Add a choice…" /><button disabled={busy||!choiceDraft.trim()||item.options?.length>=10} onClick={()=>addChoice(item)}>ADD</button><button onClick={()=>{setAddingChoice(null);setChoiceDraft('')}}>CANCEL</button></>:<button disabled={busy||item.options?.length>=10} onClick={()=>setAddingChoice(item.id)}><Plus/> Add a choice</button>}</div>}
+      <small>{extra.voters??total} voter{(extra.voters??total)===1?'':'s'} · {total} selection{total===1?'':'s'} · {closed?'Closed':'Open for voting'}</small></article>;
     }
     const mine=item.sender_player_id===actor,canDelete=mine||canModerateGroupChat(isAdmin,group,actor,item.sender_player_id);
     return <article className={'ggcChatRow '+(mine?'own':'other')} key={'m'+item.id} onTouchStart={e=>startSwipe(e,item)} onTouchEnd={e=>endSwipe(e,item)}>

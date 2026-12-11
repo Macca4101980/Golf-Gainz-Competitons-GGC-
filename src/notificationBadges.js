@@ -6,3 +6,10 @@ export async function clearLauncherBadge(nav=globalThis.navigator){
  try{const registration=await nav.serviceWorker?.getRegistration();const notifications=await registration?.getNotifications();for(const notification of notifications||[])notification.close()}catch{}
 }
 export function swipeRevealsDelete(dx,dy){return dx<=-55&&Math.abs(dx)>Math.abs(dy)*1.5}
+
+// Existing Updates are dismissed independently of chat unread counts.
+// Only close delivered Updates notifications, never reset the chat launcher badge.
+export async function clearDeliveredUpdateNotifications(nav=globalThis.navigator){
+ if(!nav)return;
+ try{const registration=await nav.serviceWorker?.getRegistration();const notifications=await registration?.getNotifications();for(const notification of notifications||[]){if(String(notification.tag||'').startsWith('ggc-update-'))notification.close()}}catch{}
+}

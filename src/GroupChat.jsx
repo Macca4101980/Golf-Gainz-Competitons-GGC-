@@ -113,8 +113,16 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   }catch(e){setError(chatMessageError(e))}finally{setBusy(false)}
  };
  const vote=async(item,option)=>{
-  if(busy)return;setBusy(true);
-  try{const{error}=await client.rpc('ggc_vote_group_poll',{p_update_id:item.id,p_option_id:option});if(error)throw error;await refresh()}
+  if(busy)return;
+  const extra=pollExtras[item.id]||{},myChoices=extra.my_options||[];
+  const next=extra.allow_multiple?(myChoices.includes(option)?myChoices.filter(x=>x!==option):[...myChoices,option]):(myChoices.includes(option)?[]:[option]);
+  setBusy(true);
+  try{const{error}=await client.rpc('ggc_vote_group_poll_choices',{p_update_id:item.id,p_option_ids:next});if(error)throw error;await refresh()}
+  catch(e){setError(chatMessageError(e))}finally{setBusy(false)}
+ };
+ const addChoice=async item=>{
+  if(!choiceDraft.trim()||busy)return;setBusy(true);
+  try{const{error}=await client.rpc('ggc_group_poll_add_choice',{p_update_id:item.id,p_label:choiceDraft.trim()});if(error)throw error;setChoiceDraft('');setAddingChoice(null);await refresh()}
   catch(e){setError(chatMessageError(e))}finally{setBusy(false)}
  };
  const removeMessage=async item=>{

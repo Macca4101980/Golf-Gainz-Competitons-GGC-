@@ -32,7 +32,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  useEffect(()=>{
   const viewport=window.visualViewport;
   const root=document.documentElement;
-  const active=()=>document.activeElement?.matches?.('.ggcChatTextInput textarea')===true;
+  const active=()=>document.activeElement?.matches?.('.ggcChatScreen textarea, .ggcChatScreen input[type="text"], .ggcChatScreen input:not([type])')===true;
   const sync=()=>{
    const focused=active();
    document.body.classList.toggle('ggcChatKeyboardOpen',focused);

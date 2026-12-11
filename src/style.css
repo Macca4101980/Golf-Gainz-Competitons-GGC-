@@ -1574,3 +1574,18 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatScroll{
 body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
  padding-bottom:6px;
 }
+
+/* Choice and interaction controls for GGC multi-answer polls. */
+.ggcPollSwitch{display:flex!important;align-items:center;gap:10px;font-size:13px!important;line-height:1.4}
+.ggcPollSwitch input[type="checkbox"]{width:20px!important;height:20px!important;flex:0 0 20px;accent-color:#64e36b;margin:0}
+.ggcChatPoll .ggcPollEmptyTick{display:inline-block;flex:0 0 16px;width:16px;height:16px;border:1px solid #84a68a;border-radius:4px}
+.ggcChatPoll .ggcPollAddChoice{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ggcChatPoll .ggcPollAddChoice input{flex:1 1 145px;min-width:100px;border-radius:8px;padding:8px;font-size:16px}
+.ggcChatPoll .ggcPollAddChoice button{background:#294634;color:#f2fff4;border:1px solid #558560;border-radius:8px;padding:7px 9px;display:flex;gap:4px;align-items:center;font-size:12px}
+.ggcChatPoll .ggcPollAddChoice button svg{width:15px;height:15px}
+.ggcChatBubble{position:relative;-webkit-touch-callout:none}
+.ggcChatLongPressMenu{display:grid;gap:5px;padding:7px 8px;border-radius:12px;background:#dce9df;color:#16291b;min-width:150px;margin:7px 0 3px}
+.ggcChatLongPressMenu>button{background:#f7faf7;border:0;border-radius:8px;color:#163420;padding:8px;display:flex;align-items:center;gap:8px;text-align:left;font-size:12px}
+.ggcChatLongPressMenu>button svg{width:16px;height:16px}
+.ggcChatReactions{display:flex;justify-content:space-between;gap:3px}
+.ggcChatReactions button{border:0;background:transparent;font-size:21px;padding:2px}

@@ -17,6 +17,6 @@ test('round starts publish only through the validated server RPC',()=>{
  assert.match(helper,/ggc_publish_round_started_update/);
  assert.match(main,/publishRoundStarted/);
  assert.match(group,/publishRoundStarted/);
- assert.match(main,/tab!=='updates'.*clearLauncherBadge.*groupUpdates\.clearAll/s);
+ assert.match(main,/tab!=='updates'.*clearDeliveredUpdateNotifications.*groupUpdates\.clearAll/s);
  assert.match(readFileSync(new URL('../src/GroupUpdates.jsx',import.meta.url),'utf8'),/Admins only[\s\S]*Everyone in Group/);
 });

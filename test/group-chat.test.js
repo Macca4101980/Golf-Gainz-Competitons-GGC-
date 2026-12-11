@@ -31,7 +31,7 @@ test('Chat UI has reply, live poll voting, admin announcement, mute and closeabl
 });
 test('Database SQL separates chat notification mutes from announcement push delivery',()=>{
  const sql=fs.readFileSync(new URL('../supabase/migrations/20261211160500_group_chat_reply_mute_polls.sql',import.meta.url),'utf8');
- assert.match(sql,/u\.kind='announcement' or coalesce\(prefs\.mute_notifications,false\)=false/);
+ assert.match(sql,/u\.kind='announcement' or \(coalesce\(prefs\.mute_notifications,false\)=false/);
  assert.match(sql,/target_role='owner'/);
  assert.match(sql,/actor_role='admin' and target_role<>'member'/);
  assert.match(sql,/private\.ggc_updates_group_member\(p_group_id\)/);

@@ -53,3 +53,16 @@ test('automatic GGC updates fold into history without hiding admin announcements
  assert.match(ui,/setMode\('poll'\)/);
  assert.match(ui,/setMode\('announcement'\)/);
 });
+
+test('selected Group uses a fixed-height chat screen with independently scrolling message feed',()=>{
+ const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(main,/className="ggcChatScreen"/);
+ assert.match(main,/className="ggcChatGroupBar"/);
+ assert.doesNotMatch(main,/className="groupHero card"/);
+ assert.match(css,/\.app:has\(\.ggcChatScreen\)>main\s*\{/);
+ assert.match(css,/\.ggcChatScreen \.ggcChatScroll\s*\{/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(css,/\.ggcChatScreen>\.ggcGroupMemberAccordion\s*\{/);
+ assert.match(css,/\.ggcChatScreen \.ggcChatComposerWrap\s*\{/);
+});

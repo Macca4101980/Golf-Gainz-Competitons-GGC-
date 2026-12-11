@@ -1,5 +1,5 @@
-import React,{useCallback,useEffect,useMemo,useRef,useState}from'react';
-import{Bell,BellOff,BarChart3,Check,CornerUpLeft,Megaphone,Plus,Send,Smile,Trash2,X}from'lucide-react';
+import React,{useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState}from'react';
+import{Bell,BellOff,BarChart3,Check,ChevronDown,CornerUpLeft,Megaphone,Plus,Send,Smile,Trash2,X}from'lucide-react';
 import{flushPushNotifications}from'./pushNotifications.js';
 import{chatMessageError,canModerateGroupChat}from'./groupChatModel.js';
 import{emitChatReadChanged,closeReadChatNotifications}from'./chatUnread.js';
@@ -26,8 +26,8 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  const groupId=group?.id,actor=me?.id;
  const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[pollExtras,setPollExtras]=useState({}),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
  const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false),[messageMenu,setMessageMenu]=useState(null),[addingChoice,setAddingChoice]=useState(null),[choiceDraft,setChoiceDraft]=useState('');
- const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- const pane=useRef(null),first=useRef(true),swipe=useRef(null),holdTimer=useRef(null);
+ const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[showJumpToLatest,setShowJumpToLatest]=useState(false);
+ const pane=useRef(null),first=useRef(true),swipe=useRef(null),holdTimer=useRef(null),nearBottom=useRef(true);
  // iOS Safari otherwise zooms a sub-16px textarea and pans the entire PWA
  // beyond the fixed chat composer when the software keyboard appears.
  useEffect(()=>{
@@ -74,11 +74,11 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    setUpdates((updateResult.data||[]).filter(u=>u.group_id===groupId).slice(0,100));setPollExtras(pollResult.data||{});
    setSettings(meResult.data?.[0]||{mute_notifications:false,muted_until:null});
    setError('');
-   if(first.current){first.current=false;requestAnimationFrame(()=>{if(pane.current)pane.current.scrollTop=pane.current.scrollHeight})}
+   // Scroll after React has rendered the new messages, never before layout.
   }catch(e){setError(chatMessageError(e))}
   finally{setLoading(false)}
  },[client,groupId,actor]);
- useEffect(()=>{first.current=true;setMessages([]);setUpdates([]);setLoading(true);void refresh();
+ useEffect(()=>{first.current=true;nearBottom.current=true;setShowJumpToLatest(false);setMessages([]);setUpdates([]);setLoading(true);void refresh();
    const timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},9000);
    const wake=()=>{if(document.visibilityState==='visible')void refresh()};
    document.addEventListener('visibilitychange',wake);
@@ -97,13 +97,30 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    ...messages.map(item=>({...item,eventType:'message',orderTime:item.created_at})),
    ...updates.filter(item=>!(item.kind==='announcement'&&item.created_by_name==='GGC')).map(item=>({...item,eventType:item.kind,orderTime:item.created_at}))
  ].sort((a,b)=>new Date(a.orderTime)-new Date(b.orderTime)||String(a.id).localeCompare(String(b.id))),[messages,updates]);
+ const scrollToLatest=useCallback((behavior='auto')=>{
+  const el=pane.current;if(!el)return;
+  if(behavior==='smooth')el.scrollTo({top:el.scrollHeight,behavior:'smooth'});
+  else el.scrollTop=el.scrollHeight;
+  nearBottom.current=true;setShowJumpToLatest(false);
+ },[]);
+ const trackChatScroll=useCallback(()=>{
+  const el=pane.current;if(!el)return;
+  const atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<70;
+  nearBottom.current=atBottom;setShowJumpToLatest(!atBottom);
+ },[]);
+ useLayoutEffect(()=>{
+  if(loading)return;
+  if(first.current){first.current=false;scrollToLatest();return}
+  if(nearBottom.current)scrollToLatest();
+  else trackChatScroll();
+ },[loading,entries.length,systemUpdates.length,showSystemUpdates,scrollToLatest,trackChatScroll]);
  const mutedUntil=settings.muted_until,moderationMuted=!!mutedUntil&&(mutedUntil==='infinity'||mutedUntil.startsWith('9999')||new Date(mutedUntil).getTime()>Date.now());
  const send=async()=>{
   if(busy||moderationMuted||!text.trim())return;
   setBusy(true);
   try{const{error}=await client.rpc('ggc_group_chat_send',{p_group_id:groupId,p_body:text.trim(),p_reply_to:reply?.id||null});if(error)throw error;
     setText('');setReply(null);setMenu(false);await refresh();emitChatReadChanged();
-    if(pane.current)pane.current.scrollTop=pane.current.scrollHeight;
+    scrollToLatest();
     void flushPushNotifications(client);
   }catch(e){setError(chatMessageError(e))}finally{setBusy(false)}
  };
@@ -116,7 +133,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   if(busy)return;setBusy(true);
   try{const result=mode==='poll'?await client.rpc('ggc_group_chat_publish_poll_v2',{p_group_id:groupId,p_question:data.title,p_options:data.options,p_closes_at:data.closesAt,p_allow_multiple:data.allowMultiple,p_allow_add_options:data.allowAddOptions}):await client.rpc('ggc_create_group_update',{p_group_id:groupId,p_kind:'announcement',p_title:data.title,p_body:data.body,p_options:[],p_closes_at:null});
    if(result.error)throw result.error;setMode(null);await refresh();
-   if(pane.current)pane.current.scrollTop=pane.current.scrollHeight;
+   scrollToLatest();
    void flushPushNotifications(client);
   }catch(e){setError(chatMessageError(e))}finally{setBusy(false)}
  };
@@ -149,7 +166,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    <button className="ggcChatNotify" disabled={busy} onClick={toggleNotifications} title="Mute or unmute chat alerts">{settings.mute_notifications?<BellOff/>:<Bell/>}<small>{settings.mute_notifications?'MUTED':'ALERTS'}</small></button>
   </div>
   {settings.mute_notifications&&<p className="ggcChatNotice"><BellOff/> Chat alerts muted. Admin announcements still notify you.</p>}
-  <div className="ggcChatScroll" role="log" ref={pane}>
+  <div className="ggcChatScroll" role="log" ref={pane} onScroll={trackChatScroll}>
    {loading&&<p className="ggcChatEmpty">Loading Group chat…</p>}
    {systemUpdates.length>0&&<div className="ggcChatSystemDigest">
     <button className="ggcChatDigestToggle" type="button" aria-expanded={showSystemUpdates} onClick={()=>setShowSystemUpdates(v=>!v)}>
@@ -178,6 +195,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
     </article>
    })}
   </div>
+  {showJumpToLatest&&<button type="button" className="ggcChatJumpLatest" aria-label="Jump to latest messages" onClick={()=>scrollToLatest('smooth')}><ChevronDown/><span>Latest</span></button>}
   {error&&<p className="ggcChatError" role="alert">{error}<button onClick={()=>{setError('');void refresh()}}>Retry</button></p>}
   {moderationMuted&&<p className="ggcChatNotice"><BellOff/> You have been muted in this Group{mutedUntil==='infinity'?' until an admin unmutes you':' until '+new Date(mutedUntil).toLocaleString()}.</p>}
   {mode?<UpdateComposer kind={mode} busy={busy} onPost={post} onClose={()=>setMode(null)}/>:<div className="ggcChatComposerWrap">

@@ -1599,28 +1599,34 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
  -webkit-text-size-adjust:100%;
 }
 
-/* iOS member roster: fixed-height expanded panel with a genuinely scrollable body. */
+/* Member roster: native <details> remains block-level on iOS Safari.
+   Give the content its own max-height instead of flex + height:0,
+   which collapses the scrollable children into a narrow letterbox. */
 .ggcChatScreen>.ggcGroupMemberAccordion{
  display:block!important;flex:0 0 auto!important;
- height:auto!important;max-height:none!important;min-height:0!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
  overflow:hidden!important;
 }
 .ggcChatScreen>.ggcGroupMemberAccordion[open]{
- display:flex!important;flex-direction:column!important;
- height:min(43dvh,390px)!important;max-height:min(43dvh,390px)!important;
+ display:block!important;
+ height:auto!important;
+ max-height:min(43dvh,390px)!important;
  overflow:hidden!important;
 }
 .ggcChatScreen>.ggcGroupMemberAccordion>summary{
- display:flex!important;flex-shrink:0!important;
- position:relative;z-index:1;
+ display:flex!important;position:relative;z-index:1;
+ min-height:42px;align-items:center;
 }
 .ggcChatScreen>.ggcGroupMemberAccordion[open]>.ggcAccordionBody{
- display:block!important;flex:1 1 auto!important;
- height:0!important;min-height:0!important;max-height:none!important;
+ display:block!important;
+ flex:none!important;
+ height:auto!important;
+ min-height:0!important;
+ max-height:calc(min(43dvh,390px) - 48px)!important;
  overflow-y:auto!important;overflow-x:hidden!important;
- overscroll-behavior-y:contain;touch-action:pan-y;
- -webkit-overflow-scrolling:touch;
- scrollbar-width:thin;padding-bottom:16px!important;
+ overscroll-behavior-y:contain;
+ touch-action:pan-y;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;padding:0 10px 16px!important;
 }
 .ggcManageChatMute{display:flex;flex-direction:column;gap:8px;padding:13px;margin:8px 0 13px;border-radius:12px;border:1px solid #b4c5b9;background:#e6eee8;color:#193324}
 .ggcManageChatMute>b{font-size:12px;letter-spacing:.03em}
@@ -1630,6 +1636,9 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
 .ggcGroupMemberAccordion .ggcMutedLabel{white-space:nowrap;color:#83561c!important}
 @media(max-height:650px){
  .ggcChatScreen>.ggcGroupMemberAccordion[open]{
-  height:min(38dvh,260px)!important;max-height:min(38dvh,260px)!important;
+  max-height:min(38dvh,260px)!important;
+ }
+ .ggcChatScreen>.ggcGroupMemberAccordion[open]>.ggcAccordionBody{
+  max-height:calc(min(38dvh,260px) - 46px)!important;
  }
 }

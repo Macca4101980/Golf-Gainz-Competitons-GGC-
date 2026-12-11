@@ -8,25 +8,25 @@ const shorten=(s,n=100)=>String(s||'').length>n?String(s).slice(0,n)+'…':Strin
 const EMOJI=['👍','✅','🏌️','😂','⛳','👏','❤️','🍺'];
 
 function UpdateComposer({kind,onPost,onClose,busy}){
- const[title,setTitle]=useState(''),[body,setBody]=useState(''),[options,setOptions]=useState(['','']),[closes,setCloses]=useState('');
+ const[title,setTitle]=useState(''),[body,setBody]=useState(''),[options,setOptions]=useState(['','']),[closes,setCloses]=useState(''),[allowMultiple,setAllowMultiple]=useState(false),[allowAddOptions,setAllowAddOptions]=useState(false);
  const poll=kind==='poll',valid=title.trim()&&(!poll||options.filter(x=>x.trim()).length>=2);
  return <div className="ggcChatSheet">
   <header><b>{poll?'NEW GROUP POLL':'ADMIN ANNOUNCEMENT'}</b><button onClick={onClose} aria-label="Close"><X/></button></header>
   {!poll&&<p>Announcements notify members even if they have muted ordinary Group chat, provided device notifications are enabled.</p>}
   <label>{poll?'Question':'Title'}<input value={title} maxLength={120} onChange={e=>setTitle(e.target.value)} placeholder={poll?'Which tee time suits everyone?':'Important Group update'}/></label>
   {poll?<><label>Voting choices</label>{options.map((choice,i)=><input key={i} maxLength={100} value={choice} onChange={e=>setOptions(old=>old.map((x,j)=>i===j?e.target.value:x))} placeholder={'Choice '+(i+1)}/>)}
-   {options.length<10&&<button className="secondary" onClick={()=>setOptions(old=>[...old,''])}><Plus/> ADD CHOICE</button>}
+   {options.length<10&&<button className="secondary" onClick={()=>setOptions(old=>[...old,''])}><Plus/> ADD CHOICE</button>}<label className="ggcPollSwitch"><input type="checkbox" checked={allowMultiple} onChange={e=>setAllowMultiple(e.target.checked)}/> Allow multiple answers</label><label className="ggcPollSwitch"><input type="checkbox" checked={allowAddOptions} onChange={e=>setAllowAddOptions(e.target.checked)}/> Allow members to add choices</label>
    <label>Closing date (optional)<input type="datetime-local" value={closes} onChange={e=>setCloses(e.target.value)}/></label>
   </>:<label>Message<textarea rows={3} maxLength={4000} value={body} onChange={e=>setBody(e.target.value)} placeholder="Message all Group members…"/></label>}
-  <button className="primary" disabled={!valid||busy} onClick={()=>onPost({title:title.trim(),body:body.trim(),options:options.filter(x=>x.trim()).map((x,i)=>({id:String(i+1),label:x.trim()})),closesAt:closes?new Date(closes).toISOString():null})}>{busy?'PUBLISHING…':poll?'POST POLL':'PUBLISH ANNOUNCEMENT'}</button>
+  <button className="primary" disabled={!valid||busy} onClick={()=>onPost({title:title.trim(),body:body.trim(),options:options.filter(x=>x.trim()).map((x,i)=>({id:String(i+1),label:x.trim()})),closesAt:closes?new Date(closes).toISOString():null,allowMultiple,allowAddOptions})}>{busy?'PUBLISHING…':poll?'POST POLL':'PUBLISH ANNOUNCEMENT'}</button>
  </div>;
 }
 export default function GroupChat({group,me,client,memberCount=0,isAdmin=false}){
  const groupId=group?.id,actor=me?.id;
- const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
- const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false);
+ const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[pollExtras,setPollExtras]=useState({}),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
+ const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false),[messageMenu,setMessageMenu]=useState(null),[addingChoice,setAddingChoice]=useState(null),[choiceDraft,setChoiceDraft]=useState('');
  const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- const pane=useRef(null),first=useRef(true),swipe=useRef(null);
+ const pane=useRef(null),first=useRef(true),swipe=useRef(null),holdTimer=useRef(null);
  // iOS Safari otherwise zooms a sub-16px textarea and pans the entire PWA
  // beyond the fixed chat composer when the software keyboard appears.
  useEffect(()=>{
@@ -63,14 +63,14 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  const refresh=useCallback(async()=>{
   if(!client||!groupId||!actor)return;
   try{
-   const [chat,updateResult,meResult]=await Promise.all([
+   const [chat,updateResult,meResult,pollResult]=await Promise.all([
      client.rpc('ggc_group_chat_feed',{p_group_id:groupId,p_limit:120}),
      client.rpc('ggc_group_updates_feed'),
-     client.rpc('ggc_group_chat_my_settings',{p_group_id:groupId})
+     client.rpc('ggc_group_chat_my_settings',{p_group_id:groupId}),client.rpc('ggc_my_group_poll_enhancements')
    ]);
-   if(chat.error||updateResult.error||meResult.error)throw chat.error||updateResult.error||meResult.error;
+   if(chat.error||updateResult.error||meResult.error||pollResult.error)throw chat.error||updateResult.error||meResult.error||pollResult.error;
    setMessages(chat.data||[]);
-   setUpdates((updateResult.data||[]).filter(u=>u.group_id===groupId).slice(0,100));
+   setUpdates((updateResult.data||[]).filter(u=>u.group_id===groupId).slice(0,100));setPollExtras(pollResult.data||{});
    setSettings(meResult.data?.[0]||{mute_notifications:false,muted_until:null});
    setError('');
    if(first.current){first.current=false;requestAnimationFrame(()=>{if(pane.current)pane.current.scrollTop=pane.current.scrollHeight})}
@@ -106,7 +106,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  };
  const post=async data=>{
   if(busy)return;setBusy(true);
-  try{const result=mode==='poll'?await client.rpc('ggc_group_chat_publish_poll',{p_group_id:groupId,p_question:data.title,p_options:data.options,p_closes_at:data.closesAt}):await client.rpc('ggc_create_group_update',{p_group_id:groupId,p_kind:'announcement',p_title:data.title,p_body:data.body,p_options:[],p_closes_at:null});
+  try{const result=mode==='poll'?await client.rpc('ggc_group_chat_publish_poll_v2',{p_group_id:groupId,p_question:data.title,p_options:data.options,p_closes_at:data.closesAt,p_allow_multiple:data.allowMultiple,p_allow_add_options:data.allowAddOptions}):await client.rpc('ggc_create_group_update',{p_group_id:groupId,p_kind:'announcement',p_title:data.title,p_body:data.body,p_options:[],p_closes_at:null});
    if(result.error)throw result.error;setMode(null);await refresh();
    if(pane.current)pane.current.scrollTop=pane.current.scrollHeight;
    void flushPushNotifications(client);

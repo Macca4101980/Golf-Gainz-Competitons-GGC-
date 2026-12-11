@@ -27,6 +27,39 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false);
  const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const pane=useRef(null),first=useRef(true),swipe=useRef(null);
+ // iOS Safari otherwise zooms a sub-16px textarea and pans the entire PWA
+ // beyond the fixed chat composer when the software keyboard appears.
+ useEffect(()=>{
+  const viewport=window.visualViewport;
+  const root=document.documentElement;
+  const active=()=>document.activeElement?.matches?.('.ggcChatTextInput textarea')===true;
+  const sync=()=>{
+   const focused=active();
+   document.body.classList.toggle('ggcChatKeyboardOpen',focused);
+   if(focused&&viewport){
+    root.style.setProperty('--ggc-chat-visible-height',viewport.height+'px');
+    root.style.setProperty('--ggc-chat-visible-offset',viewport.offsetTop+'px');
+   }else{
+    root.style.removeProperty('--ggc-chat-visible-height');
+    root.style.removeProperty('--ggc-chat-visible-offset');
+   }
+  };
+  const focus=()=>{sync();requestAnimationFrame(sync)};
+  const blur=()=>{requestAnimationFrame(sync)};
+  document.addEventListener('focusin',focus);
+  document.addEventListener('focusout',blur);
+  viewport?.addEventListener('resize',sync);
+  viewport?.addEventListener('scroll',sync);
+  return()=>{
+   document.removeEventListener('focusin',focus);
+   document.removeEventListener('focusout',blur);
+   viewport?.removeEventListener('resize',sync);
+   viewport?.removeEventListener('scroll',sync);
+   document.body.classList.remove('ggcChatKeyboardOpen');
+   root.style.removeProperty('--ggc-chat-visible-height');
+   root.style.removeProperty('--ggc-chat-visible-offset');
+  };
+ },[]);
  const refresh=useCallback(async()=>{
   if(!client||!groupId||!actor)return;
   try{

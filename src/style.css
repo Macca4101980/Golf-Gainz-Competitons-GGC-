@@ -1699,3 +1699,45 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
  flex:1 1 auto;min-height:0;
 }
 @media(max-height:620px){.ggcChatAccordionToggle{min-height:36px;padding:6px 9px!important}}
+
+/* When Chat is folded away, the expanded members roster owns all remaining
+   vertical space above the fixed bottom navigation. The list alone scrolls.
+   Avoid the earlier iOS zero-height flex letterbox by absolutely filling
+   the roster body within its flexed details panel. */
+.ggcChatScreen:has(>.ggcChatAccordion.collapsed)>.ggcGroupMemberAccordion[open]{
+ position:relative!important;
+ display:block!important;
+ flex:1 1 auto!important;
+ height:auto!important;
+ max-height:none!important;
+ min-height:0!important;
+ overflow:hidden!important;
+}
+.ggcChatScreen:has(>.ggcChatAccordion.collapsed)>.ggcGroupMemberAccordion[open]>summary{
+ position:relative!important;z-index:2;
+ flex:0 0 auto!important;
+ min-height:42px;
+}
+.ggcChatScreen:has(>.ggcChatAccordion.collapsed)>.ggcGroupMemberAccordion[open]>.ggcAccordionBody{
+ position:absolute!important;
+ top:46px;right:0;bottom:0;left:0;
+ display:block!important;
+ height:auto!important;
+ max-height:none!important;
+ min-height:0!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-y:contain;
+ touch-action:pan-y;
+ padding:0 10px 16px!important;
+}
+@media(max-height:650px){
+ .ggcChatScreen:has(>.ggcChatAccordion.collapsed)>.ggcGroupMemberAccordion[open]{
+  max-height:none!important;
+ }
+ .ggcChatScreen:has(>.ggcChatAccordion.collapsed)>.ggcGroupMemberAccordion[open]>.ggcAccordionBody{
+  max-height:none!important;
+  top:42px;
+ }
+}

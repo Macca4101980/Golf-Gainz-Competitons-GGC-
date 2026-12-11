@@ -223,6 +223,7 @@ begin
  left join public.ggc_group_chat_preferences prefs on prefs.group_id=m.group_id and prefs.player_id=s.player_id
  where m.deleted_at is null and m.created_at>now()-interval '7 days'
    and coalesce(prefs.mute_notifications,false)=false
+   and (prefs.player_id is null or (m.created_at>coalesce(prefs.last_read_at,'epoch'::timestamptz) and m.created_at>=prefs.updated_at))
  on conflict(message_id,subscription_id) do nothing;
  return query
  with picked as (
@@ -233,6 +234,7 @@ begin
  left join public.ggc_group_chat_preferences prefs on prefs.group_id=m.group_id and prefs.player_id=s.player_id
  where (d.status='pending' or (d.status='processing' and d.attempted_at<now()-interval '5 minutes'))
  and m.deleted_at is null and coalesce(prefs.mute_notifications,false)=false
+   and (prefs.player_id is null or (m.created_at>coalesce(prefs.last_read_at,'epoch'::timestamptz) and m.created_at>=prefs.updated_at))
  order by d.id limit greatest(1,least(coalesce(p_limit,100),500)) for update of d skip locked
  ), claimed as (
  update public.ggc_chat_push_deliveries d set status='processing',attempts=d.attempts+1,attempted_at=now()
@@ -272,7 +274,7 @@ begin
  )
  left join public.ggc_group_chat_preferences prefs on prefs.group_id=u.group_id and prefs.player_id=s.player_id
  where u.deleted_at is null and u.created_at>now()-interval '7 days'
-   and (u.kind='announcement' or coalesce(prefs.mute_notifications,false)=false)
+   and (u.kind='announcement' or (coalesce(prefs.mute_notifications,false)=false and (prefs.player_id is null or u.created_at>=prefs.updated_at)))
  on conflict on constraint ggc_push_deliveries_update_id_subscription_id_key do nothing;
  return query
  with picked as (
@@ -281,7 +283,7 @@ begin
   join public.ggc_push_subscriptions s on s.id=d.subscription_id
   left join public.ggc_group_chat_preferences prefs on prefs.group_id=u.group_id and prefs.player_id=s.player_id
   where (d.status='pending' or (d.status='processing' and d.attempted_at<now()-interval '5 minutes'))
-   and (u.kind='announcement' or coalesce(prefs.mute_notifications,false)=false)
+   and (u.kind='announcement' or (coalesce(prefs.mute_notifications,false)=false and (prefs.player_id is null or u.created_at>=prefs.updated_at)))
    and s.enabled
   order by d.id limit greatest(1,least(coalesce(p_limit,100),500)) for update of d skip locked
  ), claimed as (

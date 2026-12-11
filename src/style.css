@@ -1642,3 +1642,18 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
   max-height:calc(min(38dvh,260px) - 46px)!important;
  }
 }
+
+/* Chats unread badges are independent of dismissible Updates notifications. */
+.ggcChatGroupUnreadBadge{
+ background:#48ba68;color:#05210d;border-radius:999px;
+ min-width:24px;height:24px;padding:0 6px;flex:0 0 auto;
+ display:inline-flex;align-items:center;justify-content:center;
+ font-weight:900;font-size:12px;line-height:1;
+}
+.groupList:has(.ggcChatGroupUnreadBadge)>span{min-width:0;flex:1}
+.groupList>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.app>nav .ggcChatUnreadNav{
+ background:#ec333b!important;color:white!important;
+ min-width:19px;height:19px;border-radius:999px;padding:0 4px;
+ font-size:10px;font-weight:900;
+}

@@ -1323,3 +1323,21 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .swindlePayoutRow{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;padding:16px 0;border-bottom:1px solid #dfe7e1;align-items:center}.swindlePayoutRow>div>small,.swindlePayoutRow>div>b{display:block}.swindlePayoutRow small{color:#607066;font-size:.75rem;line-height:1.4}.swindlePayoutRow>b,.swindlePayoutRow>div>b{overflow-wrap:anywhere}.swindlePayoutName{width:100%;text-align:left;color:#14231a;overflow-wrap:anywhere}.swindlePayoutName small{display:block;margin-top:4px}.swindlePayoutActions,.swindlePayoutHistory{grid-column:1/-1;min-width:0}.swindlePayoutActions{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:8px}.swindleMoney label{color:#294c36}.swindleMoney input,.swindleMoney select{background:white;color:#14231a;border-color:#b8c7bc}.swindlePayoutActions button{min-height:44px;font-size:.75rem;margin:0}.swindlePayoutHistory{font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}.swindleMoney .swindleMoneyRow{grid-template-columns:minmax(0,1fr) auto auto}@media(max-width:500px){.swindlePayoutRow{grid-template-columns:repeat(3,minmax(0,1fr))}.swindlePayoutName{grid-column:1/-1}.swindlePayoutActions{grid-template-columns:1fr 1fr}.swindlePayoutActions label{grid-column:1/-1;margin:0}.swindleMoneyGrid strong{font-size:1.05rem}}
 
 .swindleMoney button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Group invite acceptance is separate from account signup and owner/admin role. */
+.memberRow.memberInvitePending{background:#e0e3e1!important;border-color:#bfc7c1!important;color:#233029!important}
+.memberRow.memberInvitePending small,.memberRow.memberInvitePending em{color:#49574e!important}
+.memberControls .memberStatusStack{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:100%}
+.memberControls .memberIdentityBadges{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px}
+.memberControls .memberIdentityBadges em{font-style:normal;font-weight:850;font-size:10px;white-space:normal;text-align:right}
+.memberControls .groupJoinStatus{font-size:10px;font-weight:800;letter-spacing:.015em;color:#3f5546!important;text-align:right}
+.memberControls .groupJoinStatus.pending{color:#647169!important}
+@media(max-width:560px){
+ .memberRow.card{gap:7px}
+ .memberRow.card>span{min-width:0}
+ .memberRow.card>span b{overflow-wrap:anywhere}
+ .memberControls{max-width:58%;gap:5px}
+ .memberControls .memberIdentityBadges{gap:3px}
+ .memberControls .memberIdentityBadges em{font-size:9px}
+ .memberControls .mini{padding:7px 8px!important}
+}

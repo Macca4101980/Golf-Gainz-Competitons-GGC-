@@ -2107,6 +2107,7 @@ function GroupsPage({state,setState,me,setSocId,setTab,setModal,setEditComp,auth
  const mine=state.societies.filter(s=>!hiddenGroups.includes(s.id)&&((s.members||[]).includes(me?.id)||s.ownerId===me?.id||(s.admins||[]).includes(me?.id)));
  const [groupInviteStatus,setGroupInviteStatus]=useState({groupId:null,loaded:false,rows:{}});
  const [chatModeration,setChatModeration]=useState({groupId:null,rows:{}});
+ const[chatExpanded,setChatExpanded]=useState(true);
  const groupDraftKey='ggc-groups-selected';const golferDraftKey='ggc-add-golfer-draft';const[selected,setSelectedRaw]=useState(()=>new URLSearchParams(location.search).get('group')||sessionStorage.getItem(groupDraftKey)||null);const setSelected=v=>{setSelectedRaw(v);if(v)sessionStorage.setItem(groupDraftKey,v);else sessionStorage.removeItem(groupDraftKey)};const[manageMember,setManageMember]=useState(null);const[addingGolfer,setAddingGolfer]=useState(()=>!!sessionStorage.getItem(golferDraftKey));const[newGolfer,setNewGolfer]=useState(()=>{try{return JSON.parse(sessionStorage.getItem(golferDraftKey)||'null')||{name:'',hi:'',email:''}}catch{return{name:'',hi:'',email:''}}});const[groupActionBusy,setGroupActionBusy]=useState(false);const groupActionBusyRef=useRef(false);const[pendingGolfer,setPendingGolfer]=useState(null);useEffect(()=>{if(addingGolfer)sessionStorage.setItem(golferDraftKey,JSON.stringify(newGolfer));else sessionStorage.removeItem(golferDraftKey)},[addingGolfer,newGolfer]);const s=state.societies.find(x=>x.id===selected);
  const canSeeInvitations=!!s&&((s.ownerId===me?.id)||(s.admins||[]).includes(me?.id));
  const invitationRefreshKey=s?.updatedAt||'';
@@ -2165,7 +2166,12 @@ function GroupsPage({state,setState,me,setSocId,setTab,setModal,setEditComp,auth
    {admin&&<button className="ggcChatGroupIcon" aria-label="Group settings" title="Group settings" onClick={()=>{setSocId(s.id);localStorage.setItem('ggc-society',s.id);sessionStorage.setItem(`ggc-settings-section-${s.id}`,'group');setTab('admin')}}><Settings/></button>}
    <button className="ggcChatGroupIcon" aria-label={`Invite golfers to ${s.name}`} title="Invite golfers" onClick={()=>{setSocId(s.id);localStorage.setItem('ggc-society',s.id);setModal('share')}}><Share2/></button>
   </div>
- </div>{!hasOwner&&<div className="card ownerless"><b>THIS GROUP HAS NO OWNER</b><p className="muted">This can happen with an old or legacy Group. Any current member can take ownership.</p><button className="primary" onClick={()=>claimOwner(s)}>TAKE OWNERSHIP</button></div>}<GroupChat key={s.id} group={s} me={me} client={supabase} memberCount={members.length} isAdmin={admin}/>
+ </div>{!hasOwner&&<div className="card ownerless"><b>THIS GROUP HAS NO OWNER</b><p className="muted">This can happen with an old or legacy Group. Any current member can take ownership.</p><button className="primary" onClick={()=>claimOwner(s)}>TAKE OWNERSHIP</button></div>}<section className={`ggcChatAccordion ${chatExpanded?'expanded':'collapsed'}`} aria-label="Group chat section">
+ <button type="button" className="ggcChatAccordionToggle" aria-expanded={chatExpanded} aria-controls="ggc-group-chat-content" onClick={()=>setChatExpanded(v=>!v)}>
+  <MessageCircle/><span>GROUP CHAT</span><ChevronRight className="ggcChatAccordionChevron"/>
+ </button>
+ {chatExpanded&&<div className="ggcChatAccordionContent" id="ggc-group-chat-content"><GroupChat key={s.id} group={s} me={me} client={supabase} memberCount={members.length} isAdmin={admin}/></div>}
+ </section>
  <details className="ggcGroupMemberAccordion">
  <summary><Users/><span>MEMBERS &amp; PERMISSIONS ({members.length})</span></summary>
  <div className="ggcAccordionBody"><p className="ggcAccordionHelp">Owner can mute admins and members. Admins can mute members only.</p>

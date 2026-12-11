@@ -147,3 +147,17 @@ test('initial chat scroll waits until Safari paints and respects user touch',()=
  assert.match(ui,/if\(!cancelled&&!userInteracted\.current\)scrollToLatest\(\)/);
  assert.match(ui,/first\.current=false/);
 });
+
+test('Group Chat is a default-open accordion with independent mobile scrolling',()=>{
+ const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(main,/\[chatExpanded,setChatExpanded\]=useState\(true\)/);
+ assert.match(main,/className="ggcChatAccordionToggle"/);
+ assert.match(main,/aria-expanded=\{chatExpanded\}/);
+ assert.match(main,/setChatExpanded\(v=>!v\)/);
+ assert.match(main,/chatExpanded&&<div className="ggcChatAccordionContent"/);
+ assert.match(css,/\.ggcChatScreen>\.ggcChatAccordion\{/);
+ assert.match(css,/\.ggcChatAccordionContent\{/);
+ assert.match(css,/\.ggcChatScreen \.ggcChatAccordionContent>\.ggcGroupChat\{/);
+ assert.match(css,/\.ggcChatScreen>\.ggcChatAccordion\.collapsed\{flex:0 0 auto\}/);
+});

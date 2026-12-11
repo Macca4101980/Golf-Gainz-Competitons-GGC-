@@ -130,10 +130,20 @@ test('chat opens at latest messages after render, without hijacking history scro
  const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
  assert.match(ui,/useLayoutEffect\(\(\)=>\{/);
- assert.match(ui,/if\(first\.current\)\{first\.current=false;scrollToLatest\(\);return\}/);
+ assert.match(ui,/if\(loading\|\|!first\.current\)return/);
  assert.match(ui,/if\(nearBottom\.current\)scrollToLatest\(\)/);
  assert.match(ui,/onScroll=\{trackChatScroll\}/);
  assert.match(ui,/ggcChatJumpLatest/);
  assert.match(ui,/Jump to latest messages/);
  assert.match(css,/\.ggcChatJumpLatest\{/);
+});
+
+test('initial chat scroll waits until Safari paints and respects user touch',()=>{
+ const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ assert.match(ui,/const settle1=setTimeout\(align,100\)/);
+ assert.match(ui,/const settle2=setTimeout\(align,320\)/);
+ assert.match(ui,/requestAnimationFrame\(\(\)=>\{align\(\);requestAnimationFrame\(align\)\}\)/);
+ assert.match(ui,/userInteracted\.current=true/);
+ assert.match(ui,/if\(!cancelled&&!userInteracted\.current\)scrollToLatest\(\)/);
+ assert.match(ui,/first\.current=false/);
 });

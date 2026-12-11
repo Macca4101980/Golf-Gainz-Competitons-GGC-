@@ -39,3 +39,16 @@ export function useChatUnread(client,enabled,accountId){
  useEffect(()=>{if(ready)void applyChatAppBadge(total)},[ready,total]);
  return{total,byGroup,refresh,ready};
 }
+
+export async function closeReadChatNotifications(groupId,nav=globalThis.navigator){
+ if(!groupId||!nav?.serviceWorker)return;
+ try{
+  const registration=await nav.serviceWorker.getRegistration();
+  const notifications=await registration?.getNotifications();
+  for(const notice of notifications||[]){
+   if(!String(notice.tag||'').startsWith('ggc-chat-'))continue;
+   const url=new URL(notice.data?.url||'', 'https://golfgainzcomps.co.uk');
+   if(url.searchParams.get('group')===groupId)notice.close();
+  }
+ }catch{/* Notification Center availability varies by platform */}
+}

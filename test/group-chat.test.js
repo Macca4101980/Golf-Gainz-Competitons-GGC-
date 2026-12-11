@@ -161,3 +161,16 @@ test('Group Chat is a default-open accordion with independent mobile scrolling',
  assert.match(css,/\.ggcChatScreen \.ggcChatAccordionContent>\.ggcGroupChat\{/);
  assert.match(css,/\.ggcChatScreen>\.ggcChatAccordion\.collapsed\{flex:0 0 auto\}/);
 });
+
+test('collapsed Chat lets expanded members fill all remaining height without iOS letterbox',()=>{
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ const rule=css.slice(css.lastIndexOf('/* When Chat is folded away'));
+ assert.match(rule,/\.ggcChatScreen:has\(>\.ggcChatAccordion\.collapsed\)>\.ggcGroupMemberAccordion\[open\]\s*\{/);
+ assert.match(rule,/flex:1 1 auto!important/);
+ assert.match(rule,/max-height:none!important/);
+ assert.match(rule,/\.ggcGroupMemberAccordion\[open\]>\.ggcAccordionBody\s*\{/);
+ assert.match(rule,/position:absolute!important/);
+ assert.match(rule,/top:46px;right:0;bottom:0;left:0/);
+ assert.match(rule,/overflow-y:auto!important/);
+ assert.doesNotMatch(rule,/(?:^|[;{])\s*height:0!important/);
+});

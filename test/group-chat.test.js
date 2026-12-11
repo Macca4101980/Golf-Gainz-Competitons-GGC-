@@ -125,3 +125,15 @@ test('iOS member panel never uses a zero-height flex slot',()=>{
  assert.match(section,/max-height:calc\(min\(43dvh,390px\) - 48px\)!important/);
  assert.doesNotMatch(section,/(?:^|[;{])\s*height:0!important/);
 });
+
+test('chat opens at latest messages after render, without hijacking history scroll',()=>{
+ const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(ui,/useLayoutEffect\(\(\)=>\{/);
+ assert.match(ui,/if\(first\.current\)\{first\.current=false;scrollToLatest\(\);return\}/);
+ assert.match(ui,/if\(nearBottom\.current\)scrollToLatest\(\)/);
+ assert.match(ui,/onScroll=\{trackChatScroll\}/);
+ assert.match(ui,/ggcChatJumpLatest/);
+ assert.match(ui,/Jump to latest messages/);
+ assert.match(css,/\.ggcChatJumpLatest\{/);
+});

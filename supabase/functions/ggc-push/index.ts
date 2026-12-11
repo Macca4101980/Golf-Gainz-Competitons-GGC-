@@ -40,5 +40,21 @@ Deno.serve(async req=>{
    await admin.rpc('ggc_finish_push_delivery',{p_delivery_id:item.delivery_id,p_success:false,p_disable_subscription:disable,p_error:String((cause as Error)?.message||cause)});failed++;
   }
  }
- return json({ok:true,scheduled,published,delivered,failed});
+ // Chat messages use an independent push queue. Muting a Group suppresses these
+ // ordinary chat alerts but does not suppress existing admin announcements.
+ const{data:chatDeliveries,error:chatClaimError}=await admin.rpc('ggc_claim_chat_push_deliveries',{p_limit:100});
+ if(chatClaimError)return json({error:'Could not claim chat notifications',published,delivered,failed},500);
+ let chatDelivered=0,chatFailed=0;
+ for(const item of chatDeliveries||[]){
+  try{
+   await webpush.sendNotification(item.subscription,JSON.stringify({title:item.title,body:item.body,url:item.url,tag:'ggc-chat-'+item.message_id,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png'}),{TTL:86400,urgency:'normal'});
+   await admin.rpc('ggc_finish_chat_push_delivery',{p_delivery_id:item.delivery_id,p_success:true,p_disable_subscription:false,p_error:null});
+   chatDelivered++;
+  }catch(cause){
+   const status=Number((cause as {statusCode?:number})?.statusCode||0),disable=status===404||status===410;
+   await admin.rpc('ggc_finish_chat_push_delivery',{p_delivery_id:item.delivery_id,p_success:false,p_disable_subscription:disable,p_error:String((cause as Error)?.message||cause)});
+   chatFailed++;
+  }
+ }
+ return json({ok:true,scheduled,published,delivered,failed,chatDelivered,chatFailed});
 });

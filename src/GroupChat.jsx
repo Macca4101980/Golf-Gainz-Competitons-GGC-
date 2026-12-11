@@ -130,9 +130,11 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
   const{error}=await client.rpc('ggc_group_chat_delete_message',{p_message_id:item.id});
   if(error){setError(chatMessageError(error));return}await refresh();
  };
- const startSwipe=(e,item)=>{const t=e.touches[0];swipe.current={id:item.id,x:t.clientX,y:t.clientY}};
- const endSwipe=(e,item)=>{const p=swipe.current,t=e.changedTouches[0];swipe.current=null;if(p?.id!==item.id||!t)return;
-  const dx=t.clientX-p.x,dy=t.clientY-p.y;if(dx>65&&Math.abs(dx)>Math.abs(dy)*1.5)setReply(item);
+ const clearHold=()=>{if(holdTimer.current){clearTimeout(holdTimer.current);holdTimer.current=null}};
+ const startSwipe=(e,item)=>{const t=e.touches[0];swipe.current={id:item.id,x:t.clientX,y:t.clientY};clearHold();holdTimer.current=setTimeout(()=>{setMessageMenu(item.id);holdTimer.current=null},450)};
+ const moveTouch=e=>{if(!swipe.current)return;const t=e.touches[0];if(Math.abs(t.clientX-swipe.current.x)>12||Math.abs(t.clientY-swipe.current.y)>12)clearHold()};
+ const endSwipe=(e,item)=>{clearHold();const p=swipe.current,t=e.changedTouches[0];swipe.current=null;if(p?.id!==item.id||!t)return;
+  const dx=t.clientX-p.x,dy=t.clientY-p.y;if(dx>65&&Math.abs(dx)>Math.abs(dy)*1.5){setReply(item);setMessageMenu(null)}
  };
  return <section className="ggcGroupChat" aria-label="Group chat">
   <div className="ggcChatTop"><div className="ggcChatLogo">GGC</div><span><b>{group?.name} Chat</b><small>{memberCount} members</small></span>

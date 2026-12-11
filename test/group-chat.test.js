@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import{canModerateGroupChat,chatMuteDurationLabel,chatMessageError}from'../src/groupChatModel.js';
+
+const group={ownerId:'owner',admins:['admin','admin2']};
+test('Owner can mute admins and members but never themselves',()=>{
+ assert.equal(canModerateGroupChat(true,group,'owner','admin'),true);
+ assert.equal(canModerateGroupChat(true,group,'owner','member'),true);
+ assert.equal(canModerateGroupChat(true,group,'owner','owner'),false);
+});
+test('Admin can mute member but not owner or other admins',()=>{
+ assert.equal(canModerateGroupChat(true,group,'admin','member'),true);
+ assert.equal(canModerateGroupChat(true,group,'admin','owner'),false);
+ assert.equal(canModerateGroupChat(true,group,'admin','admin2'),false);
+ assert.equal(canModerateGroupChat(true,group,'admin','admin'),false);
+ assert.equal(canModerateGroupChat(false,group,'member','admin'),false);
+});
+test('Mute durations and rejected messages are clear',()=>{
+ assert.equal(chatMuteDurationLabel(480),'8 hours');
+ assert.match(chatMessageError(Error('GGC_CHAT_MEMBER_MUTED')),/muted/i);
+});
+test('Chat UI has reply, live poll voting, admin announcement, mute and closeable composer',()=>{
+ const ui=fs.readFileSync(new URL('../src/GroupChat.jsx',import.meta.url),'utf8');
+ const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ for(const token of ['ggc_group_chat_send','ggc_group_chat_feed','ggc_group_chat_set_notifications','ggc_group_chat_publish_poll','ggc_vote_group_poll','ggc_create_group_update','ggc_group_chat_mark_read'])assert.ok(ui.includes(token),token);
+ assert.match(ui,/p_reply_to:reply\?\.id/);
+ assert.match(main,/ggcGroupMemberAccordion/);
+ assert.match(main,/ggc_group_chat_mute_member/);
+ assert.match(main,/GroupChat key=\{s\.id\}/);
+});
+test('Database SQL separates chat notification mutes from announcement push delivery',()=>{
+ const sql=fs.readFileSync(new URL('../supabase/migrations/20261211160500_group_chat_reply_mute_polls.sql',import.meta.url),'utf8');
+ assert.match(sql,/u\.kind='announcement' or coalesce\(prefs\.mute_notifications,false\)=false/);
+ assert.match(sql,/target_role='owner'/);
+ assert.match(sql,/actor_role='admin' and target_role<>'member'/);
+ assert.match(sql,/private\.ggc_updates_group_member\(p_group_id\)/);
+ assert.match(sql,/revoke all on public\.ggc_group_chat_messages from public,anon,authenticated/);
+ assert.match(sql,/p_reply_to is not null/);
+});

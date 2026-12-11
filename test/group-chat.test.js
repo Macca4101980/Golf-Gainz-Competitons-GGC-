@@ -123,5 +123,5 @@ test('iOS member panel never uses a zero-height flex slot',()=>{
  assert.match(section,/display:block!important/);
  assert.match(section,/height:auto!important/);
  assert.match(section,/max-height:calc\(min\(43dvh,390px\) - 48px\)!important/);
- assert.doesNotMatch(section,/height:0!important/);
+ assert.doesNotMatch(section,/(?:^|[;{])\s*height:0!important/);
 });

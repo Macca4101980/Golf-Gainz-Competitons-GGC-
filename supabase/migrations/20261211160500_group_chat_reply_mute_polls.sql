@@ -48,7 +48,7 @@ begin
         m.reply_to,coalesce(rp.data->>'name','Golfer'),
         case when reply.id is null then null when reply.deleted_at is not null then 'Message deleted' else left(reply.body,180) end,
         m.created_at
- from (select * from public.ggc_group_chat_messages where group_id=p_group_id order by created_at desc,id desc limit greatest(1,least(coalesce(p_limit,100),150))) m
+ from (select msg.* from public.ggc_group_chat_messages msg where msg.group_id=p_group_id order by msg.created_at desc,msg.id desc limit greatest(1,least(coalesce(p_limit,100),150))) m
  left join public.ggc_records p on p.kind='players' and p.record_id=m.sender_player_id and not p.deleted
  left join public.ggc_group_chat_messages reply on reply.id=m.reply_to and reply.group_id=m.group_id
  left join public.ggc_records rp on rp.kind='players' and rp.record_id=reply.sender_player_id and not rp.deleted

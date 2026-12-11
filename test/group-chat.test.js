@@ -116,3 +116,12 @@ test('expanded roster scrolls independently and chat mute sits inside Manage',()
  assert.match(css,/overflow-y:auto!important/);
  assert.match(css,/-webkit-overflow-scrolling:touch/);
 });
+
+test('iOS member panel never uses a zero-height flex slot',()=>{
+ const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ const section=css.slice(css.lastIndexOf('/* Member roster: native <details>'));
+ assert.match(section,/display:block!important/);
+ assert.match(section,/height:auto!important/);
+ assert.match(section,/max-height:calc\(min\(43dvh,390px\) - 48px\)!important/);
+ assert.doesNotMatch(section,/height:0!important/);
+});

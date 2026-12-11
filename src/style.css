@@ -1589,3 +1589,12 @@ body.ggcChatKeyboardOpen .ggcChatScreen .ggcChatComposerWrap{
 .ggcChatLongPressMenu>button svg{width:16px;height:16px}
 .ggcChatReactions{display:flex;justify-content:space-between;gap:3px}
 .ggcChatReactions button{border:0;background:transparent;font-size:21px;padding:2px}
+
+/* iPhone input zoom prevention also applies to polls and additional choices. */
+.ggcChatScreen .ggcChatSheet input:not([type="checkbox"]),
+.ggcChatScreen .ggcChatSheet textarea,
+.ggcChatScreen .ggcPollAddChoice input,
+.updatesFeed .ggcPollAddChoice input{
+ font-size:16px!important;
+ -webkit-text-size-adjust:100%;
+}

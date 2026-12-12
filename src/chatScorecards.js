@@ -2,7 +2,7 @@ import { publicVisibility } from './resultVisibility.js';
 import { maskLeaderboardCard, maskLeaderboardCompetition } from './leaderboardVisibility.js';
 import { buildRoundTotals } from './roundTotals.js';
 import { GROUP_FORMAT_RULES, groupScore } from './groupScoring.js';
-import { isEnteredHoleScore } from './scoreInput.js';
+import { displayHoleScore, isEnteredHoleScore } from './scoreInput.js';
 
 // These are read-only timeline entries, derived from saved cards, not chat writes.
 // A retry, reconnect, or another viewer cannot create an extra entry.
@@ -22,6 +22,23 @@ const activeHole = (comp,i) => comp.holesMode === 'front9' ? i < 9 : comp.holesM
 const hasScore = (gross,comp) => (gross || []).some((v,i) => activeHole(comp,i) && isEnteredHoleScore(v));
 const WINDOW = 14 * 86400000;
 const POSTS = 40;
+
+// Keep the release boundary in the projection, not just in the UI. Never
+// pass hidden holes to the chat accordion, including on a partial back nine.
+function visibleHoleRows(comp, through, details, teamGross) {
+ const length = details?.length || 0;
+ return Array.from({length:Math.min(through,length)},(_,i)=>i)
+  .filter(i=>activeHole(comp,i)&&details[i])
+  .map(i=>{
+   const h=details[i];
+   const gross=teamGross ? (isEnteredHoleScore(teamGross[i])?displayHoleScore(teamGross[i]):null)
+     : !h.entered?null:h.noReturn?'N/R':h.gross;
+   const points=comp.format==='modified-stableford'?h.modifiedPoints:comp.format==='waltz'?h.waltzPoints:h.points;
+   return {number:i+1,gross,points:gross==null||teamGross?null:points};
+  });
+}
+const showHolePoints = format => ['stableford','4bbb-stableford','aggregate-stableford','multiplier-stableford','blind-pairs','modified-stableford','waltz','quota'].includes(format)
+ || GROUP_FORMAT_RULES[format]?.mode === 'stableford-combine' || format === 'yellow-ball';
 
 export async function readChatScorecards(client, groupId, now = Date.now()) {
  // The same authenticated record reads and RLS rules as Scoring/Results.
@@ -71,7 +88,7 @@ export function chatScorecardEntries(snapshot, context, groupId) {
   // Do not post even a provisional total before the leaderboard opens.
   if (!vis.visibleThrough) continue;
   const maskedComp = maskLeaderboardCompetition(comp, vis.visibleThrough);
-  let score, name;
+  let score, name, holes;
   try {
   if (card) {
    name = golfers.find(p=>p.id===card.playerId)?.name || 'Golfer';
@@ -90,17 +107,24 @@ export function chatScorecardEntries(snapshot, context, groupId) {
     totalsByComp.set(comp.id,new Map(totals.individuals.map(item=>[item.id,item.scores.at(-1)])));
    }
    const total = totalsByComp.get(comp.id).get(card.playerId);
-   if (total?.entered && total.text!=='—') score = total.text;
+   if (total?.entered && total.text!=='—') {
+    score = total.text;
+    holes = visibleHoleRows(comp,vis.visibleThrough,total.result?.holes);
+   }
   } else {
    const masked = maskedComp.roundGroups?.find(g=>g.id===group.id);
    const result = groupScore(masked,maskedComp,{...context,players:golfers});
    name = group.name || (group.playerIds||[]).map(id=>golfers.find(p=>p.id===id)?.name).filter(Boolean).join(' & ') || 'Team';
-   if (result?.complete) score = result.noReturn?'N/R':result.lowerWins?`${result.net} net`:`${result.points} pts`;
+   if (result?.complete) {
+    score = result.noReturn?'N/R':result.lowerWins?`${result.net} net`:`${result.points} pts`;
+    holes = visibleHoleRows(comp,vis.visibleThrough,result.holes,masked.teamGross);
+   }
   }
   } catch { continue; }
   if (!score) continue;
   seen.add(row.key);
   entries.push({id:row.key,eventType:'scorecard',orderTime:at,created_at:at,title:`${name} · ${score}`,
+   holes, showHolePoints:!!card&&showHolePoints(comp.format),
    body:`${comp.name} · ${vis.provisional?`Provisional (holes ${comp.holesMode==='back9'?10:1}–${Math.min(vis.visibleThrough,comp.holesMode==='front9'?9:18)})`:'Full score'}`});
  }
  return entries;

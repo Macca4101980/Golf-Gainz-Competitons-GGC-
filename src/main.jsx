@@ -2170,7 +2170,7 @@ function GroupsPage({state,setState,me,setSocId,setTab,setModal,setEditComp,auth
  <button type="button" className="ggcChatAccordionToggle" aria-expanded={chatExpanded} aria-controls="ggc-group-chat-content" onClick={()=>setChatExpanded(v=>!v)}>
   <MessageCircle/><span>GROUP CHAT</span><ChevronRight className="ggcChatAccordionChevron"/>
  </button>
- {chatExpanded&&<div className="ggcChatAccordionContent" id="ggc-group-chat-content"><GroupChat key={s.id} group={s} me={me} client={supabase} memberCount={members.length} isAdmin={admin}/></div>}
+ {chatExpanded&&<div className="ggcChatAccordionContent" id="ggc-group-chat-content"><GroupChat key={s.id} group={s} me={me} client={supabase} memberCount={members.length} isAdmin={admin} scoringState={state}/></div>}
  </section>
  <details className="ggcGroupMemberAccordion">
  <summary><Users/><span>MEMBERS &amp; PERMISSIONS ({members.length})</span></summary>

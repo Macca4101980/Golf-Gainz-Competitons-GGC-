@@ -23,6 +23,21 @@ function UpdateComposer({kind,onPost,onClose,busy}){
   <button className="primary" disabled={!valid||busy} onClick={()=>onPost({title:title.trim(),body:body.trim(),options:options.filter(x=>x.trim()).map((x,i)=>({id:String(i+1),label:x.trim()})),closesAt:closes?new Date(closes).toISOString():null,allowMultiple,allowAddOptions})}>{busy?'PUBLISHING…':poll?'POST POLL':'PUBLISH ANNOUNCEMENT'}</button>
  </div>;
 }
+export function ChatScorecardPost({item,groupId}){
+ return <article className="ggcChatAnnouncement ggcChatScorecard">
+  <small><Check/> SCORECARD SUBMITTED · {time(item.created_at)}</small>
+  <b>{item.title}</b><p>{item.body}</p>
+  {!!item.holes?.length&&<details name={'chat-scorecard-'+groupId}>
+   <summary><span>Hole-by-hole score</span><ChevronDown aria-hidden="true"/></summary>
+   <table aria-label={item.title+' hole-by-hole score'}>
+    <thead><tr><th scope="col">Hole</th><th scope="col">Strokes</th>{item.showHolePoints&&<th scope="col">Pts</th>}</tr></thead>
+    <tbody>{item.holes.map(hole=><tr key={hole.number}>
+     <th scope="row">{hole.number}</th><td>{hole.gross??'—'}</td>{item.showHolePoints&&<td>{hole.points??'—'}</td>}
+    </tr>)}</tbody>
+   </table>
+  </details>}
+ </article>;
+}
 export default function GroupChat({group,me,client,memberCount=0,isAdmin=false,scoringState}){
  const groupId=group?.id,actor=me?.id;
  const [scoreSnapshot,setScoreSnapshot]=useState(null);
@@ -207,7 +222,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false,s
    </div>}
    {!loading&&!entries.length&&!systemUpdates.length&&<p className="ggcChatEmpty">No messages yet. Say hello to your Group! ⛳</p>}
    {entries.map(item=>{
-    if(item.eventType==='scorecard')return <article className="ggcChatAnnouncement ggcChatScorecard" key={item.id}><small><Check/> SCORECARD SUBMITTED · {time(item.created_at)}</small><b>{item.title}</b><p>{item.body}</p></article>;
+    if(item.eventType==='scorecard')return <ChatScorecardPost key={item.id} item={item} groupId={groupId}/>;
     if(item.eventType==='announcement')return <article className="ggcChatAnnouncement" key={'u'+item.id}><small><Megaphone/> ANNOUNCEMENT · {item.created_by_name} · {time(item.created_at)}</small><b>{item.title}</b>{item.body&&<p>{item.body}</p>}</article>;
     if(item.eventType==='poll'){
      const extra=pollExtras[item.id]||{},counts=extra.vote_counts||item.vote_counts||{},total=Object.values(counts).reduce((n,v)=>n+Number(v||0),0),myChoices=extra.my_options||[],closed=item.closes_at&&new Date(item.closes_at)<=new Date();

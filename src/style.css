@@ -1430,6 +1430,14 @@ header>div.headerActions{flex-direction:row;align-items:center;gap:12px}
 .ggcChatAnnouncement>small,.ggcChatPoll>small{font-size:10px}
 .ggcChatAnnouncement>b,.ggcChatPoll>b{font-size:13px;line-height:1.3}
 .ggcChatAnnouncement>p{font-size:12px}
+.ggcChatScorecard details{border-top:1px solid #4c8f59;margin-top:3px}
+.ggcChatScorecard summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:4px 0;cursor:pointer;list-style:none;font-weight:700;color:#c9ebcf}
+.ggcChatScorecard summary::-webkit-details-marker{display:none}
+.ggcChatScorecard summary svg{width:16px;height:16px;flex:none}
+.ggcChatScorecard details[open] summary svg{transform:rotate(180deg)}
+.ggcChatScorecard table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.ggcChatScorecard th,.ggcChatScorecard td{padding:5px 2px;border-top:1px solid #386542}
+.ggcChatScorecard thead{color:#b9d8c0}
 .ggcChatPoll>button{padding:8px 9px;border-radius:8px;font-size:12px}
 .ggcChatComposerWrap{position:relative;padding:7px 9px;border-top:1px solid #304537}
 .ggcChatComposer{align-items:center;gap:6px}

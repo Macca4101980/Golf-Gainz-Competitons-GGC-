@@ -54,3 +54,32 @@ test('the chat reader only queries authorized records, with no chat or score wri
  assert.ok(calls.some(a=>a[0]==='eq'&&a[1]==='data->>societyId'&&a[2]===groupId));
  assert.ok(calls.some(a=>a[0]==='in'&&a[1]==='data->>compId'&&a[2][0]===comp.id));
 });
+
+test('hole-by-hole rows do not include an embargoed hole, and expand at release',()=>{
+ const provisional=entries()[0];
+ assert.equal(provisional.showHolePoints,true);
+ assert.deepEqual(provisional.holes.map(h=>h.number),holes.slice(0,15).map(h=>h.n));
+ assert.deepEqual(provisional.holes[0],{number:1,gross:4,points:2});
+ const full=entries(comp,[card],Date.parse(comp.resultsEmbargo.releaseAt))[0];
+ assert.equal(full.id,provisional.id);
+ assert.deepEqual(full.holes.slice(15),[16,17,18].map(number=>({number,gross:3,points:3})));
+});
+
+test('respects nine-hole layouts and distinguishes no-return from missing holes',()=>{
+ const back={...comp,holesMode:'back9'};
+ const [provisional]=entries(back,[{...card,gross:[...Array(9).fill(''),4,0,'',4,4,4,3,3,3]}]);
+ assert.deepEqual(provisional.holes.map(h=>h.number),[10,11,12,13,14,15]);
+ assert.deepEqual(provisional.holes.slice(0,3),[
+  {number:10,gross:4,points:2},{number:11,gross:'N/R',points:0},{number:12,gross:null,points:null}
+ ]);
+ const [front]=entries({...comp,holesMode:'front9'});
+ assert.deepEqual(front.holes.map(h=>h.number),[1,2,3,4,5,6,7,8,9]);
+});
+
+test('shared team card shows only released gross strokes, not individual points',()=>{
+ const c={...comp,format:'scramble',roundGroups:[{id:'t',playerIds:['a','b'],submitted:true,submittedAt,teamGross:[...Array(15).fill(4),3,3,3]}]};
+ const [post]=entries(c,[]);
+ assert.equal(post.showHolePoints,false);
+ assert.equal(post.holes.length,15);
+ assert.deepEqual(post.holes[14],{number:15,gross:4,points:null});
+});

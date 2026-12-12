@@ -3,6 +3,7 @@ import{Bell,BellOff,BarChart3,Check,ChevronDown,CornerUpLeft,Megaphone,Plus,Send
 import{flushPushNotifications}from'./pushNotifications.js';
 import{chatMessageError,canModerateGroupChat}from'./groupChatModel.js';
 import{emitChatReadChanged,closeReadChatNotifications}from'./chatUnread.js';
+import{chatScorecardEntries,readChatScorecards}from'./chatScorecards.js';
 
 const time=x=>x?new Date(x).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
 const shorten=(s,n=100)=>String(s||'').length>n?String(s).slice(0,n)+'…':String(s||'');
@@ -22,8 +23,26 @@ function UpdateComposer({kind,onPost,onClose,busy}){
   <button className="primary" disabled={!valid||busy} onClick={()=>onPost({title:title.trim(),body:body.trim(),options:options.filter(x=>x.trim()).map((x,i)=>({id:String(i+1),label:x.trim()})),closesAt:closes?new Date(closes).toISOString():null,allowMultiple,allowAddOptions})}>{busy?'PUBLISHING…':poll?'POST POLL':'PUBLISH ANNOUNCEMENT'}</button>
  </div>;
 }
-export default function GroupChat({group,me,client,memberCount=0,isAdmin=false}){
+export default function GroupChat({group,me,client,memberCount=0,isAdmin=false,scoringState}){
  const groupId=group?.id,actor=me?.id;
+ const [scoreSnapshot,setScoreSnapshot]=useState(null);
+ useEffect(()=>{
+  setScoreSnapshot(null);
+  if(!client||!groupId||!actor||!scoringState)return;
+  let stopped=false,busy=false;
+  const load=async()=>{
+   if(busy||document.visibilityState==='hidden')return;
+   busy=true;
+   try{const snapshot=await readChatScorecards(client,groupId);if(!stopped)setScoreSnapshot(snapshot)}
+   catch{if(!stopped)setScoreSnapshot(null)}
+   finally{busy=false}
+  };
+  void load();
+  const timer=setInterval(load,30000);
+  document.addEventListener('visibilitychange',load);
+  return()=>{stopped=true;clearInterval(timer);document.removeEventListener('visibilitychange',load)};
+ },[client,groupId,actor,!!scoringState]);
+ const scorePosts=useMemo(()=>chatScorecardEntries(scoreSnapshot,scoringState||{},groupId),[scoreSnapshot,scoringState,groupId]);
  const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[pollExtras,setPollExtras]=useState({}),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
  const[text,setText]=useState(''),[reply,setReply]=useState(null),[mode,setMode]=useState(null),[menu,setMenu]=useState(false),[showEmoji,setShowEmoji]=useState(false),[showSystemUpdates,setShowSystemUpdates]=useState(false),[messageMenu,setMessageMenu]=useState(null),[addingChoice,setAddingChoice]=useState(null),[choiceDraft,setChoiceDraft]=useState('');
  const[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[showJumpToLatest,setShowJumpToLatest]=useState(false);
@@ -94,9 +113,10 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
  },[client,groupId,actor,loading,messages.length]);
  const systemUpdates=useMemo(()=>updates.filter(item=>item.kind==='announcement'&&item.created_by_name==='GGC'),[updates]);
  const entries=useMemo(()=>[
+   ...scorePosts,
    ...messages.map(item=>({...item,eventType:'message',orderTime:item.created_at})),
    ...updates.filter(item=>!(item.kind==='announcement'&&item.created_by_name==='GGC')).map(item=>({...item,eventType:item.kind,orderTime:item.created_at}))
- ].sort((a,b)=>new Date(a.orderTime)-new Date(b.orderTime)||String(a.id).localeCompare(String(b.id))),[messages,updates]);
+ ].sort((a,b)=>new Date(a.orderTime)-new Date(b.orderTime)||String(a.id).localeCompare(String(b.id))),[messages,updates,scorePosts]);
  const scrollToLatest=useCallback((behavior='auto')=>{
   const el=pane.current;if(!el)return;
   if(behavior==='smooth')el.scrollTo({top:el.scrollHeight,behavior:'smooth'});
@@ -187,6 +207,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false})
    </div>}
    {!loading&&!entries.length&&!systemUpdates.length&&<p className="ggcChatEmpty">No messages yet. Say hello to your Group! ⛳</p>}
    {entries.map(item=>{
+    if(item.eventType==='scorecard')return <article className="ggcChatAnnouncement ggcChatScorecard" key={item.id}><small><Check/> SCORECARD SUBMITTED · {time(item.created_at)}</small><b>{item.title}</b><p>{item.body}</p></article>;
     if(item.eventType==='announcement')return <article className="ggcChatAnnouncement" key={'u'+item.id}><small><Megaphone/> ANNOUNCEMENT · {item.created_by_name} · {time(item.created_at)}</small><b>{item.title}</b>{item.body&&<p>{item.body}</p>}</article>;
     if(item.eventType==='poll'){
      const extra=pollExtras[item.id]||{},counts=extra.vote_counts||item.vote_counts||{},total=Object.values(counts).reduce((n,v)=>n+Number(v||0),0),myChoices=extra.my_options||[],closed=item.closes_at&&new Date(item.closes_at)<=new Date();

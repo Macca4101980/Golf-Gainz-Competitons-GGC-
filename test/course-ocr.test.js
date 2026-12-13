@@ -73,3 +73,11 @@ test('low-confidence and disagreeing OCR values stay unresolved',async()=>{
  assert.equal(chooseOcrCell({text:'5',confidence:30},{text:'5',confidence:25},'par',18),'?');
  assert.equal(chooseOcrCell({text:'4',confidence:90},{text:'5',confidence:80},'par',18),'?');
 });
+
+test('scanning a second nine rejects SIs already assigned to the first nine',()=>{
+ const course=draft();
+ assert.throws(()=>applyCourseOcr(course,{teeIndex:0,field:'si',startHole:10,expected:9,text:'1 2 3 4 5 6 7 8 9'}),/Duplicate Stroke Index.*1.*10/);
+ const result=applyCourseOcr(course,{teeIndex:0,field:'si',startHole:10,expected:9,text:'18 17 16 15 14 13 12 11 10'});
+ assert.deepEqual(result.tees[0].holes.slice(9).map(h=>h.si),[18,17,16,15,14,13,12,11,10]);
+ assert.deepEqual(course.tees[0].holes.slice(9).map(h=>h.si),[10,11,12,13,14,15,16,17,18]);
+});

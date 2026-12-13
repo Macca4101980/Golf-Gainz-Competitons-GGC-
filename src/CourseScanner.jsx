@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {parseOcrValues,cleanOcrPixels,cleanOcrReading,findOcrRowBands,moveOcrCorner,hasFrontNineSubtotalRow} from './courseOcr.js';
+import {parseOcrValues,cleanOcrPixels,cleanOcrReading,findOcrRowBands,moveOcrCorner,hasFrontNineSubtotalRow,chooseOcrCell} from './courseOcr.js';
 const names={par:'Pars',si:'Stroke Indexes',yards:'Yardages',rating:'Course Rating',slope:'Slope Rating'};
 export default function CourseScanner({course,onApply,onClose}){
  const [photo,setPhoto]=useState(null),[field,setField]=useState('par'),[teeIndex,setTeeIndex]=useState(0),[start,setStart]=useState(1),[amount,setAmount]=useState(9),[box,setBox]=useState({left:0,top:0,right:100,bottom:100}),[text,setText]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState(''),[applied,setApplied]=useState('');
@@ -36,7 +36,7 @@ export default function CourseScanner({course,onApply,onClose}){
     const raw=await read(original,Math.round(canvas.width*.18));
     const a=cleaned.text.trim(),b=raw.text.trim(),valid=t=>t!==''&&parseOcrValues(t,field,count).invalid.length===0&&parseOcrValues(t,field,count).values.length===1;
     const subtotal=field==='par'&&bands.length===19&&index===9&&/^\d{2}$/.test(b)&&Number(b)>=27&&Number(b)<=54;
-    results.push(subtotal?b:valid(a)&&valid(b)&&a!==b?'?':valid(a)?a:valid(b)?b:'?');
+    results.push(subtotal?b:chooseOcrCell(cleaned,raw,field,count));
    }
    reading=results.join('\n');
   }else{

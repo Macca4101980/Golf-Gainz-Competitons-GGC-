@@ -26,7 +26,7 @@ export function cleanOcrPixels(bytes,width,height){
  // A narrow selected column often includes table borders. Remove long
  // vertical rules too, using the unchanged mask so cleanup is independent.
  const vertical=[];
- for(let x=0;x<width;x++){let run=0,longest=0;for(let y=0;y<height;y++){run=pixels[(y*width+x)*4]===0?run+1:0;longest=Math.max(longest,run)}if(longest>height*.6)vertical.push(x);}
+ for(let x=0;x<width;x++){if(x>width*.2&&x<width*.8)continue;let ink=0;for(let y=0;y<height;y++)if(pixels[(y*width+x)*4]===0)ink++;if(ink>height*.6)vertical.push(x);}
  const rows=[];
  for(let y=0;y<height;y++){let black=0;for(let x=0;x<width;x++)if(pixels[(y*width+x)*4]===0)black++;if(black>width*.7)rows.push(y);}
  for(const y of rows)for(let yy=Math.max(0,y-1);yy<=Math.min(height-1,y+1);yy++)for(let x=0;x<width;x++){const p=(yy*width+x)*4;pixels[p]=pixels[p+1]=pixels[p+2]=255;}
@@ -64,4 +64,10 @@ export function hasFrontNineSubtotalRow(bands,field,expected){
  const gaps=bands.slice(1).map((b,i)=>b.top-bands[i].bottom).filter((_,i)=>i!==9).sort((a,b)=>a-b);
  const normal=gaps[Math.floor(gaps.length/2)];
  return normal>0&&bands[10].top-bands[9].bottom>normal*1.4;
+}
+
+export function chooseOcrCell(cleaned,raw,field,count){
+ const valid=result=>{const parsed=parseOcrValues(result.text.trim(),field,count);return result.confidence>=60&&parsed.values.length===1&&!parsed.invalid.length;};
+ const a=cleaned.text.trim(),b=raw.text.trim(),safeA=valid(cleaned),safeB=valid(raw);
+ return safeA&&safeB&&a!==b?'?':safeA?a:safeB?b:'?';
 }

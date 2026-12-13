@@ -67,3 +67,9 @@ test('vertical line cleanup preserves separated repeated digit stems',()=>{
  for(let row=0;row<10;row++)for(let y=row*20;y<row*20+14;y++)for(let x=18;x<22;x++)pixels[(y*width+x)*4]=pixels[(y*width+x)*4+1]=pixels[(y*width+x)*4+2]=0;
  const clean=cleanOcrPixels(pixels,width,height);assert.equal(clean[(5*width+1)*4],255);assert.equal(clean[(5*width+19)*4],0);
 });
+test('low-confidence and disagreeing OCR values stay unresolved',async()=>{
+ const {chooseOcrCell}=await import('../src/courseOcr.js');
+ assert.equal(chooseOcrCell({text:'4',confidence:96},{text:'5',confidence:0},'par',18),'4');
+ assert.equal(chooseOcrCell({text:'5',confidence:30},{text:'5',confidence:25},'par',18),'?');
+ assert.equal(chooseOcrCell({text:'4',confidence:90},{text:'5',confidence:80},'par',18),'?');
+});

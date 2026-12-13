@@ -106,7 +106,7 @@ export function reconcileOcrGlyphs(primary,alternative,field,glyphCount){
 // independent of the list of remaining Stroke Index values.
 export function isClosedEight(bytes,width,glyph){
  const w=glyph.right-glyph.left+1,h=glyph.bottom-glyph.top+1;
- if(w/h<.45||w/h>1.1)return false;
+ if(w/h<.4||w/h>1.1)return false;
  const seen=new Uint8Array(w*h),holes=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const start=y*w+x;if(seen[start]||bytes[((glyph.top+y)*width+glyph.left+x)*4]<128)continue;

@@ -15,7 +15,7 @@ export function syncMatchplayCompetitionResult(state,competition,{completedAt=ne
  const record=state.leagues[index],series=record.matchplay,fixture=series.fixtures.find(item=>item.id===competition.matchplayFixtureId);
  if(!fixture||!['scheduled','live',...(allowCorrection?['complete']:[])].includes(fixture.status))return state;
  const leg = competition.matchplayLeg || null;
- if (nextKnockoutLeg(series, fixture) !== leg || (leg && competition.holesMode && competition.holesMode !== "18")) return state;
+ if (nextKnockoutLeg(series, fixture) !== leg || (leg && competition.holesMode && competition.holesMode !== (competition.courseSnapshot?.tee?.holes?.length===9?"front9":"18"))) return state;
  let result=null;
  if(['4bbb-match','fourball-match'].includes(competition.format)){
   const pairs=competition.pairs||[];

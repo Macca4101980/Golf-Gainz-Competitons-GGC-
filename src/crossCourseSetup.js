@@ -18,7 +18,7 @@ export function lockCrossCourseSetup({slots, players, courses, allowance}) {
     const length = full ? 18 : 9;
     const holes = snapshot.tee.holes.filter(hole => hole.n >= start && hole.n < start + length)
       .sort((a, b) => a.n - b.n);
-    const ratings = full ? tee : tee.nineHoleRatings?.[holesMode];
+    const ratings = full||tee.holes?.length===9&&holesMode==='front9' ? tee : tee.nineHoleRatings?.[holesMode];
     if (holes.length !== length || !Number.isFinite(ratings?.rating) || !Number.isFinite(ratings?.slope)) {
       throw new Error(`A complete card and published rating and slope are required for ${course.name} · ${teeName} · ${holesMode}.`);
     }

@@ -12,13 +12,14 @@ export function resizeRoundCourses(rounds = [], count, fallback = {}) {
 export function validateRoundCourse(venue) {
   const tee = venue?.courseSnapshot?.tee;
   const holes = tee?.holes;
+  const count=holes?.length===9?9:18;
   if (!venue?.course || !venue?.tee || venue.courseSnapshot?.id !== venue.course || tee?.name !== venue.tee ||
-      !Array.isArray(holes) || holes.length !== 18 ||
-      holes.some(h => !Number.isInteger(h.par) || h.par < 3 || h.par > 6 || !Number.isInteger(h.si) || h.si < 1 || h.si > 18) ||
-      new Set(holes.map(h => h.si)).size !== 18 || new Set(holes.map(h => h.n)).size !== 18 ||
-      holes.some(h => !Number.isInteger(h.n) || h.n < 1 || h.n > 18) ||
+      !Array.isArray(holes) || ![9,18].includes(holes.length) ||
+      holes.some(h => !Number.isInteger(h.par) || h.par < 3 || h.par > 6 || !Number.isInteger(h.si) || h.si < 1 || h.si > count) ||
+      new Set(holes.map(h => h.si)).size !== count || new Set(holes.map(h => h.n)).size !== count ||
+      holes.some(h => !Number.isInteger(h.n) || h.n < 1 || h.n > count) ||
       !(tee.rating > 0) || !(tee.slope >= 55 && tee.slope <= 155))
-    throw Error('Choose a course and tees with a complete 18-hole card, Course Rating and Slope.');
+    throw Error('Choose a course and tees with a complete 9- or 18-hole card, Course Rating and Slope.');
   return venue;
 }
 

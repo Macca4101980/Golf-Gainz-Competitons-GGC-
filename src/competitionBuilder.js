@@ -424,9 +424,9 @@ export function validateBuilderSetup({ template, entrantIds = [], courseId, teeN
   else if (!tee) issues.push({ level: "red", code: "tee-missing", message: "The selected tees are not available for this course." });
   else {
     const holes = Array.isArray(tee.holes) ? tee.holes : [];
-    const complete = holes.length === 18 && holes.every((hole) => Number(hole.par) >= 3 && Number(hole.si) >= 1);
+    const complete = [9,18].includes(holes.length) && holes.every((hole) => Number(hole.par) >= 3 && Number(hole.si) >= 1);
     if (!complete || !(Number(tee.rating) > 0) || !(Number(tee.slope) >= 55))
-      issues.push({ level: "red", code: "tee-incomplete", message: "The selected tee needs a complete 18-hole card, Course Rating and Slope." });
+      issues.push({ level: "red", code: "tee-incomplete", message: "The selected tee needs a complete 9- or 18-hole card, Course Rating and Slope." });
   }
   if (!issues.some((issue) => issue.level === "red"))
     issues.push({ level: "green", code: "ready", message: "Entrants, format, course and tees are ready. GGC will calculate handicaps and fixtures automatically." });

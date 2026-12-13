@@ -75,7 +75,7 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
     const group=projectedComp.roundGroups.find(g=>g.id===team.id),r=groupScore(group,projectedComp,projected);
     if(c.format==='foursomes-match'){const m=sharedBallMatchResult(projectedComp,projected);return {text:matchText(m?(m.teams[0].id===team.id?m.diff:-m.diff):0,m?.played||0),entered:m?.played||0,total:window.indexes.length}}
     const used=window.indexes.filter(i=>entered(group.teamGross?.[i]));
-    const delta=r.lowerWins?used.reduce((n,i)=>n+Number(group.teamGross[i])-holeStrokes(r.teamHandicap,holes[i].si)-holes[i].par,0):r.holes.reduce((n,h,i)=>n+(h?.players||[]).filter(p=>h.counted?.includes(p.id)).reduce((sum,p)=>sum+p.net-holes[i].par,0),0);
+    const delta=r.lowerWins?used.reduce((n,i)=>n+Number(group.teamGross[i])-holeStrokes(r.teamHandicap,holes[i].si,holes.length)-holes[i].par,0):r.holes.reduce((n,h,i)=>n+(h?.players||[]).filter(p=>h.counted?.includes(p.id)).reduce((sum,p)=>sum+p.net-holes[i].par,0),0);
     const enteredPar=used.reduce((n,i)=>n+holes[i].par,0);
     return {text:!r.complete?'—':r.noReturn?'N/R':r.lowerWins?`${delta+enteredPar} net`:`${r.points} pts`,entered:r.complete,total:window.indexes.length};
    }

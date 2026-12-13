@@ -142,7 +142,7 @@ export function createTeamEvent({ template, setup, state, createdBy, now = new D
       courseSnapshot: structuredClone(session.courseSnapshot || courseSnapshot),
       fee: 0,
       days: 21,
-      holesMode: setup.holesMode || "18",
+      holesMode: (session.courseSnapshot || courseSnapshot)?.tee?.holes?.length===9?"front9":(setup.holesMode || "18"),
       starts: createdAt,
       ends,
       entries: [...aIds, ...bIds],
@@ -267,7 +267,7 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
         rebuiltComps.push({
           id: compId, societyId: record.societyId, createdBy: actorId,
           course: record.course, tee: record.tee, courseSnapshot: record.courseSnapshot,
-          fee: 0, days: 21, holesMode: "18", starts: at, ends: new Date(+now + 21 * 86400000).toISOString(),
+          fee: 0, days: 21, holesMode: (venue.courseSnapshot || record.courseSnapshot)?.tee?.holes?.length===9?"front9":"18", starts: at, ends: new Date(+now + 21 * 86400000).toISOString(),
           invites: [], showLiveLeaderboard: true,
           ...previousComp,
           ...structuredClone(venue),

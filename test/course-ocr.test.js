@@ -81,3 +81,14 @@ test('scanning a second nine rejects SIs already assigned to the first nine',()=
  assert.deepEqual(result.tees[0].holes.slice(9).map(h=>h.si),[18,17,16,15,14,13,12,11,10]);
  assert.deepEqual(course.tees[0].holes.slice(9).map(h=>h.si),[10,11,12,13,14,15,16,17,18]);
 });
+
+test('separate glyph readings preserve repeated leading ones and reject weak digits',async()=>{
+ const {chooseOcrDigits,ocrGlyphRects}=await import('../src/courseOcr.js');
+ assert.equal(chooseOcrDigits([{text:'1',confidence:74},{text:'1',confidence:66},{text:'0',confidence:87}],'slope',18),'110');
+ assert.equal(chooseOcrDigits([{text:'1',confidence:99},{text:'0',confidence:90}],'slope',18),'?');
+ assert.equal(chooseOcrDigits([{text:'4',confidence:70}],'par',18),'4');
+ assert.equal(chooseOcrDigits([{text:'4',confidence:45}],'par',18),'?');
+ const width=80,height=50,bytes=new Uint8ClampedArray(width*height*4).fill(255);
+ for(const left of [15,30,45])for(let y=10;y<35;y++)for(let x=left;x<left+8;x++)bytes[(y*width+x)*4]=0;
+ assert.equal(ocrGlyphRects(bytes,width,height).length,3);
+});

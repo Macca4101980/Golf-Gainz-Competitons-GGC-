@@ -1,0 +1,28 @@
+export function teeEntryErrors(tee) {
+ const errors=[];
+ if(!String(tee?.name||'').trim())errors.push('Tee name');
+ if(!(Number(tee?.rating)>0))errors.push('Course Rating');
+ if(!(Number(tee?.slope)>=55&&Number(tee?.slope)<=155))errors.push('Slope (55–155)');
+ const holes=tee?.holes||[];
+ for(let n=1;n<=18;n++){
+  const h=holes.find(h=>Number(h.n)===n);
+  if(!h||!Number.isInteger(Number(h.par))||h.par<3||h.par>6)errors.push(`Hole ${n}: par`);
+  if(!h||!Number.isInteger(Number(h.si))||h.si<1||h.si>18)errors.push(`Hole ${n}: Stroke Index`);
+  else if(holes.some(other=>other!==h&&Number(other.si)===Number(h.si)))errors.push(`Hole ${n}: duplicate SI ${h.si}`);
+  if(h?.yards!==''&&h?.yards!=null&&!(Number(h.yards)>0))errors.push(`Hole ${n}: yardage`);
+ }
+ return errors;
+}
+export function courseEntryErrors(course){
+ const errors=[];
+ if(!String(course?.name||'').trim())errors.push('Course name');
+ if(!course?.tees?.length)errors.push('Add at least one tee');
+ for(const [i,t] of (course?.tees||[]).entries()){
+  errors.push(...teeEntryErrors(t).map(e=>`${t.name||`Tee ${i+1}`}: ${e}`));
+  if(course.tees.some((o,j)=>j!==i&&o.name?.trim().toLowerCase()===t.name?.trim().toLowerCase()))errors.push(`Tee ${i+1}: duplicate tee name`);
+ }
+ return errors;
+}
+// Only manually saved drafts are excluded; historical courses retain their existing behaviour.
+export const courseSelectable=c=>c?.entryStatus!=='draft';
+export function availableStrokeIndexes(holes,index){return Array.from({length:18},(_,i)=>i+1).filter(si=>!holes.some((h,i)=>i!==index&&Number(h.si)===si));}

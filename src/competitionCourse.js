@@ -1,5 +1,5 @@
 export function buildCourseSnapshot(course,teeName){
- if(!course)return null;
+ if(!course||course.entryStatus==='draft')return null;
  const tee=(course.tees||[]).find(t=>t.name===teeName);
  if(!tee||!(tee.holes||[]).length)return null;
  return {

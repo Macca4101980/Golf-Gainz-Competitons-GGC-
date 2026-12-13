@@ -44,7 +44,7 @@ test("group rename is a persisted society field while membership stays RPC-owned
 });
 
 test("field-store saves wait for the record coordinator", () => {
-  assert.match(app, /const count=await appFieldPersist\(s\)/);
+  assert.match(app, /const count=await appFieldPersist\(s,scope\)/);
   assert.match(app, /throw Error\('GGC_RECORD_SYNC_NOT_READY'\)/);
 });
 

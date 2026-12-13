@@ -1,3 +1,4 @@
+import {courseSelectable} from './courseEntry.js';
 import {CourseTeeFields} from './RoundCourseFields.jsx';
 import React, { useState } from "react";
 import { TEAM_SESSION_FORMATS, teamEventSessionDraft } from "./teamEvent.js";
@@ -51,7 +52,7 @@ export default function TeamEventManager({ record, state, onSave }) {
   return <div className="teamEventManager">
     <p className="muted">Choose the golfers for each match. Anyone left out rests that session. Publishing opens its scorecards.</p>
     <fieldset disabled={pending}>
-      <fieldset disabled={venueLocked}><legend>Fixture venue</legend><label>Course<select value={courseId} onChange={e=>{setCourseId(e.target.value);setTeeName('');setSessions(previous=>previous.map(s=>({...s,course:e.target.value,tee:'',courseSnapshot:null})))}}>{state.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Tees<select value={teeName} onChange={e=>{setTeeName(e.target.value);setSessions(previous=>previous.map(s=>({...s,course:courseId,tee:e.target.value,courseSnapshot:null})))}}><option value="">Choose tees</option>{state.courses.find(c=>c.id===courseId)?.tees.map(t=><option key={t.name} value={t.name}>{t.name}</option>)}</select></label></fieldset>
+      <fieldset disabled={venueLocked}><legend>Fixture venue</legend><label>Course<select value={courseId} onChange={e=>{setCourseId(e.target.value);setTeeName('');setSessions(previous=>previous.map(s=>({...s,course:e.target.value,tee:'',courseSnapshot:null})))}}>{state.courses.filter(courseSelectable).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Tees<select value={teeName} onChange={e=>{setTeeName(e.target.value);setSessions(previous=>previous.map(s=>({...s,course:courseId,tee:e.target.value,courseSnapshot:null})))}}><option value="">Choose tees</option>{state.courses.find(c=>c.id===courseId)?.tees.map(t=><option key={t.name} value={t.name}>{t.name}</option>)}</select></label></fieldset>
       {names.map((name, index) => <label key={index}>Side {sideKeys[index]} name
         <input value={name} onChange={event => setNames(previous => previous.map((value, i) => i === index ? event.target.value : value))} />
       </label>)}

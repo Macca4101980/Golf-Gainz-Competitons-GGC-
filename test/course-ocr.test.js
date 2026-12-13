@@ -61,3 +61,9 @@ test('subtotal row layout requires exactly nineteen rows and a distinct half-car
  assert(hasFrontNineSubtotalRow(bands,'par',18));assert(!hasFrontNineSubtotalRow(bands,'si',18));assert(!hasFrontNineSubtotalRow(bands,'par',9));assert(!hasFrontNineSubtotalRow(bands.slice(0,18),'par',18));
  assert(!hasFrontNineSubtotalRow(Array.from({length:19},(_,i)=>({top:i*40,bottom:i*40+15})),'par',18));
 });
+test('vertical line cleanup preserves separated repeated digit stems',()=>{
+ const width=40,height=200,pixels=new Uint8ClampedArray(width*height*4).fill(255);
+ for(let y=0;y<height;y++)for(let x=1;x<3;x++)pixels[(y*width+x)*4]=pixels[(y*width+x)*4+1]=pixels[(y*width+x)*4+2]=0;
+ for(let row=0;row<10;row++)for(let y=row*20;y<row*20+14;y++)for(let x=18;x<22;x++)pixels[(y*width+x)*4]=pixels[(y*width+x)*4+1]=pixels[(y*width+x)*4+2]=0;
+ const clean=cleanOcrPixels(pixels,width,height);assert.equal(clean[(5*width+1)*4],255);assert.equal(clean[(5*width+19)*4],0);
+});

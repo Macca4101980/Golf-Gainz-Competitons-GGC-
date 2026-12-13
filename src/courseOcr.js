@@ -26,7 +26,7 @@ export function cleanOcrPixels(bytes,width,height){
  // A narrow selected column often includes table borders. Remove long
  // vertical rules too, using the unchanged mask so cleanup is independent.
  const vertical=[];
- for(let x=0;x<width;x++){let black=0;for(let y=0;y<height;y++)if(pixels[(y*width+x)*4]===0)black++;if(black>height*.6)vertical.push(x);}
+ for(let x=0;x<width;x++){let run=0,longest=0;for(let y=0;y<height;y++){run=pixels[(y*width+x)*4]===0?run+1:0;longest=Math.max(longest,run)}if(longest>height*.6)vertical.push(x);}
  const rows=[];
  for(let y=0;y<height;y++){let black=0;for(let x=0;x<width;x++)if(pixels[(y*width+x)*4]===0)black++;if(black>width*.7)rows.push(y);}
  for(const y of rows)for(let yy=Math.max(0,y-1);yy<=Math.min(height-1,y+1);yy++)for(let x=0;x<width;x++){const p=(yy*width+x)*4;pixels[p]=pixels[p+1]=pixels[p+2]=255;}

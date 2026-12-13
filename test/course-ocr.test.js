@@ -100,3 +100,12 @@ test('SI glyph reconciliation recovers a printed leading digit without guessing 
  assert.equal(recoverNarrowOne({left:0,right:25,top:0,bottom:37,ink:366},{text:'',confidence:0}).text,'');
  assert.equal(recoverNarrowOne({left:0,right:12,top:0,bottom:37,ink:366},{text:'7',confidence:90}).text,'7');
 });
+
+test('eight recognition uses two enclosed image counters and rejects zero',async()=>{
+ const {isClosedEight}=await import('../src/courseOcr.js');const width=20,height=40,bytes=new Uint8ClampedArray(width*height*4).fill(255);
+ const ink=(x,y)=>{bytes[(y*width+x)*4]=0};
+ for(let y=2;y<38;y++)for(let x=2;x<18;x++)if(x<5||x>14||y<5||y>34||y>=18&&y<=21)ink(x,y);
+ const glyph={left:2,right:17,top:2,bottom:37};assert(isClosedEight(bytes,width,glyph));
+ for(let y=18;y<=21;y++)for(let x=5;x<=14;x++)bytes[(y*width+x)*4]=255;
+ assert(!isClosedEight(bytes,width,glyph));
+});

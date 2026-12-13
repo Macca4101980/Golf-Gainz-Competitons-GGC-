@@ -1,2 +1,4 @@
 
 .courseAddImage{display:block;padding:14px;border-radius:12px;color:#102213;font-weight:800}.courseAddImage input{display:block;margin-top:8px}.courseEditor progress{width:100%;accent-color:#70e64b}
+
+.courseEntryRoutes{display:grid;gap:12px;margin:16px 0}.courseEntryRoutes button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;padding:14px;gap:6px}.courseEntryRoutes button span{font-size:14px;font-weight:400;line-height:1.4}.courseEntryRoutes .secondary{border:2px solid #70e64b;color:#fff}

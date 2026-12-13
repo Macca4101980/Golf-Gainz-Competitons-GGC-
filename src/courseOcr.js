@@ -81,8 +81,40 @@ export function ocrGlyphRects(bytes,width,height,band={top:0,bottom:height}){
  return groups.map(g=>{let top=band.bottom,bottom=band.top,ink=0;for(let y=band.top;y<band.bottom;y++)for(let x=g.left;x<=g.right;x++)if(bytes[(y*width+x)*4]<128){top=Math.min(top,y);bottom=Math.max(bottom,y);ink++}return {...g,top,bottom,ink}}).filter(g=>g.ink>=6&&g.right-g.left>=1&&g.bottom-g.top>=2);
 }
 export function chooseOcrDigits(results,field,count){
- results=results.map(r=>({...r,text:r.text.trim().replace(/^[Il]$/,'1')}));
+ results=results.map(r=>({...r,text:r.text.trim().replace(/^[Il]$/,'1').replace(/^B$/,'8')}));
  if(!results.length||results.length>4||results.some(r=>r.confidence<60||!/^\d$/.test(r.text.trim())))return '?';
  const text=results.map(r=>r.text.trim()).join(''),parsed=parseOcrValues(text,field,count);
  return parsed.values.length===1&&!parsed.invalid.length?text:'?';
+}
+
+// Numeric font 1s can be rejected as letters by OCR. Accept only a narrow,
+// dense vertical glyph, and never override a confident different digit.
+export function recoverNarrowOne(glyph,reading){
+ const text=reading.text.trim(),width=glyph.right-glyph.left+1,height=glyph.bottom-glyph.top+1;
+ if(reading.confidence>=60&&/^\d$/.test(text)&&text!=='1')return reading;
+ return width/height<=.4&&glyph.ink/(width*height)>=.65?{...reading,text:'1',confidence:Math.max(80,reading.confidence)}:reading;
+}
+export function reconcileOcrGlyphs(primary,alternative,field,glyphCount){
+ if(alternative==='?')return primary;if(primary==='?'||primary===alternative)return alternative;
+ // Recognition of every printed glyph can recover a dropped leading 1;
+ // do not derive a value from which SIs happen to be unused.
+ if(field==='si'&&alternative.length===glyphCount&&primary.length<glyphCount&&alternative.endsWith(primary))return alternative;
+ return '?';
+}
+
+// A printed 8 has two enclosed counters. This is an image-shape check,
+// independent of the list of remaining Stroke Index values.
+export function isClosedEight(bytes,width,glyph,threshold=128){
+ const w=glyph.right-glyph.left+1,h=glyph.bottom-glyph.top+1;
+ if(w/h<.4||w/h>1.1)return false;
+ const seen=new Uint8Array(w*h),holes=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const start=y*w+x;if(seen[start]||bytes[((glyph.top+y)*width+glyph.left+x)*4]<threshold)continue;
+  const stack=[start];seen[start]=1;let touches=false,size=0,totalY=0;
+  while(stack.length){const pos=stack.pop(),cx=pos%w,cy=Math.floor(pos/w);size++;totalY+=cy;if(cx===0||cx===w-1||cy===0||cy===h-1)touches=true;
+   for(const [nx,ny] of [[cx-1,cy],[cx+1,cy],[cx,cy-1],[cx,cy+1]])if(nx>=0&&nx<w&&ny>=0&&ny<h){const n=ny*w+nx;if(!seen[n]&&bytes[((glyph.top+ny)*width+glyph.left+nx)*4]>=threshold){seen[n]=1;stack.push(n)}}
+  }
+  if(!touches&&size>=Math.max(3,w*h*.015))holes.push(totalY/size);
+ }
+ holes.sort((a,b)=>a-b);return holes.length===2&&holes[0]<h*.55&&holes[1]>h*.45&&holes[1]-holes[0]>h*.2;
 }

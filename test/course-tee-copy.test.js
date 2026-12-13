@@ -26,3 +26,5 @@ test('units and explicit distance completion survive validation and course snaps
  assert.deepEqual(courseEntryErrors(course),[]);const snap=buildCourseSnapshot(course,'White');assert.equal(snap.distanceUnit,'metres');assert.equal(snap.tee.holes[0].yards,400);assert.equal(competitionCourse({courseSnapshot:snap,tee:'White'},{courses:[]}).course.distanceUnit,'metres');
  course.tees[0].holes[4].yards='';assert(courseEntryErrors(course).some(e=>e.includes('Hole 5: distance (metres)')));course.distancesRequired=false;assert.deepEqual(courseEntryErrors(course),[]);
 });
+
+test('adding a fresh tee to a completed course never makes its default pars a copy source',()=>{const c=fixture();c.entryStatus='complete';c.tees[1].parsConfirmed=false;assert.equal(canCopyTeeColumn(c,1,'par'),false);delete c.tees[1].parsConfirmed;assert.equal(canCopyTeeColumn(c,1,'par'),true);});

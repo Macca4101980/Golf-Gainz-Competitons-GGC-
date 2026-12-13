@@ -57,6 +57,15 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
       const binary=chooseOcrDigits(digitReadings,field,count),grayscale=chooseOcrDigits(rawDigits,field,count);const alternative=binary==='?'?grayscale:grayscale==='?'||binary===grayscale?binary:'?';chosen=reconcileOcrGlyphs(chosen,alternative,field,glyphs.length);
      }
     }
+    if(field==='yards'&&chosen==='?'&&legacyRef.current){
+     const candidates=[];await legacyRef.current.setParameters({tessedit_pageseg_mode:7,tessedit_char_whitelist:'0123456789'});
+     for(const threshold of [null,130,150]){
+      cellCtx.fillStyle='#fff';cellCtx.fillRect(0,0,cell.width,cell.height);cellCtx.drawImage(original,left,top,glyphWidth,glyphHeight,20,20,glyphWidth*factor,64);
+      if(threshold){const sample=cellCtx.getImageData(0,0,cell.width,cell.height);for(let p=0;p<sample.data.length;p+=4){const v=(sample.data[p]+sample.data[p+1]+sample.data[p+2])/3>threshold?255:0;sample.data[p]=sample.data[p+1]=sample.data[p+2]=v;}cellCtx.putImageData(sample,0,0);}
+      const {data}=await legacyRef.current.recognize(cell);if(data.confidence>=60&&/^\d{2,3}$/.test(data.text.trim())&&valid(data.text.trim()))candidates.push(data.text.trim());
+     }
+     if(candidates.length>=2&&new Set(candidates).size===1)chosen=candidates[0];
+    }
     results.push(chosen);
    }
    reading=results.join('\n');

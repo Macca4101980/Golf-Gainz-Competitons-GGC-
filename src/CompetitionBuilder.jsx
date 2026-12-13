@@ -1,3 +1,4 @@
+import {courseSelectable} from './courseEntry.js';
 import SwindleRulesFields from './SwindleRulesFields.jsx';
 import {ROLLUP_DEFAULTS,validateSwindleRules} from './swindleRules.js';
 import {FORMAT_RULES} from './scoring.js';
@@ -424,7 +425,7 @@ export default function CompetitionBuilder({
           <p className="builderEyebrow">COURSE & TEES</p><h2>Choose where you’re playing</h2><button type="button" className="secondary" onClick={() => setInfoId(template.id)}><Info /> FORMAT & COMPETITION RULES</button>
           <p className="muted">GGC saves a complete copy of the course and tee with the competition so later library changes cannot alter scoring.</p>
           {multiVenue ? <RoundCourseFields courses={state.courses || []} value={roundCourses} onChange={setRoundCourses} templateId={template.id} fixedCount={template.family === 'team-event'} labels={sessionLabels} /> : <>
-          <label>Golf course<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setTeeName(""); }}><option value="">Choose a course</option>{(state.courses || []).map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
+          <label>Golf course<select value={courseId} onChange={(event) => { setCourseId(event.target.value); setTeeName(""); }}><option value="">Choose a course</option>{(state.courses || []).filter(courseSelectable).map((course) => <option value={course.id} key={course.id}>{course.name}</option>)}</select></label>
           <label>Tees<select value={teeName} onChange={(event) => setTeeName(event.target.value)} disabled={!selectedCourse}><option value="">Choose tees</option>{(selectedCourse?.tees || []).map((tee) => <option value={tee.name} key={tee.id || tee.name}>{tee.name}{tee.rating ? ` · CR ${tee.rating} / ${tee.slope}` : ""}</option>)}</select></label>
           </>}
           {venueIssue && <p role="alert">{venueIssue}</p>}

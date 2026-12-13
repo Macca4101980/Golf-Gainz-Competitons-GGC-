@@ -1,3 +1,4 @@
+import {courseSelectable} from './courseEntry.js';
 import React, {useEffect, useState} from 'react';
 import {lockCrossCourseSetup} from './crossCourseSetup.js';
 import {crossCourseMatchResult} from './crossCourseMatch.js';
@@ -157,7 +158,7 @@ export default function CrossCourseFixtures({client, state, groups}) {
         </select></label>
         <label>Course<select required value={slot.courseId} onChange={event => updateSlot(index, {courseId:event.target.value,teeName:''})}>
           <option value="">Choose course</option>
-          {state.courses.map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
+          {state.courses.filter(courseSelectable).map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
         </select></label>
         <label>Tees<select required value={slot.teeName} onChange={event => updateSlot(index, {teeName:event.target.value})}>
           <option value="">Choose tees</option>

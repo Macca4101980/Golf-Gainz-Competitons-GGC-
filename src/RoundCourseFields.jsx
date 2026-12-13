@@ -1,3 +1,4 @@
+import {courseSelectable} from './courseEntry.js';
 import React from 'react';
 import { resizeRoundCourses, roundLabel } from './roundCourses.js';
 
@@ -12,7 +13,7 @@ export function CourseTeeFields({ courses, value = {}, onChange, label = 'Golf c
     ? [...tees, saved.tee] : tees;
   return <fieldset disabled={disabled} style={{ minWidth: 0, border: 0, padding: 0, margin: 0 }}>
     <label>{label}<select value={value.course || ''} onChange={e => onChange({ course: e.target.value, tee: '' })}>
-      <option value="">Choose a course</option>{options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      <option value="">Choose a course</option>{options.filter(courseSelectable).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
     </select></label>
     <label>Tees<select value={value.tee || ''} disabled={!course} onChange={e => onChange({ course: value.course, tee: e.target.value })}>
       <option value="">Choose tees</option>{teeOptions.map(t => <option key={t.id || t.name} value={t.name}>{t.name} · CR {t.rating} / Slope {t.slope}</option>)}

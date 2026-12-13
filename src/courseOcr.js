@@ -104,15 +104,15 @@ export function reconcileOcrGlyphs(primary,alternative,field,glyphCount){
 
 // A printed 8 has two enclosed counters. This is an image-shape check,
 // independent of the list of remaining Stroke Index values.
-export function isClosedEight(bytes,width,glyph){
+export function isClosedEight(bytes,width,glyph,threshold=128){
  const w=glyph.right-glyph.left+1,h=glyph.bottom-glyph.top+1;
  if(w/h<.4||w/h>1.1)return false;
  const seen=new Uint8Array(w*h),holes=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const start=y*w+x;if(seen[start]||bytes[((glyph.top+y)*width+glyph.left+x)*4]<128)continue;
+  const start=y*w+x;if(seen[start]||bytes[((glyph.top+y)*width+glyph.left+x)*4]<threshold)continue;
   const stack=[start];seen[start]=1;let touches=false,size=0,totalY=0;
   while(stack.length){const pos=stack.pop(),cx=pos%w,cy=Math.floor(pos/w);size++;totalY+=cy;if(cx===0||cx===w-1||cy===0||cy===h-1)touches=true;
-   for(const [nx,ny] of [[cx-1,cy],[cx+1,cy],[cx,cy-1],[cx,cy+1]])if(nx>=0&&nx<w&&ny>=0&&ny<h){const n=ny*w+nx;if(!seen[n]&&bytes[((glyph.top+ny)*width+glyph.left+nx)*4]>=128){seen[n]=1;stack.push(n)}}
+   for(const [nx,ny] of [[cx-1,cy],[cx+1,cy],[cx,cy-1],[cx,cy+1]])if(nx>=0&&nx<w&&ny>=0&&ny<h){const n=ny*w+nx;if(!seen[n]&&bytes[((glyph.top+ny)*width+glyph.left+nx)*4]>=threshold){seen[n]=1;stack.push(n)}}
   }
   if(!touches&&size>=Math.max(3,w*h*.015))holes.push(totalY/size);
  }

@@ -1749,3 +1749,6 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
   top:42px;
  }
 }
+
+/* Course cards use dark labels and helper text on their light background. */
+.courseEditor{color:#101b13}.courseEditor label,.courseEditor th,.courseEditor summary{color:#172c1d}.courseEditor small,.courseEditor .muted,.courseManage small{color:#354c3c!important;font-size:14px;line-height:1.45}.courseEditor input,.courseEditor select{color:#101b13;background:#fff;border:1px solid #65766b;min-width:0;font-size:16px}.courseEditor input::placeholder{color:#526459;opacity:1}.courseEditor table{border-collapse:collapse;margin:16px 0}.courseEditor th,.courseEditor td{padding:6px 3px;border-bottom:1px solid #c4cec6}.courseEditor td input,.courseEditor td select{width:100%;padding:9px 5px;margin:0}.courseEditor table th:first-child{width:14%}.courseEditor details{margin:14px 0;padding:12px;background:#fff3d2;border:1px solid #9a7022;border-radius:10px}.courseEditor details li{color:#473300}.courseEditor [role=status]{color:#173e23;font-weight:700}.courseEditor>small{display:block;margin:10px 0}.courseSearch .muted,.courseSearch small{color:#354c3c}

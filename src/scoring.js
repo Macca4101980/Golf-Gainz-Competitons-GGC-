@@ -31,12 +31,12 @@ Object.assign(FORMAT_RULES,{
  'foursomes-match':{verified:true,category:'pairs',defaultAllowance:50,lowerWins:false,description:'Two pairs play Foursomes head-to-head using one alternate-shot ball per side.',entry:'Each pair enters one team gross score per hole.',result:'The higher-handicapped side receives 50% of the difference in combined Course Handicaps.'},
  quota:{verified:true,category:'individual',defaultAllowance:100,lowerWins:false,description:'Gross-score quota game with a target based on Course Handicap.',entry:'Enter gross scores. Bogey earns 1, par 2, birdie 4, eagle 8 and albatross 16.',result:'Quota is 36 minus Course Handicap for 18 holes, or 18 minus half Course Handicap for nine. Highest amount over quota wins.'}
 });
-export function rawCourseHandicap(hi,tee,par){return (+hi||0)*(+tee?.slope||113)/113+((+tee?.rating||par)-par)}
+export function rawCourseHandicap(hi,tee,par){return (tee?.holes?.length===9?whsRound((+hi||0)*5)/10:(+hi||0))*(+tee?.slope||113)/113+((+tee?.rating||par)-par)}
 export function whsRound(n){return n<0?-Math.round(Math.abs(n)):Math.round(n)}
 export function playingHandicapFromRaw(raw,allowance=100){return whsRound(raw*(Math.max(0,Math.min(100,+allowance||0))/100))}
 export function courseHandicap(hi,tee,par){return whsRound(rawCourseHandicap(hi,tee,par))}
 export function playingHandicap(hi,tee,par,allowance=100){return playingHandicapFromRaw(rawCourseHandicap(hi,tee,par),allowance)}
-export function holeStrokes(ch,si){const base=Math.trunc(ch/18),rem=Math.abs(ch%18);return ch>=0?base+(si<=rem?1:0):(base-(rem>0&&si>18-rem?1:0)||0)}
+export function holeStrokes(ch,si,count=18){const base=Math.trunc(ch/count),rem=Math.abs(ch%count);return ch>=0?base+(si<=rem?1:0):(base-(rem>0&&si>count-rem?1:0)||0)}
 function selectedIndexes(c,hs){return c.holesMode==='front9'?[0,1,2,3,4,5,6,7,8]:c.holesMode==='back9'?[9,10,11,12,13,14,15,16,17]:hs.map((_,i)=>i)}
 function modifiedPoints(net,par,table={}){const d=net-par;if(d<=-3)return +(table.albatross??8);if(d===-2)return +(table.eagle??5);if(d===-1)return +(table.birdie??2);if(d===0)return +(table.par??0);if(d===1)return +(table.bogey??-1);return +(table.double??-3)}
 function effectiveGross(card,c,hs){if(c.format!=='eclectic')return card.gross||[];return eclecticBestGross(card,hs.length,true)}
@@ -45,7 +45,7 @@ export function scoreCard(card,c,state){
  const allowance=c.format==='gross-stroke'?0:(c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance??100);const ch=card.courseHandicap??courseHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par);const ph=card.playingHandicap??swindleCardHandicap(c,state,card.playerId)??playingHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par,allowance);const selected=selectedIndexes(c,hs);const sourceGross=effectiveGross(card,c,hs);let gross=0,points=0,bogey=0,usedShots=0,cappedGross=0,modified=0,waltz=0;
  const detail=hs.map((h,i)=>{
   const active=selected.includes(i),noReturn=active&&isNoReturnScore(sourceGross?.[i]);
-  const g=active?+(sourceGross?.[i]||0):0,shots=holeStrokes(ph,h.si),rawNet=g?g-shots:0;
+  const g=active?+(sourceGross?.[i]||0):0,shots=holeStrokes(ph,h.si,hs.length),rawNet=g?g-shots:0;
   const sp=g?Math.max(0,2+(h.par+shots-g)):0;
   const b=g?(rawNet<h.par?1:rawNet===h.par?0:-1):noReturn&&c.format==='par-bogey'?-1:0;
   let capped=g;
@@ -117,7 +117,7 @@ export function fourballMatchResult(pairA,pairB,c,state,{stopWhenDecided=true}={
   const bestNet=pair=>{
    const scores=pair.ids.map(id=>cards.get(id)?.[i]);
    if(!scores.every(isEnteredHoleScore))return null;
-   return Math.min(...scores.map((score,j)=>isNoReturnScore(score)?Infinity:Number(score)-holeStrokes(relativeHandicaps[pair.ids[j]]||0,courseHoles[i].si)));
+   return Math.min(...scores.map((score,j)=>isNoReturnScore(score)?Infinity:Number(score)-holeStrokes(relativeHandicaps[pair.ids[j]]||0,courseHoles[i].si,courseHoles.length)));
   };
   const a=bestNet(pairA),b=bestNet(pairB);
   if(a===null||b===null)break;

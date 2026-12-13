@@ -1,6 +1,6 @@
 import {courseChangesAcknowledged} from './courseSave.js';
 import CourseEditor from './CourseEditor.jsx';
-import {courseSelectable} from './courseEntry.js';
+import {courseSelectable,courseHoleCount} from './courseEntry.js';
 import SwipeScore from './SwipeScore.jsx';
 import HistoricalSwindleResults,{HistoricalSwindleWeek} from './HistoricalSwindleResults.jsx';
 import {isHistoricalSwindle} from './historicalSwindle.js';
@@ -773,6 +773,8 @@ function CompModal({
     toLocalDateTime(existing?.starts || new Date()),
   );
   const [holesMode, setHolesMode] = useState(existing?.holesMode || preset?.holesMode || "18");
+  const nineHoleCourse=courseHoleCount(state.courses.find(x=>x.id===course))===9;
+  useEffect(()=>{if(nineHoleCourse){setHolesMode('front9');setPayoutMode('winner')}},[nineHoleCourse]);
   const [separate, setSeparate] = useState(
     existing ? !!existing.separateDailyPots : true,
   );
@@ -975,7 +977,7 @@ function CompModal({
   async function save() {
     if (!chosenSociety) return alert("Choose a group.");
     const leg = existing?.matchplayLeg || preset?.matchplayLeg;
-    if (leg && (holesMode !== "18" || format !== (existing?.format || preset?.format)))
+    if (leg && (holesMode !== (nineHoleCourse?"front9":"18") || format !== (existing?.format || preset?.format)))
       return alert("Knockout legs use the fixture format and all 18 holes.");
     if (!existing && leg && state.comps.some(item => item.matchplaySeriesId === preset.matchplaySeriesId &&
       item.matchplayFixtureId === preset.matchplayFixtureId && item.matchplayLeg === leg))
@@ -1148,6 +1150,7 @@ function CompModal({
             ...comp,
             id: uid(),
             ...venues[i],
+            ...(venues[i].courseSnapshot?.tee?.holes?.length===9?{holesMode:'front9'}:{}),
             name: `${name.trim() || "Competition"} (${roundLabel(selectedLeague?.builderTemplateId, i)})`,
             starts: st.toISOString(),
             ends: en.toISOString(),
@@ -1545,13 +1548,12 @@ function CompModal({
             if (e.target.value !== "18") setPayoutMode("winner");
           }}
         >
-          <option value="18">18 holes</option>
-          <option value="front9">9 holes — Front 9</option>
-          <option value="back9">9 holes — Back 9</option>
+          <option value="18" disabled={nineHoleCourse}>18 holes</option>
+          <option value="front9">{nineHoleCourse?'9 holes — full course':'9 holes — Front 9'}</option>
+          <option value="back9" disabled={nineHoleCourse}>9 holes — Back 9</option>
         </select>
         <small>
-          For 9-hole comps GGC scores only the selected nine holes and allocates
-          strokes using the tee's normal 18-hole stroke indexes.
+          {nineHoleCourse?'This nine-hole course uses its published nine-hole rating, slope and SI 1–9.':"For 9-hole comps on an 18-hole course, GGC scores the selected nine using the tee’s normal 18-hole stroke indexes."}
         </small>
       </label>
       {isSwindle(selectedLeague)&&(()=>{const r={...swindleRules(selectedLeague),...swindleFinancialRules(selectedLeague,existing||preset||{})};return <div className="card"><h3>ROLL-UP HANDICAPS & MONEY</h3><p>{r.allowance}% starting allowance. Entry £{(r.entryPence/100).toFixed(2)}; first visit £{(r.firstEntryPence/100).toFixed(2)}. Prizes: Overall {r.overallPercent}%, Front 9 {r.frontPercent}%, Back 9 {r.backPercent}%.</p><p>{r.prizeOverlap==='allow'?'Multiple prizes allowed.':'One prize per golfer.'} {r.cutBasis==='category-winners'?'Handicap cuts use result categories independently of cash prizes.':'Handicap cuts follow prize winners.'} Overall cut {r.winnerCut}; Front 9 {r.frontCut??r.nineCut}; Back 9 {r.backCut??r.nineCut}.</p><p>Configure the Roll-up’s options, attendance, playing groups and fees in Manage Competition.</p></div>})()}
@@ -2351,11 +2353,12 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     };
   }
   function normalShots(ph, si) {
-    const base = Math.trunc(ph / 18),
-      rem = Math.abs(ph % 18);
+    const count=hs.length===9?9:18;
+    const base = Math.trunc(ph / count),
+      rem = Math.abs(ph % count);
     return ph >= 0
       ? base + (si <= rem ? 1 : 0)
-      : base - (rem > 0 && si > 18 - rem ? 1 : 0);
+      : base - (rem > 0 && si > count - rem ? 1 : 0);
   }
   const scorePairs = competitionPairs(c);
   const matchRel =

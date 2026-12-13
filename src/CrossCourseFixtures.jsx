@@ -156,7 +156,7 @@ export default function CrossCourseFixtures({client, state, groups}) {
           {(selected[slot.playerId] && !matches.some(item => item.id === slot.playerId)
             ? [selected[slot.playerId], ...matches] : matches).map(player => <option key={player.id} value={player.id}>{player.name}</option>)}
         </select></label>
-        <label>Course<select required value={slot.courseId} onChange={event => updateSlot(index, {courseId:event.target.value,teeName:''})}>
+        <label>Course<select required value={slot.courseId} onChange={event => updateSlot(index, {courseId:event.target.value,teeName:'',holesMode:state.courses.find(c=>c.id===event.target.value)?.tees?.[0]?.holes?.length===9?'front9':'full18'})}>
           <option value="">Choose course</option>
           {state.courses.filter(courseSelectable).map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
         </select></label>

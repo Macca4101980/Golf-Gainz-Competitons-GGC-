@@ -32,10 +32,16 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
     if(skipSubtotal&&index===9){layoutNote='Front-nine subtotal row excluded. Check every hole reading against the card.';continue;}
     if(operation!==scanId.current||!mounted.current)return;
     setProgress(`Reading row ${index+1} of ${bands.length}…`);
-    const band=bands[index],cell=document.createElement('canvas');cell.width=Math.max(160,canvas.width+80);cell.height=Math.max(120,band.bottom-band.top+70);const cellCtx=cell.getContext('2d');
-    const read=async(source,inset)=>{cellCtx.fillStyle='#fff';cellCtx.fillRect(0,0,cell.width,cell.height);const width=source.width-inset*2;cellCtx.drawImage(source,inset,band.top,width,band.bottom-band.top,(cell.width-width)/2,(cell.height-(band.bottom-band.top))/2,width,band.bottom-band.top);await worker.setParameters({tessedit_pageseg_mode:field==='si'?8:7});const {data}=await worker.recognize(cell);return data;};
-    const cleaned=await read(canvas,Math.round(canvas.width*.03));
-    const raw=await read(original,Math.round(canvas.width*.03));
+    const band=bands[index];
+    // Fit each number tightly before recognition. Wide empty cells make
+    // single-word OCR mistake thin leading digits for table borders.
+    let left=canvas.width,right=0,top=band.bottom,bottom=band.top;
+    for(let yy=band.top;yy<band.bottom;yy++)for(let xx=Math.ceil(canvas.width*.08);xx<canvas.width*.92;xx++)if(pixels.data[(yy*canvas.width+xx)*4]<128){left=Math.min(left,xx);right=Math.max(right,xx);top=Math.min(top,yy);bottom=Math.max(bottom,yy)}
+    if(right<left||bottom<top){results.push('?');continue;}
+    const glyphWidth=right-left+1,glyphHeight=bottom-top+1,factor=64/glyphHeight,cell=document.createElement('canvas');cell.width=Math.ceil(glyphWidth*factor)+40;cell.height=104;const cellCtx=cell.getContext('2d');
+    const read=async(source,mode)=>{cellCtx.fillStyle='#fff';cellCtx.fillRect(0,0,cell.width,cell.height);cellCtx.drawImage(source,left,top,glyphWidth,glyphHeight,20,20,glyphWidth*factor,64);await worker.setParameters({tessedit_pageseg_mode:mode});const {data}=await worker.recognize(cell);return data;};
+    const cleaned=await read(canvas,7);
+    const raw=await read(original,7);
     const a=cleaned.text.trim(),b=raw.text.trim(),valid=t=>t!==''&&parseOcrValues(t,field,count).invalid.length===0&&parseOcrValues(t,field,count).values.length===1;
     const subtotal=field==='par'&&bands.length===19&&index===9&&/^\d{2}$/.test(b)&&Number(b)>=27&&Number(b)<=54;
     results.push(subtotal?b:chooseOcrCell(cleaned,raw,field,count));

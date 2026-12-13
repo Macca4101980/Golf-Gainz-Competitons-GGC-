@@ -3,7 +3,7 @@ import {courseEntryErrors,availableStrokeIndexes} from './courseEntry.js';
 const id=()=>crypto.randomUUID();
 const blankTee=()=>({id:id(),name:'',rating:'',slope:'',holes:Array.from({length:18},(_,i)=>({n:i+1,par:4,si:'',yards:''}))});
 export default function CourseEditor({course,onSave,onClose}){
- const [value,setValue]=useState(()=>course?structuredClone(course):{id:id(),name:'',clubName:'',courseName:'',tees:[blankTee()]});
+ const [value,setValue]=useState(()=>{const initial=course?structuredClone(course):{id:id(),name:'',clubName:'',courseName:''};return {...initial,tees:initial.tees?.length?initial.tees.map(t=>({...t,holes:Array.from({length:18},(_,i)=>{const h=t.holes?.find(h=>Number(h.n)===i+1);return h?{...h}: {n:i+1,par:4,si:'',yards:''}})})):[blankTee()]}});
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const errors=courseEntryErrors(value);
  function teeChange(i,patch){setValue(v=>({...v,tees:v.tees.map((t,j)=>i===j?{...t,...patch}:t)}));}

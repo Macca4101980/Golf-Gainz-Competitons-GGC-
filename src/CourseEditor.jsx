@@ -5,7 +5,7 @@ import React,{useState,useEffect} from 'react';
 import {courseEntryErrors,availableStrokeIndexes,courseHoleCount} from './courseEntry.js';
 const id=()=>crypto.randomUUID();
 const blankTee=()=>({id:id(),name:'',rating:'',slope:'',holes:Array.from({length:18},(_,i)=>({n:i+1,par:4,si:'',yards:''}))});
-export default function CourseEditor({course,onSave,onClose}){
+export default function CourseEditor({course,onSave,onClose,allowScanner=true}){
  const [value,setValue]=useState(()=>{const initial=course?structuredClone(course):{id:id(),name:'',clubName:'',courseName:''};return {...initial,holeCount:courseHoleCount(initial),tees:initial.tees?.length?initial.tees.map(t=>({...t,holes:Array.from({length:18},(_,i)=>{const h=t.holes?.find(h=>Number(h.n)===i+1);return h?{...h}: {n:i+1,par:4,si:'',yards:''}})})):[blankTee()]}});
  const [scanOpen,setScanOpen]=useState(false),[step,setStep]=useState(0),[yardages,setYardages]=useState(null),[photo,setPhoto]=useState(null);
  useEffect(()=>()=>{if(photo?.url)URL.revokeObjectURL(photo.url)},[photo]);
@@ -21,7 +21,7 @@ export default function CourseEditor({course,onSave,onClose}){
  async function save(){setBusy(true);setMessage('');try{await onSave({...value,tees:value.tees.map(t=>({...t,rating:t.rating===''?'':Number(t.rating),slope:t.slope===''?'':Number(t.slope),yards:t.holes.slice(0,count).reduce((sum,h)=>sum+(Number(h.yards)||0),0)||undefined,holes:t.holes.slice(0,count).map(h=>({...h,...(h.yards===''?{yards:undefined}:{yards:h.yards==null?undefined:Number(h.yards)})}))})),updatedAt:new Date().toISOString(),entryStatus:!review||errors.length?'draft':'complete'});setMessage(!review||errors.length?'Draft saved. Complete the items below before this course can be selected.':'Course saved and available for selection.');}catch(e){setMessage('Save failed. Your entries are still here; please retry.')}finally{setBusy(false)}}
  return <section className="card courseEditor"><h3>{course?'EDIT COURSE & TEES':'NEW COURSE SCORECARD'}</h3>
  <p role="status">Step {step+1} of {stages.length} · {stage.title}</p><progress aria-label="Course entry progress" value={step+1} max={stages.length}/>
- {['rating','par','si','yards'].includes(stage.kind)&&<><p>Enter the values below, or select the matching area of your scorecard to scan it.</p><button type="button" className="primary" onClick={()=>setScanOpen(v=>!v)}>{scanOpen?'HIDE SCANNER':'SCAN FROM IMAGE'}</button></>}
+ {allowScanner&&['rating','par','si','yards'].includes(stage.kind)&&<><p>Enter the values below, or select the matching area of your scorecard to scan it.</p><button type="button" className="primary" onClick={()=>setScanOpen(v=>!v)}>{scanOpen?'HIDE SCANNER':'SCAN FROM IMAGE · BETA'}</button></>}
  {scanOpen&&<CourseScanner course={value} task={{field:stage.kind==='rating'?'rating':stage.kind,teeIndex:stage.teeIndex}} photo={photo} onPhoto={setPhoto} onApply={applyScan} onClose={()=>setScanOpen(false)}/>}
  {(stage.kind==='name'||review)&&<>
  <label>Club / course name<input value={value.clubName??value.name} onChange={e=>setValue(v=>({...v,clubName:e.target.value,name:[e.target.value,v.courseName].filter(Boolean).join(' - ')}))}/></label>

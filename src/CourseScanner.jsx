@@ -57,7 +57,7 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
       await legacyRef.current.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:8});
       const digitReadings=[],rawDigits=[];
       for(const g of glyphs){if(!mounted.current||operation!==scanId.current)return;const digit=document.createElement('canvas'),height=g.bottom-g.top+1,scale=64/height;digit.width=Math.ceil((g.right-g.left+1)*scale)+40;digit.height=104;const dc=digit.getContext('2d');dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(canvas,g.left,g.top,g.right-g.left+1,height,20,20,(g.right-g.left+1)*scale,64);const {data}=await legacyRef.current.recognize(digit);digitReadings.push(data);dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(original,g.left,g.top,g.right-g.left+1,height,20,20,(g.right-g.left+1)*scale,64);const rawDigit=await legacyRef.current.recognize(digit);rawDigits.push(rawDigit.data);}
-      const binary=chooseOcrDigits(digitReadings,field,count),grayscale=chooseOcrDigits(rawDigits,field,count);chosen=binary==='?'?grayscale:grayscale==='?'||binary===grayscale?binary:'?';
+      console.info('OCR diagnostic '+JSON.stringify({field,glyphs,digits:digitReadings.map(d=>[d.text,d.confidence]),raw:rawDigits.map(d=>[d.text,d.confidence])}));const binary=chooseOcrDigits(digitReadings,field,count),grayscale=chooseOcrDigits(rawDigits,field,count);chosen=binary==='?'?grayscale:grayscale==='?'||binary===grayscale?binary:'?';
      }
     }
     results.push(chosen);

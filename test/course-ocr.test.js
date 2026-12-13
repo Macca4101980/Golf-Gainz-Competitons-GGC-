@@ -33,3 +33,25 @@ test('preprocessing handles white digits on coloured dark backgrounds without mu
  const width=10,height=10,input=new Uint8ClampedArray(width*height*4);for(let i=0;i<100;i++){input[i*4+3]=255;if(i===44)input.fill(255,i*4,i*4+4)}
  const output=cleanOcrPixels(input,width,height);assert.equal(input[0],0);assert.equal(output[0],255);assert.equal(output[44*4],0);
 });
+
+test('full-column par subtotal is excluded without shifting unreadable hole positions',async()=>{
+ const {cleanOcrReading}=await import('../src/courseOcr.js');
+ const known='4 5 4 3 4 4 4 3 5 36 4 3 4 4 4 3 5 3 5';
+ assert.equal(cleanOcrReading(known,'par',18).text.split('\n').length,18);
+ const unreadable=cleanOcrReading(known.replace('4 5 4','4 ? 4'),'par',18);
+ assert.equal(unreadable.text.split('\n')[1],'?');assert.equal(unreadable.text.split('\n')[9],'4');
+ assert(cleanOcrReading(known,'par',9).note.includes('both nines'));
+ assert.equal(cleanOcrReading(known.replace('36','33'),'par',18).text.split('\n').length,19);
+});
+test('drag corners cannot cross, exceed the image, or move the opposite corner',async()=>{
+ const {moveOcrCorner}=await import('../src/courseOcr.js');
+ const box={left:20,top:10,right:80,bottom:90};
+ assert.deepEqual(moveOcrCorner(box,'start',99,-5),{left:79,top:0,right:80,bottom:90});
+ assert.deepEqual(moveOcrCorner(box,'end',-5,120),{left:20,top:10,right:21,bottom:100});
+});
+test('row detection separates printed digits after grid cleanup',async()=>{
+ const {findOcrRowBands}=await import('../src/courseOcr.js');
+ const width=100,height=180,bytes=new Uint8ClampedArray(width*height*4).fill(255);
+ for(const top of [20,70,120])for(let y=top;y<top+20;y++)for(let x=40;x<60;x++)bytes[(y*width+x)*4]=0;
+ assert.equal(findOcrRowBands(bytes,width,height).length,3);
+});

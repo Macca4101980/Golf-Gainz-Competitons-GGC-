@@ -23,8 +23,38 @@ export function cleanOcrPixels(bytes,width,height){
  for(let i=0;i<gray.length;i++){const p=i*4,v=gray[i]>threshold?255:0;pixels[p]=pixels[p+1]=pixels[p+2]=v;pixels[p+3]=255;}
  let black=0;for(let i=0;i<gray.length;i++)if(pixels[i*4]===0)black++;
  if(black>gray.length*.6)for(let i=0;i<gray.length;i++){const p=i*4,v=255-pixels[p];pixels[p]=pixels[p+1]=pixels[p+2]=v;}
+ // A narrow selected column often includes table borders. Remove long
+ // vertical rules too, using the unchanged mask so cleanup is independent.
+ const vertical=[];
+ for(let x=0;x<width;x++){let black=0;for(let y=0;y<height;y++)if(pixels[(y*width+x)*4]===0)black++;if(black>height*.6)vertical.push(x);}
  const rows=[];
  for(let y=0;y<height;y++){let black=0;for(let x=0;x<width;x++)if(pixels[(y*width+x)*4]===0)black++;if(black>width*.7)rows.push(y);}
  for(const y of rows)for(let yy=Math.max(0,y-1);yy<=Math.min(height-1,y+1);yy++)for(let x=0;x<width;x++){const p=(yy*width+x)*4;pixels[p]=pixels[p+1]=pixels[p+2]=255;}
+ for(const x of vertical)for(let xx=Math.max(0,x-2);xx<=Math.min(width-1,x+2);xx++)for(let y=0;y<height;y++){const p=(y*width+xx)*4;pixels[p]=pixels[p+1]=pixels[p+2]=255;}
  return pixels;
+}
+
+export function cleanOcrReading(text,field,expected){
+ const tokens=String(text||'').trim().split(/[\s,;]+/).filter(Boolean);
+ // A front-nine subtotal between holes 9 and 10 is common in full-card
+ // columns. Remove it only when the extra row and its position identify a subtotal; if every front-nine
+ // value is readable, its sum must match too. Unreadable holes stay marked.
+ if(field==='par'&&expected===18&&tokens.length===19){
+  const nums=tokens.map(Number);
+  if(nums[9]>=27&&nums[9]<=54&&(!nums.slice(0,9).every(Number.isFinite)||nums[9]===nums.slice(0,9).reduce((a,b)=>a+b,0))&&tokens.filter((_,i)=>i!==9).every(t=>t==='?'||Number.isInteger(Number(t))&&Number(t)>=3&&Number(t)<=6))return {text:tokens.filter((_,i)=>i!==9).join('\n'),note:'Front-nine subtotal excluded. Check all 18 hole values against the card.'};
+ }
+ if(field==='par'&&expected===9&&tokens.length>=18)return {text:tokens.join('\n'),note:'This area appears to contain both nines. Choose Holes 1–18 and scan again, or select only Holes 1–9.'};
+ return {text:tokens.join('\n'),note:''};
+}
+
+export function findOcrRowBands(bytes,width,height){
+ const left=Math.floor(width*.1),right=Math.ceil(width*.9),active=[];
+ for(let y=0;y<height;y++){let ink=0;for(let x=left;x<right;x++)if(bytes[(y*width+x)*4]<128)ink++;if(ink>=Math.max(2,width*.015))active.push(y);}
+ const bands=[];
+ for(const y of active){const last=bands.at(-1);if(!last||y-last.bottom>Math.max(3,width*.012))bands.push({top:y,bottom:y});else last.bottom=y;}
+ return bands.filter(b=>b.bottom-b.top>=Math.max(3,width*.015)).map(b=>({...b,top:Math.max(0,b.top-4),bottom:Math.min(height,b.bottom+5)}));
+}
+export function moveOcrCorner(box,edge,x,y){
+ if(edge==='start')return {...box,left:Math.max(0,Math.min(box.right-1,x)),top:Math.max(0,Math.min(box.bottom-1,y))};
+ return {...box,right:Math.max(box.left+1,Math.min(100,x)),bottom:Math.max(box.top+1,Math.min(100,y))};
 }

@@ -11,6 +11,7 @@ export function applyCourseOcr(course,{teeIndex,field,startHole=1,expected,text}
  if(!course.tees?.[teeIndex])throw Error('Choose a tee first.');
  if(['par','si','yards'].includes(field)&&(startHole<1||startHole+expected-1>count))throw Error('The selected holes are outside this course.');
  const tees=course.tees.map((t,i)=>i!==teeIndex?t:['rating','slope'].includes(field)?{...t,[field]:parsed.values[0]}:{...t,holes:t.holes.map(h=>h.n>=startHole&&h.n<startHole+expected?{...h,[field]:parsed.values[h.n-startHole]}:h)});
+ if(field==='si'){const holes=tees[teeIndex].holes.filter(h=>h.n<=count);const duplicates=holes.filter(h=>h.si!==''&&h.si!=null&&holes.some(other=>other!==h&&Number(other.si)===Number(h.si)));if(duplicates.length)throw Error(`Duplicate Stroke Index: check holes ${duplicates.map(h=>h.n).join(', ')}. Each SI must be used once across the whole tee.`);}
  return {...course,tees,ocrReviewRequired:true,entryStatus:'draft'};
 }
 // Remove long grid lines after increasing contrast; recognition still requires review.

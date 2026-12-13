@@ -47,17 +47,13 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
     const subtotal=field==='par'&&bands.length===19&&index===9&&/^\d{2}$/.test(b)&&Number(b)>=27&&Number(b)<=54;
     let chosen=subtotal?b:chooseOcrCell(cleaned,raw,field,count);
     if(chosen==='?'&&field!=='rating'){
-     let glyphs=ocrGlyphRects(pixels.data,canvas.width,canvas.height,band);
-     // A blurred pair of leading 1s can remain one connected component.
-     // Split at its ink valley and require the digit reader to recognise both.
-     if(field==='slope'&&glyphs.length===2){const g=glyphs[0],gh=g.bottom-g.top+1,gw=g.right-g.left+1;if(gw>gh*.65){let split=-1,min=gh;for(let xx=Math.ceil(g.left+gw*.3);xx<g.left+gw*.7;xx++){let ink=0;for(let yy=g.top;yy<=g.bottom;yy++)if(pixels.data[(yy*canvas.width+xx)*4]<128)ink++;if(ink<min){min=ink;split=xx}}if(split>g.left&&min<gh*.5)glyphs=[{...g,right:split-1},{...g,left:split+1},glyphs[1]];}}
-
+     const glyphs=ocrGlyphRects(pixels.data,canvas.width,canvas.height,band);
      if(glyphs.length&&glyphs.length<=4){
       if(!legacyRef.current){setProgress('Preparing digit reader on this device…');const {createWorker}=await import('tesseract.js');const legacy=await createWorker('eng',0,{workerPath:new URL('/course-ocr/worker.min.js',location.origin).href,workerBlobURL:false,corePath:new URL('/course-ocr/core',location.origin).href,langPath:new URL('/course-ocr/lang-legacy',location.origin).href,cachePath:'ggc-legacy-digits'});if(!mounted.current||operation!==scanId.current){await legacy.terminate();return}legacyRef.current=legacy;}
-      await legacyRef.current.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:8});
+      await legacyRef.current.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:10});
       const digitReadings=[],rawDigits=[];
-      for(const g of glyphs){if(!mounted.current||operation!==scanId.current)return;const digit=document.createElement('canvas'),height=g.bottom-g.top+1,scale=64/height;digit.width=Math.ceil((g.right-g.left+1)*scale)+40;digit.height=104;const dc=digit.getContext('2d');dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(canvas,g.left,g.top,g.right-g.left+1,height,20,20,(g.right-g.left+1)*scale,64);const {data}=await legacyRef.current.recognize(digit);digitReadings.push(data);dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(original,g.left,g.top,g.right-g.left+1,height,20,20,(g.right-g.left+1)*scale,64);const rawDigit=await legacyRef.current.recognize(digit);rawDigits.push(rawDigit.data);}
-      console.info('OCR diagnostic '+JSON.stringify({field,glyphs,digits:digitReadings.map(d=>[d.text,d.confidence]),raw:rawDigits.map(d=>[d.text,d.confidence])}));const binary=chooseOcrDigits(digitReadings,field,count),grayscale=chooseOcrDigits(rawDigits,field,count);chosen=binary==='?'?grayscale:grayscale==='?'||binary===grayscale?binary:'?';
+      for(const g of glyphs){if(!mounted.current||operation!==scanId.current)return;const digit=document.createElement('canvas'),height=g.bottom-g.top+1,scale=64/height,naturalWidth=(g.right-g.left+1)*scale,digitWidth=naturalWidth<30?naturalWidth*2:naturalWidth;digit.width=Math.ceil(digitWidth)+40;digit.height=104;const dc=digit.getContext('2d');dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(canvas,g.left,g.top,g.right-g.left+1,height,20,20,digitWidth,64);const {data}=await legacyRef.current.recognize(digit);digitReadings.push(data);dc.fillStyle='#fff';dc.fillRect(0,0,digit.width,digit.height);dc.drawImage(original,g.left,g.top,g.right-g.left+1,height,20,20,digitWidth,64);const rawDigit=await legacyRef.current.recognize(digit);rawDigits.push(rawDigit.data);}
+      const binary=chooseOcrDigits(digitReadings,field,count),grayscale=chooseOcrDigits(rawDigits,field,count);chosen=binary==='?'?grayscale:grayscale==='?'||binary===grayscale?binary:'?';
      }
     }
     results.push(chosen);

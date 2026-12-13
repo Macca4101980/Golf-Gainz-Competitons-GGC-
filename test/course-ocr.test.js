@@ -55,3 +55,9 @@ test('row detection separates printed digits after grid cleanup',async()=>{
  for(const top of [20,70,120])for(let y=top;y<top+20;y++)for(let x=40;x<60;x++)bytes[(y*width+x)*4]=0;
  assert.equal(findOcrRowBands(bytes,width,height).length,3);
 });
+test('subtotal row layout requires exactly nineteen rows and a distinct half-card gap',async()=>{
+ const {hasFrontNineSubtotalRow}=await import('../src/courseOcr.js');
+ const bands=Array.from({length:19},(_,i)=>({top:i*40+(i>=10?35:0),bottom:i*40+15+(i>=10?35:0)}));
+ assert(hasFrontNineSubtotalRow(bands,'par',18));assert(!hasFrontNineSubtotalRow(bands,'si',18));assert(!hasFrontNineSubtotalRow(bands,'par',9));assert(!hasFrontNineSubtotalRow(bands.slice(0,18),'par',18));
+ assert(!hasFrontNineSubtotalRow(Array.from({length:19},(_,i)=>({top:i*40,bottom:i*40+15})),'par',18));
+});

@@ -61,7 +61,7 @@ export function moveOcrCorner(box,edge,x,y){
 }
 
 export function hasFrontNineSubtotalRow(bands,field,expected){
- if(field!=='par'||expected!==18||bands.length!==19)return false;
+ if(!['par','yards'].includes(field)||expected!==18||bands.length!==19)return false;
  const gaps=bands.slice(1).map((b,i)=>b.top-bands[i].bottom).filter((_,i)=>i!==9).sort((a,b)=>a-b);
  const normal=gaps[Math.floor(gaps.length/2)];
  return normal>0&&bands[10].top-bands[9].bottom>normal*1.4;

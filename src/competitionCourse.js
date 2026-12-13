@@ -5,6 +5,7 @@ export function buildCourseSnapshot(course,teeName){
  return {
   id:course.id||null,
   name:course.name||'Course',
+  distanceUnit:course.distanceUnit==='metres'?'metres':'yards',
   source:course.source||null,
   sourceCourseId:course.sourceCourseId||null,
   tee:{
@@ -34,7 +35,7 @@ export function competitionCourse(c,state,card=null){
  const snapshotTee=sameCourse?(requestedTee?(candidates.find(t=>t.name===requestedTee)||(candidates.length===1&&!candidates[0].name?candidates[0]:null)):candidates.length===1?candidates[0]:null):null;
  if(snapshot&&snapshotTee&&(snapshotTee.holes||[]).length){
   const tee={...snapshotTee,name:snapshotTee.name||c?.tee||'Tee',holes:(snapshotTee.holes||[]).map(h=>({...h}))};
-  const course={id:snapshot.id||c?.course||null,name:snapshot.name||'Course',source:snapshot.source||null,sourceCourseId:snapshot.sourceCourseId||null,tees:[tee]};
+  const course={id:snapshot.id||c?.course||null,name:snapshot.name||'Course',distanceUnit:snapshot.distanceUnit==='metres'?'metres':'yards',source:snapshot.source||null,sourceCourseId:snapshot.sourceCourseId||null,tees:[tee]};
   const par=tee.holes.reduce((sum,h)=>sum+(Number(h.par)||0),0)||72;
   return {course,tee,holes:tee.holes,par,fromSnapshot:true};
  }

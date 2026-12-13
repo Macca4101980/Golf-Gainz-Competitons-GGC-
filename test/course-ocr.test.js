@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOcrValues,applyCourseOcr,cleanOcrPixels} from '../src/courseOcr.js';
+import {parseOcrValues,applyCourseOcr,cleanOcrPixels,hasFrontNineSubtotalRow} from '../src/courseOcr.js';
 import {courseEntryErrors} from '../src/courseEntry.js';
 const draft=()=>({id:'c',name:'Course',holeCount:18,tees:[{id:'t',name:'Yellow',rating:71,slope:125,holes:Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}))}]});
 test('OCR preserves hole alignment by refusing missing, extra and unreadable entries',()=>{
@@ -108,4 +108,8 @@ test('eight recognition uses two enclosed image counters and rejects zero',async
  const glyph={left:2,right:17,top:2,bottom:37};assert(isClosedEight(bytes,width,glyph));
  for(let y=18;y<=21;y++)for(let x=5;x<=14;x++)bytes[(y*width+x)*4]=255;
  assert(!isClosedEight(bytes,width,glyph));
+});
+
+test('full distance column excludes only the identifiable front-nine subtotal row',()=>{
+ const bands=Array.from({length:19},(_,i)=>({top:i*30+(i>9?20:0),bottom:i*30+15+(i>9?20:0)}));assert.equal(hasFrontNineSubtotalRow(bands,'yards',18),true);assert.equal(hasFrontNineSubtotalRow(bands,'yards',9),false);assert.equal(hasFrontNineSubtotalRow(bands.slice(0,18),'yards',18),false);
 });

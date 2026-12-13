@@ -19,3 +19,10 @@ test('native-nine copy uses hole numbers and preserves hidden back-nine values',
 });
 
 test('unconfirmed default pars cannot overwrite a scanned column',()=>{const c=fixture();c.tees[0].parsConfirmed=false;assert.equal(canCopyTeeColumn(c,0,'par'),false);assert.throws(()=>copyTeeColumn(c,0,1,'par'));});
+
+test('units and explicit distance completion survive validation and course snapshots',async()=>{
+ const {courseEntryErrors}=await import('../src/courseEntry.js');const {buildCourseSnapshot,competitionCourse}=await import('../src/competitionCourse.js');
+ const course={...fixture(),id:'metric',name:'Aspendos',distanceUnit:'metres',entryStatus:'complete',ocrReviewRequired:false,distancesRequired:true};course.tees=course.tees.slice(0,1);
+ assert.deepEqual(courseEntryErrors(course),[]);const snap=buildCourseSnapshot(course,'White');assert.equal(snap.distanceUnit,'metres');assert.equal(snap.tee.holes[0].yards,400);assert.equal(competitionCourse({courseSnapshot:snap,tee:'White'},{courses:[]}).course.distanceUnit,'metres');
+ course.tees[0].holes[4].yards='';assert(courseEntryErrors(course).some(e=>e.includes('Hole 5: distance (metres)')));course.distancesRequired=false;assert.deepEqual(courseEntryErrors(course),[]);
+});

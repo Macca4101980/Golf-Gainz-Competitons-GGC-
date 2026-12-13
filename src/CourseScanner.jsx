@@ -47,7 +47,11 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
     const subtotal=field==='par'&&bands.length===19&&index===9&&/^\d{2}$/.test(b)&&Number(b)>=27&&Number(b)<=54;
     let chosen=subtotal?b:chooseOcrCell(cleaned,raw,field,count);
     if(chosen==='?'&&field!=='rating'){
-     const glyphs=ocrGlyphRects(pixels.data,canvas.width,canvas.height,band);
+     let glyphs=ocrGlyphRects(pixels.data,canvas.width,canvas.height,band);
+     // A blurred pair of leading 1s can remain one connected component.
+     // Split at its ink valley and require the digit reader to recognise both.
+     if(field==='slope'&&glyphs.length===2){const g=glyphs[0],gh=g.bottom-g.top+1,gw=g.right-g.left+1;if(gw>gh*.65){let split=-1,min=gh;for(let xx=Math.ceil(g.left+gw*.3);xx<g.left+gw*.7;xx++){let ink=0;for(let yy=g.top;yy<=g.bottom;yy++)if(pixels.data[(yy*canvas.width+xx)*4]<128)ink++;if(ink<min){min=ink;split=xx}}if(split>g.left&&min<gh*.5)glyphs=[{...g,right:split-1},{...g,left:split+1},glyphs[1]];}}
+
      if(glyphs.length&&glyphs.length<=4){
       if(!legacyRef.current){setProgress('Preparing digit reader on this device…');const {createWorker}=await import('tesseract.js');const legacy=await createWorker('eng',0,{workerPath:new URL('/course-ocr/worker.min.js',location.origin).href,workerBlobURL:false,corePath:new URL('/course-ocr/core',location.origin).href,langPath:new URL('/course-ocr/lang-legacy',location.origin).href,cachePath:'ggc-legacy-digits'});if(!mounted.current||operation!==scanId.current){await legacy.terminate();return}legacyRef.current=legacy;}
       await legacyRef.current.setParameters({tessedit_char_whitelist:'0123456789',tessedit_pageseg_mode:8});

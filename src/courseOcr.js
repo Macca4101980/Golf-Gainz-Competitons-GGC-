@@ -76,7 +76,7 @@ export function chooseOcrCell(cleaned,raw,field,count){
 // Separate digit shapes so repeated 1s cannot collapse into one character.
 export function ocrGlyphRects(bytes,width,height,band={top:0,bottom:height}){
  const active=[];
- for(let x=Math.ceil(width*.03);x<width*.97;x++){let ink=0;for(let y=band.top;y<band.bottom;y++)if(bytes[(y*width+x)*4]<128)ink++;if(ink>=2)active.push(x);}
+ for(let x=Math.ceil(width*.03);x<width*.97;x++){let ink=0;for(let y=band.top;y<band.bottom;y++)if(bytes[(y*width+x)*4]<128)ink++;if(ink>=Math.max(2,Math.ceil((band.bottom-band.top)*.15)))active.push(x);}
  const groups=[];for(const x of active){const last=groups.at(-1);if(!last||x-last.right>1)groups.push({left:x,right:x});else last.right=x;}
  return groups.map(g=>{let top=band.bottom,bottom=band.top,ink=0;for(let y=band.top;y<band.bottom;y++)for(let x=g.left;x<=g.right;x++)if(bytes[(y*width+x)*4]<128){top=Math.min(top,y);bottom=Math.max(bottom,y);ink++}return {...g,top,bottom,ink}}).filter(g=>g.ink>=6&&g.right-g.left>=1&&g.bottom-g.top>=2);
 }

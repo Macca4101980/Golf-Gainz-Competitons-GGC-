@@ -92,3 +92,11 @@ test('separate glyph readings preserve repeated leading ones and reject weak dig
  for(const left of [15,30,45])for(let y=10;y<35;y++)for(let x=left;x<left+8;x++)bytes[(y*width+x)*4]=0;
  assert.equal(ocrGlyphRects(bytes,width,height).length,3);
 });
+
+test('SI glyph reconciliation recovers a printed leading digit without guessing missing indexes',async()=>{
+ const {reconcileOcrGlyphs,recoverNarrowOne}=await import('../src/courseOcr.js');
+ assert.equal(reconcileOcrGlyphs('4','14','si',2),'14');assert.equal(reconcileOcrGlyphs('4','?','si',2),'4');assert.equal(reconcileOcrGlyphs('?','?','si',2),'?');assert.equal(reconcileOcrGlyphs('13','15','si',2),'?');
+ assert.equal(recoverNarrowOne({left:0,right:12,top:0,bottom:37,ink:366},{text:'',confidence:0}).text,'1');
+ assert.equal(recoverNarrowOne({left:0,right:25,top:0,bottom:37,ink:366},{text:'',confidence:0}).text,'');
+ assert.equal(recoverNarrowOne({left:0,right:12,top:0,bottom:37,ink:366},{text:'7',confidence:90}).text,'7');
+});

@@ -81,8 +81,23 @@ export function ocrGlyphRects(bytes,width,height,band={top:0,bottom:height}){
  return groups.map(g=>{let top=band.bottom,bottom=band.top,ink=0;for(let y=band.top;y<band.bottom;y++)for(let x=g.left;x<=g.right;x++)if(bytes[(y*width+x)*4]<128){top=Math.min(top,y);bottom=Math.max(bottom,y);ink++}return {...g,top,bottom,ink}}).filter(g=>g.ink>=6&&g.right-g.left>=1&&g.bottom-g.top>=2);
 }
 export function chooseOcrDigits(results,field,count){
- results=results.map(r=>({...r,text:r.text.trim().replace(/^[Il]$/,'1')}));
+ results=results.map(r=>({...r,text:r.text.trim().replace(/^[Il]$/,'1').replace(/^B$/,'8')}));
  if(!results.length||results.length>4||results.some(r=>r.confidence<60||!/^\d$/.test(r.text.trim())))return '?';
  const text=results.map(r=>r.text.trim()).join(''),parsed=parseOcrValues(text,field,count);
  return parsed.values.length===1&&!parsed.invalid.length?text:'?';
+}
+
+// Numeric font 1s can be rejected as letters by OCR. Accept only a narrow,
+// dense vertical glyph, and never override a confident different digit.
+export function recoverNarrowOne(glyph,reading){
+ const text=reading.text.trim(),width=glyph.right-glyph.left+1,height=glyph.bottom-glyph.top+1;
+ if(reading.confidence>=60&&/^\d$/.test(text)&&text!=='1')return reading;
+ return width/height<=.4&&glyph.ink/(width*height)>=.65?{...reading,text:'1',confidence:Math.max(80,reading.confidence)}:reading;
+}
+export function reconcileOcrGlyphs(primary,alternative,field,glyphCount){
+ if(alternative==='?')return primary;if(primary==='?'||primary===alternative)return alternative;
+ // Recognition of every printed glyph can recover a dropped leading 1;
+ // do not derive a value from which SIs happen to be unused.
+ if(field==='si'&&alternative.length===glyphCount&&primary.length<glyphCount&&alternative.endsWith(primary))return alternative;
+ return '?';
 }

@@ -64,7 +64,7 @@ export default function CourseScanner({course,onApply,onClose,task,photo:sharedP
       if(threshold){const sample=cellCtx.getImageData(0,0,cell.width,cell.height);for(let p=0;p<sample.data.length;p+=4){const v=(sample.data[p]+sample.data[p+1]+sample.data[p+2])/3>threshold?255:0;sample.data[p]=sample.data[p+1]=sample.data[p+2]=v;}cellCtx.putImageData(sample,0,0);}
       const {data}=await legacyRef.current.recognize(cell);if(data.confidence>=60&&/^\d{2,3}$/.test(data.text.trim())&&valid(data.text.trim()))candidates.push(data.text.trim());
      }
-     if(candidates.length>=2&&new Set(candidates).size===1)chosen=candidates[0];
+     const votes=Object.entries(candidates.reduce((all,n)=>({...all,[n]:(all[n]||0)+1}),{})).sort((a,b)=>b[1]-a[1]);if(votes[0]?.[1]>=2&&votes[0][1]>(votes[1]?.[1]||0))chosen=votes[0][0];
     }
     results.push(chosen);
    }

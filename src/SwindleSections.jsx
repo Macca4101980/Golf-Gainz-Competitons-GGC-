@@ -1,9 +1,11 @@
 import React from 'react';
+import {Trophy} from 'lucide-react';
+import TileLabel from './NavigationTile.jsx';
 import {swindleBaseHandicap} from './swindle.js';
 import {swindleWeekLabel} from './historicalSwindle.js';
 
 export function SwindleSection({title,children,open=false}){
- return <details className="card swindleSection" open={open}><summary>{title}<span aria-hidden="true">⌄</span></summary><div className="swindleSectionBody">{children}</div></details>;
+ return <details className="card swindleSection" open={open}><summary><TileLabel icon={Trophy} title={title}/></summary><div className="swindleSectionBody">{children}</div></details>;
 }
 
 export function SwindleHandicaps({league,state,history,archived=false}){

@@ -1,4 +1,6 @@
 import React,{useMemo} from 'react';
+import {Trophy} from 'lucide-react';
+import TileLabel from './NavigationTile.jsx';
 import {seasonStandings,seasonEventRows} from './seasonCompetition.js';
 
 export default function SeasonResults({league,state}) {
@@ -11,11 +13,11 @@ export default function SeasonResults({league,state}) {
     {row.results.map(result=><div className="leaderrow" key={result.competitionId}><span>{result.competitionName}</span><b>{result.value} {units}{row.countingCompetitionIds.includes(result.competitionId)?' ✓':' · dropped'}</b></div>)}
    </details>):<p>No eligible completed results yet.</p>}
   </div>
-  {table.rows.some(row=>row.memberIds.length>1)&&table.playerRows.length>0&&<details className="card"><summary>INDIVIDUAL OOM</summary>{table.playerRows.map(row=><div className="leaderrow" key={row.playerId}><span>{row.player.name}</span><b>{row.total} pts</b></div>)}</details>}
-  <details className="card" open><summary>EVENT RESULTS</summary>{table.events.map((competition,index)=>{
+  {table.rows.some(row=>row.memberIds.length>1)&&table.playerRows.length>0&&<details className="card ggcSeasonSection"><summary><TileLabel icon={Trophy} title="INDIVIDUAL OOM"/></summary><div className="ggcResultSectionBody">{table.playerRows.map(row=><div className="leaderrow" key={row.playerId}><span>{row.player.name}</span><b>{row.total} pts</b></div>)}</div></details>}
+  <details className="card ggcSeasonSection" open><summary><TileLabel icon={Trophy} title="EVENT RESULTS"/></summary><div className="ggcResultSectionBody">{table.events.map((competition,index)=>{
    const scheduled=state.comps.filter(c=>c.leagueId===league.id&&!['cancelled','deleted'].includes(c.status)).sort((a,b)=>(Date.parse(a.starts)||0)-(Date.parse(b.starts)||0)||a.id.localeCompare(b.id));
    const rows=seasonEventRows(league,competition,state,scheduled.findIndex(c=>c.id===competition.id),scheduled.length);
    return <details className="wlWeekResult" key={competition.id}><summary>{competition.name}</summary>{rows.map(row=><div className="leaderrow" key={row.playerId}><strong>{row.position}</strong><span>{row.player.name}</span><b>{row.value} {units}</b></div>)}</details>;
-  })}</details>
+  })}</div></details>
  </div>;
 }

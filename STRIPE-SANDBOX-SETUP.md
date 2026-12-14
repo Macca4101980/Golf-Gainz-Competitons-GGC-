@@ -22,3 +22,16 @@ Webhook endpoint `we_1UmhHjFa8w7Z1VNAUbuhQaT3` is enabled in the sandbox at http
 In the Stripe sandbox, open the endpoint named **GGC isolated test membership confirmations** and copy its signing secret directly into the Supabase test project's Edge Function secrets as `GGC_STRIPE_WEBHOOK_SECRET`. Do not paste the value into chat, source, documentation or screenshots.
 
 Until that secret is stored, the webhook returns 503 and payment completion is not ready. Payment and enforcement database switches remain OFF; they have not been activated by this change. Actual paid checkout, webhook delivery/replay, renewal and cancellation checks remain pending. No production deployment or real charge was made.
+
+
+## Signed delivery verification
+
+The saved webhook secret was verified using real Stripe sandbox delivery. Synthetic customer `cus_VoK9nOGXtJlQSK` and trial subscription `sub_1UmhVoFa8w7Z1VNAyw1qqHS4` generated:
+- Subscription-created event `evt_1UmhVpFa8w7Z1VNATTmJPpCE`.
+- Zero-value invoice-paid event `evt_1UmhVpFa8w7Z1VNAnfMZkKKN` for invoice `in_1UmhVoFa8w7Z1VNAvke2crcP`.
+
+Both appear in Stripe's `delivery_success=true` results with zero pending webhooks. This confirms signed delivery was accepted. The fixture deliberately has no GGC billing-account mapping, so the handler acknowledges it as unrelated; this is not proof of paid membership fulfilment. No payment method was added. The trial is scheduled to cancel one hour after customer creation, and missing-payment-method end behavior is cancel.
+
+Membership count remained zero. Payments and enforcement remain OFF. Focused membership/configuration tests: 18 passed. Full suite and build from the preceding candidate: 686 passed, 5 existing skips; build passed.
+
+The next dependent step requires explicit approval to enable isolated sandbox checkout temporarily (enforcement stays off), run test-card purchase/renewal/cancellation tests, then turn checkout off again. Production remains unchanged.

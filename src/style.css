@@ -1758,3 +1758,88 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .courseScanner .courseScanHandle{position:absolute;width:46px;height:46px;min-height:46px;padding:0!important;margin:0!important;display:grid;place-items:center;transform:translate(-50%,-50%);border:0!important;border-radius:50%;background:transparent!important;touch-action:none;cursor:nwse-resize;z-index:2}.courseScanHandle span{display:block;width:24px;height:24px;border-radius:50%;background:#70e64b;border:3px solid #fff;box-shadow:0 0 0 2px #08762c,0 2px 7px #0008}.courseScanHandle:focus-visible{outline:3px solid #173e23;outline-offset:2px}.courseScanImage{margin:26px 10px}.courseScanImage img{user-select:none;-webkit-user-drag:none}.courseScanBox{border-width:2px;background:transparent}
 
 .ocrHoleReadings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.ocrHoleReadings label{margin:0;font-size:14px}.ocrHoleReadings input{text-align:center;width:100%;min-width:0}.ocrHoleReadings .ocrUnclear{border:2px solid #9c3023;background:#fff1d7;color:#72190f}
+
+
+/* Scorecard design refresh: scoped to live entry screens, not results or settings. */
+.app.score.groupScore,.app.score.groupScoreV2{background:#0b140d;color:#f0f5ef;--score-line:#304035;--score-muted:#b0bfb2}
+.app.score.groupScore>main,.app.score.groupScoreV2>main{padding-inline:clamp(8px,3vw,18px)}
+.app.score.groupScore>header,.app.score.groupScoreV2>header{background:#0b140df5;border-color:#2b3a2e}
+.app.score .scoreSwipeHint{font-size:.75rem;color:var(--score-muted,#b0bfb2);margin:10px 0}
+.groupScore .groupGrid{border-color:var(--score-line);border-radius:12px;grid-template-columns:40px repeat(var(--players),minmax(0,1fr))}
+.groupScore .groupGrid .gHead,.groupScore .teamBand,.groupScore .teamBandCorner{background:#19261c!important;color:#f0f5ef;border-color:var(--score-line)}
+.groupScore .teamBand.teamA{background:#203727!important;color:#a6e3af}
+.groupScore .teamBand.teamB{background:#302d1d!important;color:#e9cf89}
+.groupScore .playerHead{min-width:0;overflow-wrap:anywhere}
+.groupScore .playerHead small{color:#b0bfb2}
+.groupScore .groupCell,.groupScore .holeMeta{border-color:var(--score-line);background:#142219}
+.groupScore .groupCell.teamA{background:#15271c}
+.groupScore .groupCell.teamB{background:#24271b}
+.groupScore .grossMark.birdie,.groupScore .grossMark.eagle{color:#91d99d}
+.groupScore .grossMark.bogey,.groupScore .grossMark.doubleBogey{color:#efb2a7}
+.groupScore .groupCell.scoreEntered .grossMark.birdie input,.groupScore .groupCell.scoreEntered .grossMark.eagle input{color:#a6e3af!important}
+.groupScore .groupCell.scoreEntered .grossMark.bogey input,.groupScore .groupCell.scoreEntered .grossMark.doubleBogey input{color:#efb2a7!important}
+.groupScore .holeCalc{color:#d9e6da}
+.groupScore .scoreButtons button,.groupScoreV2 .groupTeamInput>button:not(.scoreClearKeyboard),.groupScoreV2 .groupPlayerLine>button:not(.scoreClearKeyboard){background:#304438!important;color:#f4f8f3!important;border:1px solid #4b6352!important;border-radius:8px!important;box-shadow:none}
+.groupScore .scoreButtons{gap:4px}
+.groupScore .scoreButtons button{width:min(100%,36px)!important;min-width:0!important;height:36px!important;min-height:36px!important;flex:1;touch-action:manipulation}
+.groupScoreV2 .groupCardWrap{overflow:visible;margin-inline:0;padding:0}
+.groupScoreV2 .groupV2Grid{min-width:0;width:100%;border:1px solid var(--score-line);border-radius:12px;grid-template-columns:48px minmax(0,1fr) 55px}
+.groupScoreV2 .compactTeamGrid{grid-template-columns:48px minmax(0,1fr)}
+.groupScoreV2 .compactTeamGrid.withDrives{grid-template-columns:48px minmax(108px,1fr) minmax(80px,1fr)}
+.groupScoreV2 .gvHead{min-width:0;background:#19261c;color:#dce8dc;padding:10px 4px;font-size:.65rem;white-space:normal;overflow-wrap:anywhere;position:static}
+.groupScoreV2 .holeMeta,.groupScoreV2 .groupTeamCell,.groupScoreV2 .groupPlayersHole,.groupScoreV2 .groupCounted,.groupScoreV2 .compactDrivePicker{border-bottom:1px solid var(--score-line);min-width:0;background:#142219}
+.groupScoreV2 .holeMeta{display:flex;flex-direction:column;justify-content:center;padding:7px 2px}
+.groupScoreV2 .holeMeta small{color:#b0bfb2}
+.groupScoreV2 .groupTeamCell{display:grid;align-items:center}
+.groupScoreV2 .groupTeamInput{grid-template-columns:minmax(32px,40px) minmax(32px,50px) minmax(32px,40px);gap:3px;padding:5px 3px;min-width:0;border:0}
+.groupScoreV2 .groupTeamInput>button:not(.scoreClearKeyboard){width:100%!important;min-width:0!important;min-height:40px!important;padding:0!important}
+.groupScoreV2 .groupTeamInput input,.groupScoreV2 .groupPlayerLine input{min-width:0;width:100%!important;background:#1c2d21!important;border:1px solid #405744!important;color:#f0f5ef!important;border-radius:8px!important;padding:5px 0!important;min-height:40px}
+.groupScoreV2 .underPar input{border-color:#76b884!important;color:#a6e3af!important}
+.groupScoreV2 .overPar input{border-color:#c28c80!important;color:#efb2a7!important}
+.groupScoreV2 .compactDrivePicker{display:flex;justify-content:center;flex-direction:column;padding:5px 4px}
+.groupScoreV2 .drivePicker label{color:#dce8dc}
+.groupScoreV2 .drivePicker select{width:100%;min-width:0;min-height:40px;background:#213326;color:#f0f5ef;border:1px solid #405744;border-radius:8px;margin:0;padding:5px 3px;font-size:16px}
+.groupScoreV2 .drivePicker small{color:#b0bfb2;overflow-wrap:anywhere}
+.groupScoreV2 .groupPlayerLine{grid-template-columns:minmax(0,1fr) 30px minmax(28px,40px) 30px 35px;gap:3px;padding:3px 0;min-width:0}
+.groupScoreV2 .groupPlayerLine>b{overflow-wrap:anywhere;font-size:.72rem}
+.groupScoreV2 .groupPlayerLine>span{font-size:.7rem}
+.groupScoreV2 .groupPlayerLine>button:not(.scoreClearKeyboard){padding:0!important;min-width:0!important;width:100%!important;min-height:36px!important}
+.groupScoreV2 .groupPlayerLine.counted{background:#233b28}
+.groupScoreV2 .groupPlayerLine.yellowBall{outline-color:#e5cb73}
+.groupScoreV2 .groupCounted{font-size:.75rem;color:#d9e6da}
+.groupScoreV2 .compactGroupSummary{position:sticky;top:68px;z-index:6;background:#0b140d;padding:5px 0;display:grid;gap:6px}
+.groupScoreV2 .compactGroupTotals,.groupScoreV2 .compactDriveTotals{background:#19291e;border:1px solid #344a39;border-radius:12px;padding:8px}
+.groupScoreV2 .compactGroupTotals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.groupScoreV2 .compactGroupTotals span{display:grid;gap:3px;text-align:center}
+.groupScoreV2 .compactGroupTotals small,.groupScoreV2 .compactDriveTotals>b{font-size:.62rem;color:#b8cdbb;letter-spacing:.03em}
+.groupScoreV2 .compactGroupTotals b{font-size:1rem;color:#dce8dc}
+.groupScoreV2 .compactGroupTotals span:last-child b{color:#a6e3af}
+.groupScoreV2 .compactDriveGrid{display:grid;grid-template-columns:repeat(var(--drive-players),minmax(0,1fr));gap:5px;margin-top:6px}
+.groupScoreV2 .compactDriveGrid>div{display:grid;gap:4px;min-width:0;text-align:center}
+.groupScoreV2 .compactDriveGrid span{font-size:.67rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e0eae0}
+.groupScoreV2 .compactDriveGrid strong{font-size:.9rem;color:#e0eae0}
+.groupScoreV2 .compactDriveGrid .driveMet strong{color:#a6e3af}
+.groupScoreV2 .driveProgress{height:4px;border-radius:10px;background:#3a4c3f;overflow:hidden}
+.groupScoreV2 .driveProgress i{display:block;height:100%;background:#91d99d}
+.groupScoreV2 .compactGroupActions{position:sticky;bottom:0;z-index:7;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#0b140df5;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.groupScoreV2 .compactGroupActions button{margin:0;min-height:48px;padding:8px;font-size:.75rem}
+.groupScoreV2 .compactGroupActions .danger{background:#512422;color:#f4b8b4;border-color:#75403b}
+.groupScoreV2 .visuallyHidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:380px){.groupScore .groupGrid{grid-template-columns:32px repeat(var(--players),minmax(0,1fr))}.groupScore .holeCalc,.groupScore .holeCalc b{font-size:8px}.groupScore .scoreButtons{gap:2px}.groupScoreV2 .compactTeamGrid.withDrives{grid-template-columns:38px minmax(104px,1fr) minmax(72px,1fr)}.groupScoreV2 .compactIndividualGrid{grid-template-columns:34px minmax(0,1fr) 39px}.groupScoreV2 .groupPlayerLine{grid-template-columns:minmax(0,1fr) 25px 29px 25px 29px;gap:2px}}
+
+
+/* Keep sticky scorecard actions above the iOS home indicator, including standalone PWA. */
+.app.score .scoreactions,
+.app.score .compactGroupActions {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: 0;
+  z-index: 45;
+}
+.app.score .scoreactions > button,
+.app.score .compactGroupActions > button {
+  min-height: 48px;
+}
+.app.score.groupScore > main,
+.app.score.groupScoreV2 > main {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}

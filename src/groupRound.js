@@ -5,12 +5,22 @@ export const ENABLED_TEAM_STABLEFORD=['best1','best2','best3','cha-cha-cha'];
 export const SELECTED_DRIVE_FORMATS=new Set(['scramble','scramble-standard','pairs-scramble','florida','shamble','greensomes','gruesomes','pinehurst']);
 export const TEE_ORDER_FORMATS=new Set(['foursomes','foursomes-match']);
 export function groupMinimumPlayers(format){return format==='irish-fourball'?4:['best3','cha-cha-cha','florida'].includes(format)?3:2;}
+export const MINIMUM_DRIVE_FORMATS=new Set(['scramble','scramble-standard','pairs-scramble','florida']);
+export function maximumMinimumDrives(holesMode,teamSize){return Math.floor((holesMode==='front9'||holesMode==='back9'?9:18)/Math.max(1,teamSize));}
+export function minimumDriveError(c,teamSize){
+ if(!MINIMUM_DRIVE_FORMATS.has(c.format))return null;
+ const minimum=Number(c.minimumDrivesPerPlayer??0),max=maximumMinimumDrives(c.holesMode,teamSize);
+ if(!Number.isInteger(minimum)||minimum<0)return 'Minimum selected drives must be a non-negative whole number.';
+ if(minimum>max)return 'Invalid competition minimum: '+minimum+' drives per golfer for '+teamSize+' golfers. Maximum is '+max+'. Ask the organiser to correct the competition settings.';
+ return null;
+}
 export function groupStartError({c,ids,me,admin=false,memberIds=[],saved=null}){
  const players=ids.filter(Boolean);
  if(new Set(players).size!==players.length)return 'Choose each golfer only once.';
  const min=groupMinimumPlayers(c.format);
  if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)&&players.length!==2)return 'This pairs format needs exactly two golfers.';
  if(players.length<min||players.length>4)return `This format needs ${min}–4 golfers.`;
+ const driveError=minimumDriveError(c,players.length);if(driveError)return driveError;
  if(!admin&&!players.includes(me.id))return 'Your playing group must include you.';
  if(!admin&&players.some(id=>id!==me.id&&!memberIds.includes(id)))return 'Choose golfers who belong to this group.';
  const other=(c.roundGroups||[]).find(g=>g.id!==saved?.id&&(g.playerIds||[]).some(id=>players.includes(id)));
@@ -29,9 +39,11 @@ export function groupCompetitionUpdate(c,patch,{admin=false,now}={}){
 
 export function groupSubmissionError(group,c,state){
  const holes=c.holesMode==='front9'?Array.from({length:9},(_,i)=>i):c.holesMode==='back9'?Array.from({length:9},(_,i)=>i+9):Array.from({length:18},(_,i)=>i);
- if(c.trackSelectedDrives===true&&SELECTED_DRIVE_FORMATS.has(c.format)){
+ const driveError=minimumDriveError(c,(group?.playerIds||[]).length);if(driveError)return driveError;
+ if((c.trackSelectedDrives===true||(MINIMUM_DRIVE_FORMATS.has(c.format)&&+c.minimumDrivesPerPlayer>0))&&SELECTED_DRIVE_FORMATS.has(c.format)){
   const missing=holes.filter(i=>!(group?.selectedDrivePlayerIds||[])[i]).length;
   if(missing)return `Choose whose drive was selected on ${missing} competition hole${missing===1?'':'s'} before submitting.`;
+  if(holes.some(i=>!(group?.playerIds||[]).includes(group?.selectedDrivePlayerIds?.[i])))return 'Every selected drive must belong to a golfer in this team.';
   const minimum=Math.max(0,+c.minimumDrivesPerPlayer||0);
   if(minimum){
    const counts=Object.fromEntries((group?.playerIds||[]).map(id=>[id,0]));

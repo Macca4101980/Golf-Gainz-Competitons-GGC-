@@ -1905,3 +1905,6 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .ggcMembershipMember{width:100%;text-align:left;white-space:normal;gap:10px}
 .ggcMembershipMember span{min-width:0;overflow-wrap:anywhere}
 .ggcSupportMessage{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Independent My Golf support tile; header shares My Money styling. */
+.ggcSupportBody{padding:0 14px 14px;min-width:0}

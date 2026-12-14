@@ -1,7 +1,7 @@
 import{isEnteredHoleScore,isNoReturnScore}from'./scoreInput.js';
 import{competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
 import{competitionCourse}from'./competitionCourse.js';
-import{teamPlayingHandicap}from'./advancedScoring.js';
+import{rawTeamPlayingHandicap,teamPlayingHandicap}from'./advancedScoring.js';
 import{pairDisplayName,pairForPlayers}from'./pairing.js';
 
 export const GROUP_FORMATS=new Set(['scramble','scramble-standard','florida','pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match','shamble','best1','best2','best3','cha-cha-cha','irish-fourball','bowmaker','alliance','yellow-ball']);
@@ -31,7 +31,7 @@ function selectedIndexes(c,hs){return c.holesMode==='front9'?[0,1,2,3,4,5,6,7,8]
 function courseData(c,state){return competitionCourse(c,state)}
 function cardFor(state,c,id){return(state.cards||[]).find(x=>x.compId===c.id&&x.playerId===id)}
 function playerHole(state,c,id,h,i){const p=(state.players||[]).find(x=>x.id===id);const card=cardFor(state,c,id);const{tee,par,holes}=competitionCourse(c,state,card);const hole=holes[i]||h;const allowance=c.handicapAllowance??95;const ph=card?.playingHandicap??playingHandicap(card?.handicapIndexUsed??competitionHandicapIndex(c,state,id),tee,par,allowance);const gross=+(card?.gross?.[i]||0),shots=holeStrokes(ph,hole.si,holes.length);return{entered:isEnteredHoleScore(card?.gross?.[i]),id,name:p?.name||'Golfer',gross,shots,net:gross?gross-shots:null,points:stablefordPoints(gross,hole.par,shots)}}
-export function scrambleTeamHandicap(playerIds,c,state){if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)){const allowance=teamPlayingHandicap(playerIds,c,state);return competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}const{tee,par}=courseData(c,state);const hs=playerIds.map(id=>{const p=(state.players||[]).find(x=>x.id===id);return courseHandicap(competitionHandicapIndex(c,state,id),tee,par)}).sort((a,b)=>a-b);const pct=hs.length>=4?[.25,.20,.15,.10]:hs.length===3?[.30,.20,.10]:hs.length===2?[.35,.15]:[1];const allowance=hs.reduce((n,h,i)=>n+h*(pct[i]??0),0);return GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}
+export function scrambleTeamHandicap(playerIds,c,state){if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)){const allowance=c.format==='pairs-scramble'&&c.scrambleRanking==='decimal'?rawTeamPlayingHandicap(playerIds,c,state):teamPlayingHandicap(playerIds,c,state);return competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}const{tee,par}=courseData(c,state);const hs=playerIds.map(id=>{const p=(state.players||[]).find(x=>x.id===id);return courseHandicap(competitionHandicapIndex(c,state,id),tee,par)}).sort((a,b)=>a-b);const pct=hs.length>=4?[.25,.20,.15,.10]:hs.length===3?[.30,.20,.10]:hs.length===2?[.35,.15]:[1];const allowance=hs.reduce((n,h,i)=>n+h*(pct[i]??0),0);return GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}
 export const SCRAMBLE_RANKING_FORMATS=new Set(['scramble','scramble-standard','pairs-scramble','florida']);
 export function scrambleCountback(a,b){
  const ah=a.holes.filter(Boolean),bh=b.holes.filter(Boolean);

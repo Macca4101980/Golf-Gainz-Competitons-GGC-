@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useState} from 'react';
-import {ShieldCheck,RefreshCw,ChevronDown,CheckCircle2} from 'lucide-react';
+import {ShieldCheck,RefreshCw,CheckCircle2} from 'lucide-react';
 import MembershipAdmin from './MembershipAdmin.jsx';
 import MembershipSupport from './MembershipSupport.jsx';
 import {MEMBERSHIP_TIERS,membershipStatus,membershipAction} from './membership.js';
@@ -36,7 +36,7 @@ export default function MembershipPanel({client,userId}){
  const m=data?membershipStatus(data.row):null;
  const isAdmin=!!data?.admin;
  const summary=!m?(busy?'Loading membership…':'Membership unavailable'):m.expired?`${tierName(m.previousTier)} membership expired ${shortDate(m.validUntil)} · Free member`:m.tier===1?'Free member':`${m.tier===3?'Pro member':'Organiser member'} — ${m.unlimited?'No expiry':'Valid to '+shortDate(m.validUntil)}`;
- return <section className={'card ggcMembership ggcMembershipAccordion'+(panelOpen?' isOpen':'')}><button type="button" className="ggcMembershipAccordionHead" aria-expanded={panelOpen} aria-controls="ggcMembershipDetails" onClick={()=>setPanelOpen(v=>!v)}><ShieldCheck size={24} className="ggcMembershipLeadIcon"/><span><strong>GGC Membership</strong><small>{summary}</small></span><ChevronDown size={22} className="ggcMembershipChevron"/></button>
+ return <section className={'card ggcMembership ggcMembershipAccordion'+(panelOpen?' isOpen':'')}><button type="button" className="ggcMembershipAccordionHead" aria-expanded={panelOpen} aria-controls="ggcMembershipDetails" onClick={()=>setPanelOpen(v=>!v)}><ShieldCheck size={24} className="ggcMembershipLeadIcon"/><span><strong>GGC Membership</strong><small>{summary}</small></span><strong aria-hidden="true" className="ggcMembershipChevron">›</strong></button>
  {panelOpen&&<div id="ggcMembershipDetails" className="ggcMembershipDetails"><div className="ggcMembershipHeading"><small>MEMBERSHIP DETAILS</small><button type="button" className="ggcMembershipRefresh" onClick={reload} disabled={busy} aria-label="Refresh membership"><RefreshCw size={18}/></button></div>
  {error&&<p role="alert" className="ggcMembershipNotice">{error}</p>}
  {!m?<p className="muted">{busy?'Loading membership…':'Membership status unavailable'}</p>:<>

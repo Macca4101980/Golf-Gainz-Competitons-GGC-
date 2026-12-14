@@ -1,0 +1,29 @@
+const check=r=>{if(r.error)throw Error(r.error.message||'Billing request failed');return r.data};
+export function createBilling(client,stripe,config){return async(body,user)=>{
+ const base=new URL(config.appUrl);if(base.protocol!=='https:')throw Error('Secure return URL required');
+ let account=check(await client.from('ggc_billing_accounts').select('*').eq('user_id',user.id).maybeSingle());
+ if(body.action==='portal'){
+  if(!account)throw Error('No billing account exists yet.');
+  const session=await stripe.billingPortal.sessions.create({customer:account.customer_id,return_url:base.origin});return {url:session.url};
+ }
+ if(![2,3].includes(body.tier)||!['manual','automatic'].includes(body.renewal))throw Error('Choose a membership and renewal option.');
+ const price=config.prices[`${body.tier}_${body.renewal}`];if(!price)throw Error('This plan is not configured yet.');
+ // Validate the catalog before any checkout can be charged.
+ const catalog=await stripe.prices.retrieve(price);
+ if(catalog.livemode!==config.livemode||!catalog.active||catalog.currency!=='gbp'||catalog.unit_amount!==(body.tier===2?599:899)||(body.renewal==='automatic'?(catalog.recurring?.interval!=='year'||catalog.recurring.interval_count!==1):!!catalog.recurring))throw Error('The Stripe price does not match this membership.');
+ const row=check(await client.from('ggc_memberships').select('valid_until').eq('user_id',user.id).maybeSingle());
+ if(body.renewal==='automatic'&&Date.parse(row?.valid_until)>Date.now()&&Date.parse(row.valid_until)<=Date.now()+48*3600000)throw Error('Use manual renewal until this membership expires, or enable automatic renewal more than 48 hours before expiry.');
+ const order=check(await client.rpc('ggc_reserve_checkout',{p_user:user.id,p_tier:body.tier,p_renewal:body.renewal}));
+ if(order.session_id){const session=await stripe.checkout.sessions.retrieve(order.session_id);if(session.status==='open'&&session.url)return {url:session.url};throw Error('Checkout has finished. Refresh your membership.');}
+ if(!account){
+  const customer=await stripe.customers.create({email:user.email},{idempotencyKey:`ggc-customer-${user.id}`});
+  check(await client.from('ggc_billing_accounts').upsert({user_id:user.id,customer_id:customer.id},{onConflict:'user_id'}));account={customer_id:customer.id};
+ }
+ const expires=Math.floor(Date.parse(order.expires_at)/1000);
+ const params={automatic_tax:{enabled:false},mode:body.renewal==='automatic'?'subscription':'payment',customer:account.customer_id,line_items:[{price,quantity:1}],success_url:base.origin+'/?ggc_membership=returned',cancel_url:base.origin+'/?ggc_membership=cancelled',expires_at:expires,client_reference_id:order.id,integration_identifier:'ggc_membership_'+order.id.replace(/[^a-z]/g,'').padEnd(8,'a').slice(0,8)};
+ if(body.renewal==='automatic'&&row?.valid_until&&Date.parse(row.valid_until)>Date.now()+48*3600000)params.subscription_data={trial_end:Math.floor(Date.parse(row.valid_until)/1000)};
+
+ const session=await stripe.checkout.sessions.create(params,{idempotencyKey:`ggc-checkout-${order.id}`});
+ check(await client.from('ggc_billing_orders').update({session_id:session.id}).eq('id',order.id));
+ return {url:session.url};
+};}

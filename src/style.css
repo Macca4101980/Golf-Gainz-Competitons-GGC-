@@ -1843,3 +1843,65 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .app.score.groupScoreV2 > main {
   padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
 }
+
+
+/* My Golf membership: scoped to the new panel, no scorecard styles changed. */
+.card.ggcMembership{background:#101c13;color:#edf5ed;border:1px solid #344a39;padding:16px;display:grid;gap:14px;min-width:0}
+.ggcMembership h2,.ggcMembership h3,.ggcMembership h4{margin:0;color:#edf5ed;line-height:1.25}
+.ggcMembership .muted,.ggcMembership small{color:#b8c9ba}
+.ggcMembershipHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ggcMembershipHeading small{font-size:.66rem;letter-spacing:.06em;font-weight:700}
+.ggcMembershipHeading>div{min-width:0}
+.ggcMembershipCurrent,.ggcMembershipPlan,.ggcMembershipAdmin{background:#19291e;border:1px solid #3c5540;border-radius:14px;padding:14px;min-width:0}
+.ggcMembershipCurrent h2{color:#a6e3af;font-size:1.4rem;margin-top:4px}
+.ggcMembershipBadge{background:#294231;color:#bcebc3;border-radius:999px;padding:5px 9px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.ggcMembershipBadge.expired{background:#4b3822;color:#f1d1a1}
+.ggcMembership dl{margin:12px 0;display:grid;gap:0}
+.ggcMembership dl>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #344a39}
+.ggcMembership dt{font-size:.8rem;color:#b8c9ba}
+.ggcMembership dd{margin:0;font-size:.8rem;text-align:right;font-weight:700;overflow-wrap:anywhere}
+.ggcMembership p{font-size:.8rem;line-height:1.45;margin:8px 0;color:#dce9dc}
+.ggcMembership p>svg{vertical-align:middle;margin-right:6px;color:#a6e3af}
+.ggcMembership .ggcMembershipNotice{color:#b8c9ba;font-size:.75rem}
+.ggcMembership .secondary{margin:8px 0 0;border-color:#49634e;background:#283c2d;color:#edf5ed;font-size:.75rem}
+.ggcMembership .secondary:disabled{opacity:.55;cursor:not-allowed}
+.ggcMembershipPlans{display:grid;gap:10px}
+.ggcMembershipPlan strong{color:#a6e3af;font-size:.86rem;text-align:right}
+.ggcMembershipPlan p{display:flex;align-items:flex-start;gap:6px}
+.ggcMembershipPlan p svg{flex:none;margin-top:2px}
+.ggcMembershipAdmin>summary{cursor:pointer;font-size:.8rem;font-weight:800;letter-spacing:.025em;color:#a6e3af}
+.ggcMembershipAdmin>summary svg{vertical-align:middle;margin-right:5px}
+.ggcMembershipSwitch,.ggcMembershipMember{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #344a39;padding:12px 0;font-size:.8rem}
+.ggcMembershipSwitch small,.ggcMembershipMember small{display:block;font-size:.66rem;line-height:1.3;margin-top:3px;overflow-wrap:anywhere}
+.ggcMembershipToggle{flex:none;padding:7px 10px;background:#405045;border-radius:999px;font-size:.68rem;font-weight:800;color:#edf5ed}
+.ggcMembershipMember>span{min-width:0}
+.ggcMembershipMember>span:last-child{text-align:right;white-space:nowrap;font-size:.73rem}
+
+
+/* Compact My Golf membership accordion */
+.card.ggcMembership.ggcMembershipAccordion{padding:0;gap:0;overflow:hidden}
+.ggcMembership .ggcMembershipAccordionHead{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;color:#edf5ed;border:0;border-radius:14px;padding:17px 15px;min-height:66px;box-shadow:none}
+.ggcMembershipAccordionHead>span{flex:1;min-width:0;display:grid;gap:4px}
+.ggcMembershipAccordionHead strong{font-size:1rem;line-height:1.2}
+.ggcMembershipAccordionHead small{font-size:.75rem;line-height:1.35;color:#b8c9ba;letter-spacing:0;font-weight:500}
+.ggcMembershipLeadIcon{flex:none;color:#a6e3af}
+.ggcMembershipChevron{flex:none;color:#dce9dc;transform:rotate(-90deg);transition:transform .15s ease}
+.ggcMembershipAccordion.isOpen .ggcMembershipChevron{transform:rotate(0deg)}
+.ggcMembershipDetails{display:grid;gap:12px;padding:0 14px 14px;border-top:1px solid #344a39}
+.ggcMembershipDetails>.ggcMembershipHeading{padding-top:10px}
+.ggcMembership .ggcMembershipRefresh{width:36px;height:36px;display:grid;place-items:center;background:#283c2d;border:1px solid #49634e;color:#a6e3af;border-radius:10px;padding:0;box-shadow:none}
+.ggcMembership .ggcMembershipRefresh:disabled{opacity:.55}
+.ggcMembership form{display:grid;gap:12px;margin:12px 0}
+.ggcMembership form label{display:grid;gap:6px;font-size:.85rem}
+.ggcMembership form label:has(input[type=checkbox]){display:flex;align-items:center}
+.ggcMembership input,.ggcMembership select,.ggcMembership textarea{max-width:100%;min-width:0;box-sizing:border-box;background:#16271d;color:#edf4ee;border:1px solid #49634e;border-radius:8px;padding:10px}
+.ggcMembership input[type=checkbox]{width:auto}
+.ggcMembership textarea{min-height:100px;resize:vertical}
+.ggcMembership details{margin-top:12px}
+.ggcMembership summary{cursor:pointer;padding:10px 0;font-weight:700}
+.ggcMembershipMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.ggcMembershipMetrics>div{display:grid;gap:4px;padding:10px;background:#16271d;border-radius:8px}
+.ggcMembershipMetrics strong{font-size:1.4rem}
+.ggcMembershipMember{width:100%;text-align:left;white-space:normal;gap:10px}
+.ggcMembershipMember span{min-width:0;overflow-wrap:anywhere}
+.ggcSupportMessage{white-space:pre-wrap;overflow-wrap:anywhere}

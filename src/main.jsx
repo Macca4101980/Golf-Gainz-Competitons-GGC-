@@ -759,6 +759,7 @@ function CompModal({
   const [eclecticScoring, setEclecticScoring] = useState(
     existing?.eclecticScoring || "gross",
   );
+  const [scrambleRanking,setScrambleRanking]=useState(existing?.scrambleRanking||preset?.scrambleRanking||'countback');
   const [minimumDrivesPerPlayer, setMinimumDrivesPerPlayer] = useState(
     existing?.minimumDrivesPerPlayer ?? 0,
   );
@@ -855,6 +856,7 @@ function CompModal({
       setEclecticRounds(d.eclecticRounds ?? eclecticRounds);
       setEclecticScoring(d.eclecticScoring ?? eclecticScoring);
       setMinimumDrivesPerPlayer(d.minimumDrivesPerPlayer ?? minimumDrivesPerPlayer);
+      setScrambleRanking(d.scrambleRanking??scrambleRanking);
       setCourse(d.course ?? course);
       setTee(d.tee ?? tee);
       setBatchRoundCourses(d.batchRoundCourses ?? batchRoundCourses);
@@ -890,7 +892,7 @@ function CompModal({
       modifiedPoints,
       eclecticRounds,
       eclecticScoring,
-      minimumDrivesPerPlayer,
+      minimumDrivesPerPlayer,scrambleRanking,
       course,
       tee,
       fee,
@@ -919,7 +921,7 @@ function CompModal({
     modifiedPoints,
     eclecticRounds,
     eclecticScoring,
-    minimumDrivesPerPlayer,
+    minimumDrivesPerPlayer,scrambleRanking,
     course,
     tee,
     fee,
@@ -1086,6 +1088,7 @@ function CompModal({
       eclecticRounds: Math.max(2, +eclecticRounds || 3),
       eclecticScoring,
       minimumDrivesPerPlayer: Math.max(0, Math.min(18, +minimumDrivesPerPlayer || 0)),
+      ...(['scramble','scramble-standard','pairs-scramble','florida'].includes(format)?{scrambleRanking:existing&&(hasScores||rosterPolicy.started)?existing.scrambleRanking:scrambleRanking}:{}),
       trackSelectedDrives: ['scramble','scramble-standard','pairs-scramble','florida','shamble','greensomes','gruesomes','pinehurst'].includes(format),
       trackTeeOrder: ['foursomes','foursomes-match'].includes(format),
       course,
@@ -1419,6 +1422,7 @@ function CompModal({
           </small>
         </label>
       )}
+      {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && <label>Scramble ranking<select value={scrambleRanking} disabled={rosterPolicy.started} onChange={e=>setScrambleRanking(e.target.value)}><option value="countback">Whole-number net score, then countback</option><option value="decimal">Decimal net score (1 decimal), then countback</option></select><small>Choose before scoring begins.</small></label>}
       {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && (
         <label>
           Minimum selected drives per golfer

@@ -1,3 +1,5 @@
+> Released to production on 14 December 2026 with payments and enforcement OFF. See [release results](MEMBERSHIP-RELEASE-2026-12-14.md). The preparation record below describes the earlier checkpoints; its outstanding two-session gate was subsequently completed.
+
 # GGC membership release preparation — payments OFF
 
 Prepared 14 December 2026. Branch: membership-support-development; draft PR #151. Production baseline verified as f7eb1352589c85160ea30ef61d6f15c19df0c225, deployment dpl_M2EeNV6TvqB7bWJ8ZKy46RVFD2v6. The candidate includes this production commit. No main merge, production installation or promotion has been performed.

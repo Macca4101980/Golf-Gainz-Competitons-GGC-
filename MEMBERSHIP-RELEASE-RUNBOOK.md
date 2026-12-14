@@ -1,3 +1,5 @@
+> The authorised payments-off rollout was executed on 14 December 2026. See [release results](MEMBERSHIP-RELEASE-2026-12-14.md). The sequence below is retained for operational reference. Live payment activation remains unauthorised.
+
 # Membership release runbook — payments OFF
 
 Prepared 14 December 2026 for draft PR #151. Authorised now: prepare/review and stage on the isolated test site. Not performed: main merge, production schema changes, production publication or live Stripe activation. Keep both payments and enforcement OFF.

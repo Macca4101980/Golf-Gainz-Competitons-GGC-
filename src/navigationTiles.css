@@ -1,0 +1,120 @@
+/* Shared navigation/disclosure design. Data cards and score tables keep their own surfaces. */
+:root{
+ --ggc-tile-bg:#0b1710;
+ --ggc-tile-border:#314238;
+ --ggc-tile-text:#eef4ef;
+ --ggc-tile-muted:#b8c9ba;
+ --ggc-tile-icon:#61e943;
+ --ggc-tile-radius:20px;
+ --ggc-tile-gap:18px;
+ --ggc-tile-pad:18px 20px;
+}
+:is(.myMoney,.card.ggcMembership.ggcMembershipAccordion,.groupList.card,.settingsGroup.card){
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+ border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
+ box-shadow:none;margin:0 0 var(--ggc-tile-gap);
+}
+:is(.myMoney>summary,.card.ggcMembership .ggcMembershipAccordionHead,.wlSeasonTwirl>summary,.groupCompTwirl>summary,.groupList.card,.settingsTiles>button.card,.settingsGroupPick){
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:var(--ggc-tile-pad);color:var(--ggc-tile-text);font-family:inherit;
+ text-align:left;cursor:pointer;box-sizing:border-box;
+}
+:is(.wlSeasonTwirl>summary,.groupCompTwirl>summary,.settingsTiles>button.card){
+ background:var(--ggc-tile-bg);border:1px solid var(--ggc-tile-border);
+ border-radius:var(--ggc-tile-radius);box-shadow:none;min-height:72px;margin:0;
+}
+.wlSeasonTwirl,.groupCompTwirl{margin:0 0 var(--ggc-tile-gap)}
+.groupCompTwirl>summary{margin-bottom:12px}
+.groupList.card{min-height:72px}
+span.ggcTileLabel.ggcTileLabel{
+ display:flex;align-items:center;gap:10px;min-width:0;flex:1;
+}
+span.ggcTileCopy.ggcTileCopy{display:grid;gap:4px;min-width:0}
+span.ggcTileCopy>b{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:0;overflow-wrap:anywhere}
+span.ggcTileCopy>small{font-size:13px;font-weight:400;line-height:1.4;color:var(--ggc-tile-muted);overflow-wrap:anywhere}
+svg.ggcTileIcon.ggcTileIcon{width:23px;height:24px;flex:0 0 23px;color:var(--ggc-tile-icon)}
+:is(.myMoney>summary,.wlSeasonTwirl>summary,.groupCompTwirl>summary)>strong{
+ flex:none;color:var(--ggc-tile-text);font-size:28px;line-height:1;font-weight:700;
+ transition:transform .2s;
+}
+:is(.groupList.card,.settingsTiles>button.card,.settingsGroupPick)>svg,
+.homeHelpCard>svg{width:23px;height:24px;flex:0 0 23px;color:var(--ggc-tile-text)}
+:is(.groupList.card,.groupCompTwirl>summary) .groupCompCount{color:var(--ggc-tile-muted)}
+.groupCompTwirl>summary .groupCompCount{margin-left:auto;font-size:13px}
+.myMoney>summary b{font-size:16px;font-weight:700;line-height:1.3}
+.myMoney>summary svg{height:24px;flex:none;color:var(--ggc-tile-icon)}
+.card.ggcMembership .ggcMembershipTitle{font-size:16px;line-height:1.3}
+.card.ggcMembership .ggcMembershipSummary{color:var(--ggc-tile-muted);font-size:13px;line-height:1.4}
+/* Settings uses the same navigation labels, including readable visibility controls. */
+.settingsTiles{grid-template-columns:1fr;gap:var(--ggc-tile-gap)}
+.settingsTiles>button.card{width:100%;min-height:72px}
+.settingsTiles>button.card.selected{outline:2px solid var(--ggc-tile-icon);outline-offset:2px}
+.settingsTiles>button.card.selected>svg{transform:rotate(90deg)}
+.settingsGroup.card{padding:0;overflow:hidden;gap:0}
+.settingsGroup.card.hidden{background:#102018;border-color:var(--ggc-tile-border);opacity:1}
+.card.settingsGroup button.settingsGroupPick{
+ border:0;border-radius:0;background:transparent;color:var(--ggc-tile-text);
+ font-weight:400;padding:var(--ggc-tile-pad);
+}
+.settingsGroupVisibility{color:var(--ggc-tile-muted);border-color:var(--ggc-tile-border);padding:10px 16px}
+/* Home group rows and help actions use the same visual family. */
+.ggcHomeGroups{margin-bottom:var(--ggc-tile-gap)}
+.societyRow{background:var(--ggc-tile-bg);border-color:var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);padding:var(--ggc-tile-pad);margin:0 0 var(--ggc-tile-gap);gap:12px}
+.societyRow>span{min-width:0;overflow-wrap:anywhere}
+.societyRow b{font-size:16px;font-weight:700}
+.societyRow small{font-size:13px;color:var(--ggc-tile-muted)}
+.homeHelpGrid{grid-template-columns:1fr;gap:var(--ggc-tile-gap);margin:0 0 var(--ggc-tile-gap)}
+.homeHelpCard{
+ display:flex;justify-content:space-between;min-height:72px;
+ padding:var(--ggc-tile-pad)!important;border:1px solid var(--ggc-tile-border)!important;
+ border-radius:var(--ggc-tile-radius)!important;background:var(--ggc-tile-bg)!important;
+ color:var(--ggc-tile-text)!important;
+}
+.homeHelpCard .ggcTileCopy b{font-size:16px;letter-spacing:0;line-height:1.3}
+.homeHelpCard .ggcTileCopy small{font-size:13px;line-height:1.4;color:var(--ggc-tile-muted)}
+/* Dark disclosure headers wrap independently styled result-table bodies. */
+.card.wlSection,.card.swindleSection,.card.ggcSeasonSection{
+ padding:0;margin:0 0 var(--ggc-tile-gap);overflow:hidden;
+ border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
+}
+:is(.wlSectionSummary,.swindleSection>summary,.ggcSeasonSection>summary){
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ margin:0;padding:var(--ggc-tile-pad);min-height:72px;
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);font-size:16px;font-weight:700;
+ letter-spacing:0;list-style:none;cursor:pointer;
+}
+.wlSection[open]>.wlSectionSummary{margin:0}
+:is(.wlSectionSummary,.swindleSection>summary,.ggcSeasonSection>summary)::after{
+ content:'›';font-size:28px;line-height:1;color:var(--ggc-tile-text);
+ transform:none;transition:transform .2s;flex:none;
+}
+:is(.wlSection,.swindleSection,.ggcSeasonSection)[open]>summary::after{transform:rotate(90deg)}
+.swindleSection>summary>span:not(.ggcTileLabel){display:none}
+.swindleSectionBody,.ggcResultSectionBody{padding:17px;background:#f5f6f3;color:#101712}
+.completedTwirl>summary{
+ display:flex;align-items:center;gap:12px;border:1px solid var(--ggc-tile-border);
+ border-radius:var(--ggc-tile-radius);padding:var(--ggc-tile-pad);
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);font-size:16px;font-weight:700;letter-spacing:0;
+}
+.completedTwirl>summary::before{display:none}
+.completedTwirl>summary::after{content:'›';font-size:28px;line-height:1;transition:transform .2s}
+.completedTwirl[open]>summary::after{transform:rotate(90deg)}
+.completedTwirl>summary>span{float:none;margin-left:auto;color:var(--ggc-tile-muted);font-size:13px;opacity:1}
+/* Chat keeps its existing viewport and keyboard sizing; only the visual treatment is shared. */
+.ggcChatScreen>.ggcChatAccordion,.ggcChatScreen>.ggcGroupMemberAccordion{
+ border-color:var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);background:var(--ggc-tile-bg);
+}
+.ggcChatAccordionToggle{background:var(--ggc-tile-bg)!important;color:var(--ggc-tile-text)!important;font-weight:700;letter-spacing:0}
+.ggcChatScreen>.ggcGroupMemberAccordion>summary{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);font-weight:700}
+.ggcChatAccordionToggle>svg:first-child,.ggcGroupMemberAccordion>summary svg{color:var(--ggc-tile-icon)}
+.ggcGroupMemberAccordion>summary::after{content:'›';font-size:28px;transition:transform .2s}
+.ggcGroupMemberAccordion[open]>summary::after{content:'›';transform:rotate(90deg)}
+@media(max-width:520px){
+ .settingsGroupVisibility{padding:10px}
+ .settingsGroupLabels span:last-child{width:38px}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.myMoney,.wlSeasonTwirl,.groupCompTwirl,.completedTwirl)>summary>strong,
+ .completedTwirl>summary::after,.wlSectionSummary::after,.swindleSection>summary::after,
+ .ggcSeasonSection>summary::after,.ggcGroupMemberAccordion>summary::after,.ggcChatAccordionChevron{transition:none}
+}

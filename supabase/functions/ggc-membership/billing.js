@@ -20,7 +20,7 @@ export function createBilling(client,stripe,config){return async(body,user)=>{
   check(await client.from('ggc_billing_accounts').upsert({user_id:user.id,customer_id:customer.id},{onConflict:'user_id'}));account={customer_id:customer.id};
  }
  const expires=Math.floor(Date.parse(order.expires_at)/1000);
- const params={mode:body.renewal==='automatic'?'subscription':'payment',customer:account.customer_id,line_items:[{price,quantity:1}],success_url:base.origin+'/?ggc_membership=returned',cancel_url:base.origin+'/?ggc_membership=cancelled',expires_at:expires,client_reference_id:order.id,integration_identifier:'ggc_membership_'+order.id.replace(/[^a-z]/g,'').padEnd(8,'a').slice(0,8)};
+ const params={automatic_tax:{enabled:false},mode:body.renewal==='automatic'?'subscription':'payment',customer:account.customer_id,line_items:[{price,quantity:1}],success_url:base.origin+'/?ggc_membership=returned',cancel_url:base.origin+'/?ggc_membership=cancelled',expires_at:expires,client_reference_id:order.id,integration_identifier:'ggc_membership_'+order.id.replace(/[^a-z]/g,'').padEnd(8,'a').slice(0,8)};
  if(body.renewal==='automatic'&&row?.valid_until&&Date.parse(row.valid_until)>Date.now()+48*3600000)params.subscription_data={trial_end:Math.floor(Date.parse(row.valid_until)/1000)};
 
  const session=await stripe.checkout.sessions.create(params,{idempotencyKey:`ggc-checkout-${order.id}`});

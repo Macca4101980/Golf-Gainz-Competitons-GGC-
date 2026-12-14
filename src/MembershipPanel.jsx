@@ -1,15 +1,17 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {ShieldCheck,RefreshCw,ChevronDown,CheckCircle2} from 'lucide-react';
-import {MEMBERSHIP_TIERS,membershipStatus} from './membership.js';
+import MembershipAdmin from './MembershipAdmin.jsx';
+import MembershipSupport from './MembershipSupport.jsx';
+import {MEMBERSHIP_TIERS,membershipStatus,membershipAction} from './membership.js';
 
 const dateLabel=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Europe/London'}).format(new Date(value)):'—';
 const shortDate=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/London'}).format(new Date(value)):'—';
 const price=tier=>tier===1?'Free':'£'+(MEMBERSHIP_TIERS[tier].pence/100).toFixed(2)+' / year';
-const tierName=tier=>MEMBERSHIP_TIERS[tier]?.name||'Golfer';
-const features={1:['Join groups and competitions','Enter scores, see results and personal winnings','Manage existing competitions if appointed group admin'],2:['Everything in Golfer','Create groups and standalone competitions','Manage draws, handicaps and prize money'],3:['Everything in Organiser','Create leagues, Order of Merit and linked competitions','Create multi-round tours and knockout series']};
+const tierName=tier=>MEMBERSHIP_TIERS[tier]?.name||'Free';
+const features={1:['Join groups and competitions','Enter scores, see results and personal winnings','Manage existing competitions if appointed group admin'],2:['Everything in Free','Create groups and standalone competitions','Manage draws, handicaps and prize money'],3:['Everything in Organiser','Create leagues, Order of Merit and linked competitions','Create multi-round tours and knockout series']};
 
 export default function MembershipPanel({client,userId}){
- const [snapshot,setSnapshot]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[expanded,setExpanded]=useState(false),[panelOpen,setPanelOpen]=useState(false);
+ const [snapshot,setSnapshot]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[expanded,setExpanded]=useState(false),[panelOpen,setPanelOpen]=useState(false),[renewal,setRenewal]=useState('manual'),[checkoutBusy,setCheckoutBusy]=useState(false);
  const refresh=useCallback(async()=>{
   if(!client||!userId)return null;
   const [settings,membership,admin]=await Promise.all([
@@ -19,9 +21,8 @@ export default function MembershipPanel({client,userId}){
   ]);
   const failure=[settings,membership,admin].find(r=>r.error);
   if(failure)throw failure.error;
-  let members=[];
-  if(admin.data){const r=await client.from('ggc_memberships').select('user_id,tier,valid_until,complimentary,auto_renew').order('valid_until',{ascending:true}).limit(100);if(r.error)throw r.error;members=r.data||[]}
-  return {userId,settings:settings.data,row:membership.data,admin:!!admin.data,members};
+  const history=await client.from('ggc_membership_ledger').select('event_key,tier,source,paid_at,new_until,amount_pence,currency').eq('user_id',userId).order('paid_at',{ascending:false}).limit(30);if(history.error)throw history.error;
+  return {userId,settings:settings.data,row:membership.data,admin:!!admin.data,history:history.data||[]};
  },[client,userId]);
  useEffect(()=>{let active=true;setSnapshot(null);setError('');setExpanded(false);setPanelOpen(false);
   if(!client||!userId)return;
@@ -29,6 +30,7 @@ export default function MembershipPanel({client,userId}){
   return()=>{active=false};
  },[refresh,client,userId]);
  async function reload(){setBusy(true);setError('');try{setSnapshot(await refresh())}catch{setError('Membership information could not be refreshed.')}finally{setBusy(false)}}
+ async function checkout(tier,action='checkout'){setCheckoutBusy(true);setError('');try{const result=await membershipAction(client,{action,tier,renewal});const target=new URL(result.url);if(target.protocol!=='https:'||!['checkout.stripe.com','billing.stripe.com'].includes(target.hostname))throw Error('Secure checkout returned an unexpected address.');window.location.assign(target.href)}catch(e){setError(e.message);setCheckoutBusy(false)}}
  if(!client||!userId)return null;
  const data=snapshot?.userId===userId?snapshot:null;
  const m=data?membershipStatus(data.row):null;
@@ -44,7 +46,10 @@ export default function MembershipPanel({client,userId}){
  {m.expired&&<p>Previous membership: {tierName(m.previousTier)}. Your groups, competitions, scorecards and results remain saved.</p>}
  {!data.settings.enforcement_enabled&&<p className="ggcMembershipNotice">Subscription restrictions are currently disabled.</p>}
  <button type="button" className="secondary" onClick={()=>setExpanded(v=>!v)}>{expanded?'HIDE MEMBERSHIP OPTIONS':'MANAGE MEMBERSHIP'}</button></div>
- {expanded&&<div className="ggcMembershipPlans">{[1,2,3].map(tier=><article key={tier} className="ggcMembershipPlan"><div className="ggcMembershipHeading"><h3>{tierName(tier)}</h3><strong>{price(tier)}</strong></div>{features[tier].map(f=><p key={f}><CheckCircle2 size={15}/>{f}</p>)}{tier>1&&<button type="button" className="secondary" disabled>{tier===m.tier?'RENEW':'UPGRADE'} — NOT AVAILABLE YET</button>}</article>)}<p className="ggcMembershipNotice">Manual or automatic annual renewal will be available when secure checkout is ready. Renewing early preserves remaining access time.</p></div>}
- {isAdmin&&<details className="ggcMembershipAdmin"><summary><ShieldCheck size={18}/> GGC SUPER ADMIN</summary><p>Membership controls are restricted to verified platform administrators.</p><div className="ggcMembershipSwitch"><span>Subscription enforcement<small>Locked off until feature permission tests pass</small></span><span role="switch" aria-label="Subscription enforcement" aria-checked={!!data.settings.enforcement_enabled} aria-disabled="true" className="ggcMembershipToggle">{data.settings.enforcement_enabled?'ON':'OFF'}</span></div><div className="ggcMembershipSwitch"><span>Real payments<small>Locked off until checkout and webhook tests pass</small></span><span role="switch" aria-label="Real payments" aria-checked={!!data.settings.payments_enabled} aria-disabled="true" className="ggcMembershipToggle">{data.settings.payments_enabled?'ON':'OFF'}</span></div><h4>Membership records ({data.members.length}{data.members.length===100?'+':''})</h4>{data.members.length===0?<p>No paid or complimentary memberships yet.</p>:data.members.map(row=>{const status=membershipStatus(row);return <div className="ggcMembershipMember" key={row.user_id}><span><b>{tierName(status.previousTier)}</b><small>{row.user_id}</small></span><span>{status.expired?'Expired':status.unlimited?'Unlimited':dateLabel(status.validUntil)}</span></div>})}<p className="ggcMembershipNotice">Complimentary grants, account search and support requests will be enabled after their protected server actions are implemented.</p></details>}
+ {expanded&&<div className="ggcMembershipPlans"><label>Annual renewal<select value={renewal} onChange={e=>setRenewal(e.target.value)} disabled={checkoutBusy}><option value="manual">Manual — pay for one year</option><option value="automatic">Automatic — renew every year</option></select></label>{[1,2,3].map(tier=><article key={tier} className="ggcMembershipPlan"><div className="ggcMembershipHeading"><h3>{tierName(tier)}</h3><strong>{price(tier)}</strong></div>{features[tier].map(f=><p key={f}><CheckCircle2 size={15}/>{f}</p>)}{tier>1&&<button type="button" className="secondary" disabled={!data.settings.payments_enabled||checkoutBusy||m.unlimited||(m.active&&m.tier!==tier)||m.autoRenew} onClick={()=>checkout(tier)}>{!data.settings.payments_enabled?'CHECKOUT NOT OPEN YET':m.active&&m.tier!==tier?'AVAILABLE AFTER CURRENT MEMBERSHIP':m.unlimited?'COMPLIMENTARY ACCESS':m.autoRenew?'AUTOMATIC RENEWAL ENABLED':tier===m.tier?'RENEW':'CHOOSE '+tierName(tier).toUpperCase()}</button>}</article>)}<p className="ggcMembershipNotice">Manual renewal adds one year to your remaining access. Automatic renewal charges annually; when set up early it starts charging after your existing access ends. Cancelling renewal keeps access until expiry.</p>{(data.settings.payments_enabled||data.row?.auto_renew||data.history.length>0)&&<button type="button" className="secondary" disabled={checkoutBusy} onClick={()=>checkout(null,'portal')}>MANAGE STRIPE BILLING / CANCEL RENEWAL</button>}<details><summary>PAYMENT & RENEWAL HISTORY</summary>{data.history.length?data.history.map(row=><p key={row.event_key}>{dateLabel(row.paid_at)} · {row.source.replaceAll('_',' ')}{row.amount_pence!=null?' · £'+(row.amount_pence/100).toFixed(2):''} · Valid to {dateLabel(row.new_until)}</p>):<p>No payments or renewals recorded.</p>}</details></div>}
+
+ <MembershipSupport client={client} userId={userId}/>
+ {isAdmin&&<MembershipAdmin client={client} onChange={reload}/>}
+
  </>}</div>}</section>
 }

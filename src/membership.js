@@ -1,4 +1,4 @@
-export const MEMBERSHIP_TIERS=Object.freeze({1:{name:'Golfer',pence:0},2:{name:'Organiser',pence:599},3:{name:'Pro Organiser',pence:899}});
+export const MEMBERSHIP_TIERS=Object.freeze({1:{name:'Free',pence:0},2:{name:'Organiser',pence:599},3:{name:'Pro',pence:899}});
 export function membershipStatus(row,now=Date.now()){
  const paidTier=[2,3].includes(row?.tier)?row.tier:1;
  const until=row?.valid_until?Date.parse(row.valid_until):NaN;
@@ -23,4 +23,11 @@ export async function requireMembershipCreation(client,userId,feature){
  client.from('ggc_platform_admins').select('user_id').eq('user_id',userId).maybeSingle()]);
  if(s.error||m.error||a.error)throw new Error('Could not verify membership. Check your connection and try again.');
  if(!mayCreateMembershipFeature({settings:s.data,row:m.data,platformAdmin:!!a.data,feature}))throw new Error(['group','standalone'].includes(feature)?'Organiser membership is required. Visit My Golf to view membership options.':'Pro Organiser membership is required. Visit My Golf to view membership options.');
+}
+
+export async function membershipAction(client,body){
+ const {data,error}=await client.functions.invoke('ggc-membership',{body});
+ if(error){let message='Membership request failed. Please try again.';try{const result=await error.context.json();if(result?.error)message=result.error}catch{}throw new Error(message)}
+ if(data?.error)throw new Error(data.error);
+ return data;
 }

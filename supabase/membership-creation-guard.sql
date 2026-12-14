@@ -7,10 +7,10 @@ begin
  if tg_op='UPDATE' then
    if not old.deleted then
      -- Prevent turning a standalone event into a new linked event to bypass the creation gate.
-     if new.kind<>'comps' or not exists (
+     if new.kind<>'comps' or not (coalesce((new.data->>'format'='eclectic' and new.data->>'format' is distinct from old.data->>'format'),false) or exists (
        select 1 from unnest(array['leagueId','matchplaySeriesId','teamEventId','interClubSeriesId']) k
        where nullif(new.data->>k,'') is not null and new.data->>k is distinct from old.data->>k
-     ) then return new; end if;
+     )) then return new; end if;
      required_tier:=3;
    end if;
  end if;

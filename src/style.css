@@ -1891,3 +1891,17 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .ggcMembershipDetails>.ggcMembershipHeading{padding-top:10px}
 .ggcMembership .ggcMembershipRefresh{width:36px;height:36px;display:grid;place-items:center;background:#283c2d;border:1px solid #49634e;color:#a6e3af;border-radius:10px;padding:0;box-shadow:none}
 .ggcMembership .ggcMembershipRefresh:disabled{opacity:.55}
+.ggcMembership form{display:grid;gap:12px;margin:12px 0}
+.ggcMembership form label{display:grid;gap:6px;font-size:.85rem}
+.ggcMembership form label:has(input[type=checkbox]){display:flex;align-items:center}
+.ggcMembership input,.ggcMembership select,.ggcMembership textarea{max-width:100%;min-width:0;box-sizing:border-box;background:#16271d;color:#edf4ee;border:1px solid #49634e;border-radius:8px;padding:10px}
+.ggcMembership input[type=checkbox]{width:auto}
+.ggcMembership textarea{min-height:100px;resize:vertical}
+.ggcMembership details{margin-top:12px}
+.ggcMembership summary{cursor:pointer;padding:10px 0;font-weight:700}
+.ggcMembershipMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.ggcMembershipMetrics>div{display:grid;gap:4px;padding:10px;background:#16271d;border-radius:8px}
+.ggcMembershipMetrics strong{font-size:1.4rem}
+.ggcMembershipMember{width:100%;text-align:left;white-space:normal;gap:10px}
+.ggcMembershipMember span{min-width:0;overflow-wrap:anywhere}
+.ggcSupportMessage{white-space:pre-wrap;overflow-wrap:anywhere}

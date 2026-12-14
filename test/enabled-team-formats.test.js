@@ -74,7 +74,8 @@ test('selected-drive tracking is additive, validates configured minimums and lea
  scoreGroup.selectedDrivePlayerIds[1]='b';
  assert.equal(groupSubmissionError(scoreGroup,c,state),null);
  assert.equal(groupScore(scoreGroup,c,{...state,comps:[c]}).net,72);
- const legacy={...c,trackSelectedDrives:undefined};
+ // A legacy round has neither selected-drive tracking nor an explicit minimum.
+ const legacy={...c,trackSelectedDrives:undefined,minimumDrivesPerPlayer:0};
  assert.equal(groupSubmissionError({...scoreGroup,selectedDrivePlayerIds:[]},legacy,state),null);
 });
 

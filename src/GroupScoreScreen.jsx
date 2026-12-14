@@ -24,9 +24,9 @@ export default function GroupScoreScreen({c,state,setState,me,back,onPersist,not
  const society=state.societies.find(s=>s.id===c.societyId),admin=society?.ownerId===me.id||(society?.admins||[]).includes(me.id);
  const policy=competitionRosterPolicy(current,state),presetTeams=configuredCompetitionTeams(current,state);
  const initialTeam=presetTeams.find(g=>g.playerIds?.includes(me.id))||(admin?presetTeams[0]:null);
- const [teamId,setTeamId]=useState(initialTeam?.id||'');
+ const [teamId,setTeamId]=useState(initialTeam?.id||(admin?current.roundGroups?.find(g=>g.playerIds?.includes(me.id))?.id:'')||'');
  const assigned=presetTeams.find(g=>g.id===teamId)||null;
- const stored=(admin&&teamId?current.roundGroups?.find(g=>g.id===teamId):null)||(assigned?current.roundGroups?.find(g=>g.id===assigned.id):current.roundGroups?.find(g=>g.playerIds?.includes(me.id)));
+ const stored=admin?current.roundGroups?.find(g=>g.id===teamId):(assigned?current.roundGroups?.find(g=>g.id===assigned.id):current.roundGroups?.find(g=>g.playerIds?.includes(me.id)));
  const saved=stored||assigned;
  const [ids,setIds]=useState(saved?.playerIds||[me.id]);
  const [setup,setSetup]=useState(!(stored&&(stored.startedAt||stored.submitted||groupHasScores(stored,current,state))));

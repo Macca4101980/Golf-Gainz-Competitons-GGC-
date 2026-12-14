@@ -26,3 +26,9 @@ Register the webhook at `/functions/v1/ggc-stripe-webhook` with events exported 
 Observed browser save warning: existing card `65fa6d72-b8a8-46b8-9409-7300dae8850a`, conflict at `gross[6]` (hole 7). Database card last changed 9 December 2026 23:22 UTC. This is a pre-existing local/remote score conflict, not membership denial. The disputed score was not overwritten.
 
 Dot monitoring preparation consists of the protected metrics, ticket and diagnostic endpoints and payment review queue. No recurring task or outgoing notification has been enabled.
+
+## Deployed browser validation
+
+Deployment `dpl_3vYKS6LmRcshrRM8F2Mrf7hEGcW2` is READY at https://ggc-isolated-test.vercel.app, application commit `ba36ba72d8505213a1710deda1b815985d6e9aa2`. The final suite has 682 passed and 5 existing skips (687 tests total).
+
+Authenticated browser checks confirmed the membership accordion, Free summary, account search for the known test administrator, member details/audit view, and support form. A clearly labelled synthetic support report saved (reference `5adcdcf5`) and reopened in a second browser tab. Both tabs shared the same signed-in account; this is not a distinct-session or cross-account isolation test. Complimentary grant behavior was verified in the rolled-back SQL tests; no persistent complimentary membership was issued in browser testing. Actual Stripe sandbox checkout and separate-session checks remain before release.

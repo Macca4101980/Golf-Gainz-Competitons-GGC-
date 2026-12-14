@@ -1826,3 +1826,20 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .groupScoreV2 .compactGroupActions .danger{background:#512422;color:#f4b8b4;border-color:#75403b}
 .groupScoreV2 .visuallyHidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:380px){.groupScore .groupGrid{grid-template-columns:32px repeat(var(--players),minmax(0,1fr))}.groupScore .holeCalc,.groupScore .holeCalc b{font-size:8px}.groupScore .scoreButtons{gap:2px}.groupScoreV2 .compactTeamGrid.withDrives{grid-template-columns:38px minmax(104px,1fr) minmax(72px,1fr)}.groupScoreV2 .compactIndividualGrid{grid-template-columns:34px minmax(0,1fr) 39px}.groupScoreV2 .groupPlayerLine{grid-template-columns:minmax(0,1fr) 25px 29px 25px 29px;gap:2px}}
+
+
+/* Keep sticky scorecard actions above the iOS home indicator, including standalone PWA. */
+.app.score .scoreactions,
+.app.score .compactGroupActions {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: 0;
+  z-index: 45;
+}
+.app.score .scoreactions > button,
+.app.score .compactGroupActions > button {
+  min-height: 48px;
+}
+.app.score.groupScore > main,
+.app.score.groupScoreV2 > main {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}

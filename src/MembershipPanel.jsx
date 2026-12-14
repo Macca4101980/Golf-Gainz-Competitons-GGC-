@@ -1,7 +1,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {ShieldCheck,RefreshCw,CheckCircle2} from 'lucide-react';
 import MembershipAdmin from './MembershipAdmin.jsx';
-import MembershipSupport from './MembershipSupport.jsx';
 import {MEMBERSHIP_TIERS,membershipStatus,membershipAction} from './membership.js';
 
 const dateLabel=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Europe/London'}).format(new Date(value)):'—';
@@ -48,7 +47,6 @@ export default function MembershipPanel({client,userId}){
  <button type="button" className="secondary" onClick={()=>setExpanded(v=>!v)}>{expanded?'HIDE MEMBERSHIP OPTIONS':'MANAGE MEMBERSHIP'}</button></div>
  {expanded&&<div className="ggcMembershipPlans"><label>Annual renewal<select value={renewal} onChange={e=>setRenewal(e.target.value)} disabled={checkoutBusy}><option value="manual">Manual — pay for one year</option><option value="automatic">Automatic — renew every year</option></select></label>{[1,2,3].map(tier=><article key={tier} className="ggcMembershipPlan"><div className="ggcMembershipHeading"><h3>{tierName(tier)}</h3><strong>{price(tier)}</strong></div>{features[tier].map(f=><p key={f}><CheckCircle2 size={15}/>{f}</p>)}{tier>1&&<button type="button" className="secondary" disabled={!data.settings.payments_enabled||checkoutBusy||m.unlimited||(m.active&&m.tier!==tier)||m.autoRenew} onClick={()=>checkout(tier)}>{!data.settings.payments_enabled?'CHECKOUT NOT OPEN YET':m.active&&m.tier!==tier?'AVAILABLE AFTER CURRENT MEMBERSHIP':m.unlimited?'COMPLIMENTARY ACCESS':m.autoRenew?'AUTOMATIC RENEWAL ENABLED':tier===m.tier?'RENEW':'CHOOSE '+tierName(tier).toUpperCase()}</button>}</article>)}<p className="ggcMembershipNotice">Manual renewal adds one year to your remaining access. Automatic renewal charges annually; when set up early it starts charging after your existing access ends. Cancelling renewal keeps access until expiry.</p>{(data.settings.payments_enabled||data.row?.auto_renew||data.history.length>0)&&<button type="button" className="secondary" disabled={checkoutBusy} onClick={()=>checkout(null,'portal')}>MANAGE STRIPE BILLING / CANCEL RENEWAL</button>}<details><summary>PAYMENT & RENEWAL HISTORY</summary>{data.history.length?data.history.map(row=><p key={row.event_key}>{dateLabel(row.paid_at)} · {row.source.replaceAll('_',' ')}{row.amount_pence!=null?' · £'+(row.amount_pence/100).toFixed(2):''} · Valid to {dateLabel(row.new_until)}</p>):<p>No payments or renewals recorded.</p>}</details></div>}
 
- <MembershipSupport client={client} userId={userId}/>
  {isAdmin&&<MembershipAdmin client={client} onChange={reload}/>}
 
  </>}</div>}</section>

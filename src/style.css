@@ -1908,3 +1908,16 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 
 /* Independent My Golf support tile; header shares My Money styling. */
 .ggcSupportBody{padding:0 14px 14px;min-width:0}
+
+/* Played With is a peer of the other My Golf accordion tiles. */
+.ggcContactsBody{padding:0 20px 18px}
+.ggcContactsBody .contactrow{gap:12px;border-color:#314238}
+.ggcContactsBody .contactrow:last-child{border-bottom:0}
+.ggcContactsBody .contactrow>span{min-width:0;overflow-wrap:anywhere}
+.ggcContactsBody .contactrow small,.ggcContactsBody>small{color:#b8c9ba}
+.ggcContactsBody .contactrow button{flex:none;min-height:44px;padding:8px 12px;border:1px solid #49634e;border-radius:10px;background:#101f16;color:#f29393;font-weight:700}
+
+/* Keep existing account controls inside a collapsed peer tile. */
+.card.ggcProfileBody{margin:0 14px 14px}
+.ggcProfileBody .passkeybox{color:#eef4ef}
+.ggcProfileBody label:has(input[type=checkbox]){color:#101712}

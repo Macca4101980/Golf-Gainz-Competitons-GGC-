@@ -14,3 +14,13 @@ export function mayCreateMembershipFeature({settings,row,platformAdmin=false,fea
  if(settings?.enforcement_enabled!==true)return false;
  return membershipStatus(row,now).tier>=required;
 }
+
+export async function requireMembershipCreation(client,userId,feature){
+ if(!client||!userId)throw new Error('Sign in to create a group or competition.');
+ const [s,m,a]=await Promise.all([
+ client.from('ggc_membership_settings').select('enforcement_enabled').eq('singleton',true).single(),
+ client.from('ggc_memberships').select('tier,valid_until,complimentary').eq('user_id',userId).maybeSingle(),
+ client.from('ggc_platform_admins').select('user_id').eq('user_id',userId).maybeSingle()]);
+ if(s.error||m.error||a.error)throw new Error('Could not verify membership. Check your connection and try again.');
+ if(!mayCreateMembershipFeature({settings:s.data,row:m.data,platformAdmin:!!a.data,feature}))throw new Error(['group','standalone'].includes(feature)?'Organiser membership is required. Visit My Golf to view membership options.':'Pro Organiser membership is required. Visit My Golf to view membership options.');
+}

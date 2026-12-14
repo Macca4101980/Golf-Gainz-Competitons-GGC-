@@ -49,3 +49,22 @@ Receipt keys:
 Scope and remaining checks: these sessions were initiated through the connected Stripe API after real GGC checkout reservations and customer mappings, then paid in hosted Checkout; the deployed backend used its saved key and signing secret for actual fulfilment. The authenticated in-app checkout creation path and its write permissions were not exercised. Future automatic annual billing, decline/3DS flows, full Stripe event redelivery, and independent two-session save/reopen checks remain unverified. Earlier automated suite/build results still apply; this turn changed documentation only. The synthetic memberships and three payment-ledger receipts are retained for review.
 
 Production activation remains blocked on the remaining acceptance checks and a separate release decision.
+
+## In-app acceptance checks — 14 December 2026, 22:41–22:44 UTC
+
+Used the existing authenticated operator session on **ggc-isolated-test.vercel.app only**. This is the test project's copy of the operator account; production was unchanged. Checkout was temporarily enabled, with enforcement continuously OFF.
+
+- **Authenticated launch passed:** My Golf → Manage Membership → Automatic → Choose Pro created customer cus_VoKaVyLOBnLu1y and order 682ac984-8c6d-437a-ae20-ac8bce137020 using the deployed membership function and saved restricted test key. Hosted Checkout showed £8.99/year.
+- **Decline passed:** public Stripe decline test card 4000…0002 displayed “Your card was declined. Try another payment method or card.” A database read at this point confirmed zero membership rows and zero payment-ledger rows for the test-project operator.
+- **Recovery passed:** changed to public Stripe test Visa 4242; the same checkout completed. Signed invoice.paid and checkout/session/subscription events granted Pro until 14 December 2027 22:42:01 UTC and enabled automatic renewal.
+- **App display passed:** return to GGC displayed “Pro member — Valid to 14/12/2027”, Active, £8.99/year and automatic renewal Enabled.
+- **Billing portal launch passed:** Manage Stripe Billing / Cancel Renewal opened the matching Pro plan, with £8.99 next due 14 December 2027.
+- **Portal cancellation passed:** Cancel plan → Confirm showed “Plan canceled”, access ends 14 December 2027. The signed subscription.updated event set auto_renew=false without changing valid_until.
+- **Reopen passed:** returned through the portal link, loaded the authenticated GGC profile anew, opened My Golf and expanded membership; Pro remained Active until 14 December 2027 and automatic renewal showed Off.
+- **Restored switches:** payments_enabled=false and enforcement_enabled=false, read back 22:44:03 UTC.
+
+Stripe identifiers: checkout cs_test_a0G1xQdTZ96Ffe9xppqqfxHlviwRaJkom8eyKhIk2FXtzGQaN0KT09W1Xq; subscription sub_1UmhwxFa8w7Z1VNA26TqDy9i. Accepted events: evt_1UmhwzFa8w7Z1VNAdU8FIHZ6 (subscription.created), evt_1UmhwyFa8w7Z1VNASCjaKhnz (checkout.session.completed), evt_1UmhwyFa8w7Z1VNAKrKPm6Je (invoice.paid), evt_1UmhyBFa8w7Z1VNAk0PsHDZx (subscription.updated).
+
+**Annual time advancement still blocked:** created and attached test clock clock_1UmhwRFa8w7Z1VNANETra7wS to this sandbox customer before successful checkout. The connector exposes creation but did not expose retrieve/advance operations across descriptive and exact-path searches. Dashboard fallback reaches a Stripe sign-in page with no authenticated session. Need Dashboard sign-in to resume the synthetic subscription and advance to the annual renewal. No request for broader API permissions or secret-key disclosure is needed.
+
+The existing retained scorecard-save conflict remains untouched. No code changed during these checks. Prior automated suite/build results remain applicable. This reopen check uses the same authenticated identity; independent authenticated two-session conflict testing and 3DS/event-redelivery tests remain separate unverified coverage.

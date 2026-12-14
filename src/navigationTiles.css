@@ -118,3 +118,22 @@ svg.ggcTileIcon.ggcTileIcon{width:23px;height:24px;flex:0 0 23px;color:var(--ggc
  .completedTwirl>summary::after,.wlSectionSummary::after,.swindleSection>summary::after,
  .ggcSeasonSection>summary::after,.ggcGroupMemberAccordion>summary::after,.ggcChatAccordionChevron{transition:none}
 }
+/* Explicit title colour prevents legacy Settings span rules from muting headings. */
+span.ggcTileCopy>b{color:var(--ggc-tile-text)}
+/* One chevron drawing for glyph-based and SVG-based navigation headers. */
+:root{--ggc-tile-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m9 6 6 6-6 6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:is(.myMoney>summary,.wlSeasonTwirl>summary,.groupCompTwirl>summary)>strong,
+.card.ggcMembership .ggcMembershipChevron{
+ display:flex;align-items:center;justify-content:center;width:24px;height:24px;font-size:0;flex:none;color:var(--ggc-tile-text);
+}
+:is(.myMoney>summary,.wlSeasonTwirl>summary,.groupCompTwirl>summary)>strong::after,
+.card.ggcMembership .ggcMembershipChevron::after,
+.wlSectionSummary::after,.swindleSection>summary::after,.ggcSeasonSection>summary::after,
+.completedTwirl>summary::after,.ggcGroupMemberAccordion>summary::after{
+ content:'';display:block;width:24px;height:24px;flex:0 0 24px;
+ background:currentColor;-webkit-mask:var(--ggc-tile-chevron) center/24px 24px no-repeat;
+ mask:var(--ggc-tile-chevron) center/24px 24px no-repeat;
+}
+.wlSection[open]>.wlSectionSummary::after{transform:rotate(90deg)}
+/* Avoid doubled vertical spacing from the legacy results grid's row gap. */
+.historicalLeagueResults>.wlSection{margin-bottom:0}

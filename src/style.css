@@ -1876,3 +1876,18 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .ggcMembershipToggle{flex:none;padding:7px 10px;background:#405045;border-radius:999px;font-size:.68rem;font-weight:800;color:#edf5ed}
 .ggcMembershipMember>span{min-width:0}
 .ggcMembershipMember>span:last-child{text-align:right;white-space:nowrap;font-size:.73rem}
+
+
+/* Compact My Golf membership accordion */
+.card.ggcMembership.ggcMembershipAccordion{padding:0;gap:0;overflow:hidden}
+.ggcMembership .ggcMembershipAccordionHead{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;color:#edf5ed;border:0;border-radius:14px;padding:17px 15px;min-height:66px;box-shadow:none}
+.ggcMembershipAccordionHead>span{flex:1;min-width:0;display:grid;gap:4px}
+.ggcMembershipAccordionHead strong{font-size:1rem;line-height:1.2}
+.ggcMembershipAccordionHead small{font-size:.75rem;line-height:1.35;color:#b8c9ba;letter-spacing:0;font-weight:500}
+.ggcMembershipLeadIcon{flex:none;color:#a6e3af}
+.ggcMembershipChevron{flex:none;color:#dce9dc;transform:rotate(-90deg);transition:transform .15s ease}
+.ggcMembershipAccordion.isOpen .ggcMembershipChevron{transform:rotate(0deg)}
+.ggcMembershipDetails{display:grid;gap:12px;padding:0 14px 14px;border-top:1px solid #344a39}
+.ggcMembershipDetails>.ggcMembershipHeading{padding-top:10px}
+.ggcMembership .ggcMembershipRefresh{width:36px;height:36px;display:grid;place-items:center;background:#283c2d;border:1px solid #49634e;color:#a6e3af;border-radius:10px;padding:0;box-shadow:none}
+.ggcMembership .ggcMembershipRefresh:disabled{opacity:.55}

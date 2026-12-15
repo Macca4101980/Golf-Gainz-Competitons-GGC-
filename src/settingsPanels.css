@@ -47,3 +47,14 @@
 .ggcSettingsBody .leagueScheduleGrid input:disabled{background:#102018;color:var(--ggc-tile-muted);-webkit-text-fill-color:var(--ggc-tile-muted)}
 .ggcSettingsBody .leagueTeamSummary{color:var(--ggc-tile-text)!important}
 .ggcSettingsBody .wlInfoBtn{background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+/* Money subpanels must theme their surface and ink together, including mobile roster cards. */
+#settings-money-content .leagueMoney>.card:nth-child(2)>.leaderrow,
+#settings-money-content :is(.payoutRosterHead,.payoutGolfer,.payoutTotals,.payoutHistory,.twosLedgerWeek,.seasonMoneyCalculation,.seasonMoneyCalculation h5,.swindleMoneyGrid>div){
+ background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border);
+}
+#settings-money-content :is(.payoutGolferName,.swindlePayoutName){background:transparent;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+#settings-money-content .leagueMoney>.card:nth-child(2)>.leaderrow em,
+#settings-money-content :is(.swindleMoneyGrid strong,.swindleMoneyRow>b,.swindleMoneyRow>strong,.twosLedgerSummary em,.twosPayoutRow em){color:var(--ggc-tile-icon)}
+#settings-money-content :is(.seasonMoneyCalculation>div,.seasonMoneyCalculation h5,.leagueMoney>.card:first-child label,.playoffMoneySettings label){color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+#settings-money-content :is(.playoffMoneyExplanation,.twosLedgerSummary small,.twosPayoutRow small,.swindleMoneyGrid small,.swindleMoneyRow small,.swindlePayoutRow small,.swindleTableHelp){color:var(--ggc-tile-muted)}
+#settings-money-content :is(.payoutRoster,.payoutEntry,.payoutGolferName,.swindleMoneySection,.swindlePayoutRow,.playoffMoneySettings){border-color:var(--ggc-tile-border)}

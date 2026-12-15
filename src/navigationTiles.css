@@ -140,3 +140,14 @@ span.ggcTileCopy>b{color:var(--ggc-tile-text)}
 .historicalLeagueResults>.wlSection{margin-bottom:0}
 /* The old Swindle arrow rule must not rotate the new icon/title label. */
 .swindleSection[open]>summary>span.ggcTileLabel{transform:none}
+/* Weekly results are navigation rows, so keep their expanded list in the dark tile family. */
+.wlWeeklyCard>.ggcResultSectionBody{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);padding:0 20px 20px}
+.wlWeeklyCard .ggcResultSectionBody>.muted{color:var(--ggc-tile-muted)}
+.wlWeeklyCard .wlWeeks{gap:12px}
+.wlWeeklyCard .wlWeekResult{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)!important;border-radius:var(--ggc-tile-radius)}
+.wlWeeklyCard .wlWeekResult>summary{color:var(--ggc-tile-text)}
+.wlWeeklyCard .wlWeekResult small{color:var(--ggc-tile-muted)}
+.wlWeeklyCard .wlWeekRows>div{border-color:var(--ggc-tile-border)}
+.wlWeeklyCard .wlWeekNo{background:#172b1d;color:var(--ggc-tile-icon)}
+.wlWeeklyCard .wlWeekResult>summary>strong{font-size:0;display:block;width:24px;height:24px}
+.wlWeeklyCard .wlWeekResult>summary>strong::after{content:'';display:block;width:24px;height:24px;background:currentColor;-webkit-mask:var(--ggc-tile-chevron) center/24px 24px no-repeat;mask:var(--ggc-tile-chevron) center/24px 24px no-repeat}

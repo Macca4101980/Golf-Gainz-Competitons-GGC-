@@ -137,3 +137,5 @@ span.ggcTileCopy>b{color:var(--ggc-tile-text)}
 .wlSection[open]>.wlSectionSummary::after{transform:rotate(90deg)}
 /* Avoid doubled vertical spacing from the legacy results grid's row gap. */
 .historicalLeagueResults>.wlSection{margin-bottom:0}
+/* The old Swindle arrow rule must not rotate the new icon/title label. */
+.swindleSection[open]>summary>span.ggcTileLabel{transform:none}

@@ -910,7 +910,7 @@ export function MatchplayResults({
         : null;
   const handicaps = matchplayHandicapSettings(record, state);
   return (
-    <div className="matchplayResult">
+    <div className="matchplayResult ggcCompetitionDisplay">
       {record.matchplay?.resultReview&&<p className="autherror" role="alert">{record.matchplay.resultReview.message}</p>}
       <div className="matchplayHeader">
         <Trophy />

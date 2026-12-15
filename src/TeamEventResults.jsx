@@ -13,7 +13,7 @@ export default function TeamEventResults({ record, state, onOpenCompetition }) {
       groups.get(fixture.sessionId).push(fixture);
       return groups;
     }, new Map());
-  return <div className="teamEventResults">
+  return <div className="teamEventResults ggcCompetitionDisplay">
     <div className="card teamEventScoreboard">
       <small>TEAM EVENT</small><h3>{record.name}</h3>
       <div><span><b>{sides[0]?.name || "Side A"}</b><strong>{aggregate ? Math.max(0, score.aggregateHolesUp) : score.pointsA}</strong></span><em>–</em><span><b>{sides[1]?.name || "Side B"}</b><strong>{aggregate ? Math.max(0, -score.aggregateHolesUp) : score.pointsB}</strong></span></div>

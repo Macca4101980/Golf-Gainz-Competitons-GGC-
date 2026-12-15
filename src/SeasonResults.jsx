@@ -6,7 +6,7 @@ import {seasonStandings,seasonEventRows} from './seasonCompetition.js';
 export default function SeasonResults({league,state}) {
  const table=useMemo(()=>seasonStandings(league,state),[league,state]);
  const units=table.rules.scoring==='aggregate-gross'?'gross':table.lowerWins?'net':'pts';
- return <div className="historicalLeagueResults">
+ return <div className="historicalLeagueResults ggcCompetitionDisplay">
   <div className="card"><h3>{league.name} STANDINGS</h3>
    <p>{table.bestCount?`Best ${table.bestCount} results count`:'All eligible results count'} · {table.lowerWins?'Lowest total leads':'Highest total leads'}</p>
    {table.rows.length?table.rows.map(row=><details key={row.playerId} className="wlWeekResult"><summary><strong>{row.eligible?row.position:'—'}</strong><span><b>{row.player.name}</b><small>Played {row.played}{!row.eligible?' · incomplete championship':''}</small></span><strong>{row.total} {units}</strong></summary>

@@ -59,8 +59,9 @@ test('existing unpaid invoices block a pause without forgiving debt or starting 
 });
 test('failed Stripe synchronization never commits the master switch',async()=>{
  const f=stripeFixture({status:'past_due'}),rpc=[];
- const db={from:()=>({select(){return this},eq(){return this},limit:async()=>({data:[],error:null})}),rpc:async(name)=>{rpc.push(name);return {data:name==='ggc_begin_membership_clock'?{done:false,settings:{clock_request:'req',clock_transition:'pause'}}:[f.account],error:null}}};
- await assert.rejects(createClockControl(db,f.stripe,f.config)({enabled:false,requestId:'req'},{id:'admin'}));assert.equal(rpc.includes('ggc_finish_membership_clock'),false);
+ const settings={clock_request:'req',clock_transition:'pause',clock_paused_at:'2026-12-01',updated_at:'qa'},base=clockDatabase(f,settings,null);
+ const db={from:table=>table==='ggc_billing_orders'?({select(){return this},eq(){return this},limit:async()=>({data:[],error:null})}):base.from(table),rpc:async(name)=>{rpc.push(name);return {data:name==='ggc_begin_membership_clock'?{done:false,settings}:[f.account],error:null}}};
+ await assert.rejects(createClockControl(db,f.stripe,f.config)({enabled:false,requestId:'req'},{id:'admin'}),/billing review/);assert.equal(rpc.includes('ggc_finish_membership_clock'),false);
 });
 test('ordinary verified users cannot invoke master switches by forging an admin field',async()=>{
  const q={select(){return this},eq(){return this},maybeSingle:async()=>({data:null,error:null})};let calls=0;

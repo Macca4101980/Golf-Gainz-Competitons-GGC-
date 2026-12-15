@@ -35,3 +35,15 @@
 .ggcSettingsBody .compGroupCard .leagueCardArrow{font-size:0;width:24px;height:24px;margin-left:0}
 .ggcSettingsBody .leagueCardArrow::after{content:'';display:block;width:24px;height:24px;background:var(--ggc-tile-text);-webkit-mask:var(--ggc-tile-chevron) center/24px 24px no-repeat;mask:var(--ggc-tile-chevron) center/24px 24px no-repeat}
 @media(max-width:520px){.ggcSettingsBody{padding:12px}.ggcSettingsBody .settingsItem{flex-wrap:wrap}.ggcSettingsBody .settingsItem>span{min-width:0;flex:1 1 140px}}
+/* Override legacy management rules that explicitly forced light surfaces. */
+.ggcSettingsBody :is(.publicSharingSetting,.leagueScheduleCard){background:var(--ggc-tile-bg)!important;color:var(--ggc-tile-text)!important;border-color:var(--ggc-tile-border)!important}
+.ggcSettingsBody .publicSharingSetting :is(h3,p,label,summary){color:var(--ggc-tile-text)!important}
+.ggcSettingsBody .publicSharingSetting :is(.muted,small){color:var(--ggc-tile-muted)!important}
+.ggcSettingsBody :is(.leagueScheduleSummary,.leagueScheduleSheet,.leagueScheduleSheetBody,.leagueScheduleGrid label){background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+.ggcSettingsBody :is(.leagueScheduleSummaryProvisional,.leagueScheduleSummaryAction,.leagueScheduleActions){background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.ggcSettingsBody .leagueScheduleGrid{background:var(--ggc-tile-border)}
+.ggcSettingsBody :is(.leagueScheduleSummaryName,.leagueScheduleSummaryGrid,.leagueScheduleSummaryGrid>div){border-color:var(--ggc-tile-border)}
+.ggcSettingsBody :is(.leagueScheduleSummaryGrid b,.leagueScheduleSummaryProvisional b){color:var(--ggc-tile-text)}
+.ggcSettingsBody .leagueScheduleGrid input:disabled{background:#102018;color:var(--ggc-tile-muted);-webkit-text-fill-color:var(--ggc-tile-muted)}
+.ggcSettingsBody .leagueTeamSummary{color:var(--ggc-tile-text)!important}
+.ggcSettingsBody .wlInfoBtn{background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}

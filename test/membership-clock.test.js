@@ -51,7 +51,7 @@ for(const patch of [{cancel_at_period_end:true},{cancel_at:1999999999},{status:'
  const f=stripeFixture({...patch,pause_collection:{behavior:'void'}});f.account.clock_collection_paused=true;
  await syncStripeClock(null,f.stripe,f.config,f.account,{resumeAt:new Date(Date.now()+30*day).toISOString()});assert.equal(f.calls.length,0);
 });
-for(const patch of [{customer:'wrong'},{livemode:true},{items:{data:[{price:{id:'wrong'}}]}},{status:'past_due'},{pending_update:{}},{schedule:'sched_external'},{pause_collection:{behavior:'keep_as_draft'}}])test('unsafe billing state cannot be silently changed '+JSON.stringify(patch),async()=>{
+for(const patch of [{customer:'wrong'},{livemode:true},{items:{data:[{quantity:1,price:{id:'wrong'}}]}},{items:{data:[{quantity:2,price:{id:'price_qa'}}]}},{status:'past_due'},{pending_update:{}},{schedule:'sched_external'},{pause_collection:{behavior:'keep_as_draft'}}])test('unsafe billing state cannot be silently changed '+JSON.stringify(patch),async()=>{
  const f=stripeFixture(patch);await assert.rejects(syncStripeClock(null,f.stripe,f.config,f.account));assert.equal(f.calls.length,0);
 });
 test('existing unpaid invoices block a pause without forgiving debt or starting retries',async()=>{

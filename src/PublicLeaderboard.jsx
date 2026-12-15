@@ -74,7 +74,7 @@ export function PublicLeaderboard({ url, apiKey, token }) {
     };
   }, [url, apiKey, token]);
   return (
-    <div className="publicLeaderboard">
+    <div className="publicLeaderboard ggcCompetitionDisplay">
       <header>
         <div className="wordmark">GOLF <em>GAIN</em><small>COMPS</small></div>
         <p>Shared results · view only</p>

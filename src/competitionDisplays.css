@@ -1,0 +1,97 @@
+/* Shared display palette for competition cards, standings and result renderers.
+   Scoring grids, result calculations, rank colours and status meanings are unchanged. */
+.ggcCompetitionDisplay{
+ --muted:var(--ggc-tile-muted);
+ --green:var(--ggc-tile-icon);
+ color:var(--ggc-tile-text);
+ min-width:0;
+}
+.ggcCompetitionDisplay.card,.ggcCompetitionDisplay .card{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+ border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);box-shadow:none;
+}
+.ggcCompetitionDisplay .ggcResultSectionBody,.ggcCompetitionDisplay .swindleSectionBody{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+}
+.ggcCompetitionDisplay :is(h3,h4){color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay :is(.muted,.wlMobileRow small,.wlCounting,.wlHcpPlayer small,.wlHcpHistory em,.leaderrow small){color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay :is(.wlMobileRow,.leaderrow){border-color:var(--ggc-tile-border);color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .leaderrow>span{min-width:0;overflow-wrap:anywhere}
+.ggcCompetitionDisplay .leaderrow>em{color:var(--ggc-tile-icon);overflow-wrap:anywhere;text-align:right}
+.ggcCompetitionDisplay .wlMobileRow>summary>span>b{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .wlMobileRow em{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .wlCounting{line-height:1.5}
+/* The handicap panel shares the same dark surface as the standings and weekly list. */
+.ggcCompetitionDisplay .wlHcpTeam{border-top-color:var(--ggc-tile-border)!important}
+.ggcCompetitionDisplay .wlHcpPlayer{
+ background:#102018;color:var(--ggc-tile-text);
+ border-color:var(--ggc-tile-border)!important;border-radius:16px;box-shadow:none;
+}
+.ggcCompetitionDisplay .wlHcpPlayer>summary>span{min-width:0;overflow-wrap:anywhere}
+.ggcCompetitionDisplay .wlHcpPlayer>summary strong{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .wlHcpHistory>div{border-top-color:var(--ggc-tile-border)!important}
+/* Shared season/Tour/Club Championship rows. */
+.ggcCompetitionDisplay .wlWeekResult{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+ border-color:var(--ggc-tile-border)!important;
+}
+.ggcCompetitionDisplay .wlWeekResult>summary small{color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay .wlWeekRows>div{border-color:var(--ggc-tile-border)}
+.ggcCompetitionDisplay table{background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay :is(th,td){border-color:var(--ggc-tile-border)}
+.ggcCompetitionDisplay thead{background:#102018;color:var(--ggc-tile-muted)}
+/* Matchplay leagues, group stages, knockouts and linked Winter League playoffs. */
+.ggcCompetitionDisplay .matchplayHeader{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+ border-color:var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
+}
+.ggcCompetitionDisplay .matchplayHeader>svg{color:var(--ggc-tile-icon)}
+.ggcCompetitionDisplay .matchplayHeader small{color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay :is(.matchplayHandicapSummary,.matchplayForecastNote,.matchplayMyFixtures){
+ background:#102018;color:var(--ggc-tile-muted);border:1px solid var(--ggc-tile-border);border-radius:16px;
+}
+.ggcCompetitionDisplay .matchplayHandicapSummary b{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .matchFixture{background:#102018;border-color:var(--ggc-tile-border);color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .matchFixture b{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .matchFixture :is(small,em){color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay .matchFixture.forecasted{background:#102018;border-style:dashed}
+.ggcCompetitionDisplay .matchTable{background:var(--ggc-tile-bg);border-color:var(--ggc-tile-border);color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .matchTable>div{border-color:var(--ggc-tile-border)}
+.ggcCompetitionDisplay .matchTableHead{background:#102018;color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay .matchplayCompletedGroups{border-color:var(--ggc-tile-border);background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+/* Roll-up/Swindle score grids remain format-specific; their surfaces and ink are shared. */
+.ggcCompetitionDisplay.swindleArchive{color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay :is(.swindleSectionHeading>span,.swindleTableHelp,.swindleTableHead,.swindleRank,.swindlePlayed,.swindleCountingScores,.swindleCountingWeeks>div,.swindleScoreNote,.swindleNearestPin,.swindleArchiveFootnote,.swindleHandicapPlayer p){color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay :is(.swindleGolferName,.swindleWeek>summary b,.swindleCountingWeeks b){color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .swindlePoints{color:var(--ggc-tile-icon)}
+.ggcCompetitionDisplay :is(.swindleTableHead,.swindlePlayerResult,.swindleWeek,.swindleWeekScore,.swindleHandicapPlayer){border-color:var(--ggc-tile-border)}
+.ggcCompetitionDisplay :is(.swindleWeek>summary small,.swindleHandicapPlayer>summary small){color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay .swindleScoreTabs{background:#102018;border:1px solid var(--ggc-tile-border)}
+.ggcCompetitionDisplay .swindleScoreTabs button{background:transparent;color:var(--ggc-tile-muted);border:0}
+.ggcCompetitionDisplay .swindleScoreTabs button[aria-selected=true]{background:var(--ggc-tile-icon);color:#071008;box-shadow:none}
+.ggcCompetitionDisplay button.swindleShareIcon{background:#102018;border-color:var(--ggc-tile-border);color:var(--ggc-tile-icon)}
+.ggcCompetitionDisplay .swindleWeekChevron{color:var(--ggc-tile-text)}
+/* Ryder/Solheim/Presidents Cup and inter-club result cards. */
+.ggcCompetitionDisplay .teamEventScoreboard{background:#102018;color:var(--ggc-tile-text)}
+.ggcCompetitionDisplay .teamEventScoreboard>div strong{color:var(--ggc-tile-icon)}
+.ggcCompetitionDisplay button.teamEventFixture{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border-color:var(--ggc-tile-border);
+}
+.ggcCompetitionDisplay .teamEventFixture small{color:var(--ggc-tile-muted)}
+.ggcCompetitionDisplay .teamEventFixture>strong{color:var(--ggc-tile-icon)}
+/* Competition cards and their format information use the same palette as result panels. */
+.comp.ggcCompetitionDisplay :is(.formatRulesDetails,.formatInformationCard){background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.comp.ggcCompetitionDisplay .formatRulesShared{background:transparent;color:var(--ggc-tile-text)}
+.comp.ggcCompetitionDisplay :is(.formatRulesShared dt,.formatInformationNote){color:var(--ggc-tile-muted)}
+.comp.ggcCompetitionDisplay .formatRulesShared dd{color:var(--ggc-tile-text)}
+/* Shared leaderboards use the same palette and retain all read-only behaviour. */
+.publicLeaderboard.ggcCompetitionDisplay{background:#071008;color:var(--ggc-tile-text)}
+.publicLeaderboard.ggcCompetitionDisplay>header{background:var(--ggc-tile-bg);border-color:var(--ggc-tile-border)}
+.publicLeaderboard.ggcCompetitionDisplay .leader{background:var(--ggc-tile-bg);border-color:var(--ggc-tile-border)}
+.publicLeaderboard.ggcCompetitionDisplay .leaderrow{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.publicLeaderboard.ggcCompetitionDisplay .muted{color:var(--ggc-tile-muted)}
+/* One readable payout surface wherever a competition result is rendered. */
+.ggcCompetitionDisplay .leaderboardPayoutSummary{background:#102018;border-color:var(--ggc-tile-border);border-radius:16px;color:var(--ggc-tile-text)}
+@media(prefers-contrast:more){
+ .ggcCompetitionDisplay{--ggc-tile-muted:#d5e1d7;--ggc-tile-border:#5d7766}
+}

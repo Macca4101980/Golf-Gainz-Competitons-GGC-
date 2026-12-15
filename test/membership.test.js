@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {membershipStatus,mayCreateMembershipFeature} from '../src/membership.js';
+import {BillingConflict} from '../supabase/functions/ggc-membership/billing.js';
 import {membershipHandler} from '../supabase/functions/ggc-membership/handler.js';
 import {stripeWebhookHandler} from '../supabase/functions/ggc-stripe-webhook/handler.js';
 const now=Date.parse('2026-12-14T12:00:00Z');
@@ -63,4 +64,10 @@ test('cancelling renewal clears renewal flag while preserving paid expiry',async
 test('billing portal remains available when new purchases are switched off',async()=>{
  let calls=0;const handler=membershipHandler(client(),{billing:async body=>{assert.equal(body.action,'portal');calls++;return {url:'https://billing.stripe.com/test'}}});
  assert.equal((await handler(request({action:'portal'}))).status,200);assert.equal(calls,1);
+});
+
+test('a completed-checkout conflict gives a safe visible explanation instead of a generic error',async()=>{
+ const handler=membershipHandler(client({payments:true}),{billing:async()=>{throw new BillingConflict('Your previous checkout has completed. Refresh membership while the payment is confirmed; do not pay again.')}});
+ const result=await handler(request({action:'checkout',tier:2,renewal:'manual'}));
+ assert.equal(result.status,409);assert.match((await result.json()).error,/do not pay again/);
 });

@@ -1,3 +1,5 @@
+> Update 15 December 2026: annual renewal, failed renewal, 3D Secure failure/recovery and actual Stripe event redelivery have now passed. See [current acceptance results](MEMBERSHIP-ACCEPTANCE-2026-12-15.md). Live backend secret installation and verification remain pending; payments and enforcement remain OFF. Historical checkpoints below are retained for audit.
+
 # GGC sandbox connection
 
 Sandbox authorised: Golf Gainz Comps sandbox (`acct_1UmJYuFa8w7Z1VNA`).

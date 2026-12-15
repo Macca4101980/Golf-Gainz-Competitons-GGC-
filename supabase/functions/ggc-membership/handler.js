@@ -1,3 +1,4 @@
+import {UpgradeConflict} from '../_shared/membership-upgrade.js';
 import {BillingConflict} from './billing.js';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
@@ -14,11 +15,11 @@ export function membershipHandler(client,{billing=null,clockControl=null}={}){re
   if(Number(request.headers.get('content-length'))>15000)return json({error:'Request too large.'},413);
   const raw=await request.text();if(raw.length>15000)return json({error:'Request too large.'},413);
   const body=JSON.parse(raw),user=auth.data.user;
-  if(['checkout','portal'].includes(body.action)){
+  if(['checkout','portal','upgrade_quote','upgrade_checkout'].includes(body.action)){
    const settings=checked(await client.from('ggc_membership_settings').select('payments_enabled').eq('singleton',true).single());
-   if(body.action==='checkout'&&!settings?.payments_enabled)return json({error:'Payments are currently switched off.'},409);
+   if(['checkout','upgrade_quote'].includes(body.action)&&!settings?.payments_enabled)return json({error:'Payments are currently switched off.'},409);
    if(!billing)return json({error:'Secure checkout is not configured yet.'},503);
-   try{return json(await billing(body,user))}catch(error){if(error instanceof BillingConflict)return json({error:error.message},409);throw error;}
+   try{return json(await billing(body,user))}catch(error){if(error instanceof BillingConflict||error instanceof UpgradeConflict)return json({error:error.message},409);throw error;}
   }
   if(body.action==='submit_ticket'){
    if(!uuid(body.requestId)||!['problem','suggestion','save_failed'].includes(body.category)||typeof body.subject!=='string'||body.subject.trim().length<3||body.subject.length>150||typeof body.message!=='string'||body.message.trim().length<10||body.message.length>5000)return json({error:'Add a subject and at least 10 characters describing the issue.'},400);

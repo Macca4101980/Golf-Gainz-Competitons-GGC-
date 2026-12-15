@@ -1,6 +1,8 @@
+import {createUpgradeBilling} from '../_shared/membership-upgrade.js';
 const check=r=>{if(r.error)throw Error(r.error.message||'Billing request failed');return r.data};
 export class BillingConflict extends Error{}
-export function createBilling(client,stripe,config){return async(body,user)=>{
+export function createBilling(client,stripe,config){const upgrades=createUpgradeBilling(client,stripe,config);return async(body,user)=>{
+ if(['upgrade_quote','upgrade_checkout'].includes(body.action))return upgrades(body,user);
  const base=new URL(config.appUrl);if(base.protocol!=='https:')throw Error('Secure return URL required');
  let account=check(await client.from('ggc_billing_accounts').select('*').eq('user_id',user.id).maybeSingle());
  if(body.action==='portal'){

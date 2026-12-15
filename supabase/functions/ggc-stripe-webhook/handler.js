@@ -1,3 +1,4 @@
+import {fulfilMembershipUpgrade} from '../_shared/membership-upgrade.js';
 import {reconcileStripeClock} from '../_shared/membership-clock.js';
 const check=r=>{if(r.error)throw Error('Membership persistence failed');return r.data};
 const id=value=>typeof value==='string'?value:value?.id;
@@ -28,11 +29,17 @@ export function stripeWebhookHandler(client,stripe,{secret,livemode,prices}){ret
    const order=check(await client.from('ggc_billing_orders').select('*').eq('session_id',session.id).maybeSingle());
    if(!order)return new Response('Unrelated checkout');
    account=await findAccount(session.customer);if(!account||account.user_id!==order.user_id)throw Error('Checkout account mismatch');
-   if(session.mode==='subscription'&&session.subscription)await syncSubscription(session.subscription);
+   if(session.mode==='subscription'&&session.subscription){await syncSubscription(session.subscription);if(session.status==='complete')check(await client.from('ggc_billing_orders').update({state:'complete'}).eq('id',order.id).eq('state','pending'));}
    if(session.mode==='payment'&&['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)&&session.payment_status==='paid'){
     const lines=await stripe.checkout.sessions.listLineItems(session.id,{limit:2});
+    if(order.purpose==='upgrade'){
+     const catalog=await stripe.prices.retrieve(prices['3_manual']);
+     if(session.client_reference_id!==order.id||session.livemode!==livemode||session.currency!=='gbp'||session.amount_total!==order.upgrade_amount||order.upgrade_amount<30||lines.data.length!==1||lines.has_more||lines.data[0].quantity!==1||id(lines.data[0].price?.product)!==id(catalog.product)||lines.data[0].price?.unit_amount!==order.upgrade_amount||lines.data[0].price?.currency!=='gbp')throw Error('Unexpected upgrade payment');
+     await fulfilMembershipUpgrade(client,stripe,{livemode,prices},order,{session,paidAt:new Date(event.created*1000).toISOString()});
+    }else{
     if(lines.data.length!==1||lines.data[0].price?.id!==prices[`${order.tier}_manual`]||lines.data[0].quantity!==1)throw Error('Unexpected checkout price');
     check(await client.rpc('ggc_fulfil_membership',{p_user:order.user_id,p_tier:order.tier,p_payment:`checkout:${session.id}`,p_paid_at:new Date(event.created*1000).toISOString(),p_source:'manual_payment',p_amount:session.amount_total,p_currency:session.currency,p_order:order.id}));
+    }
    }else if(['checkout.session.expired','checkout.session.async_payment_failed'].includes(event.type))check(await client.from('ggc_billing_orders').update({state:'expired'}).eq('id',order.id).eq('state','pending'));
   }else if(event.type.startsWith('customer.subscription.')){
    account=await findAccount(object.customer);if(!account)return new Response('Unrelated subscription');
@@ -49,9 +56,11 @@ export function stripeWebhookHandler(client,stripe,{secret,livemode,prices}){ret
    if(!order)return new Response('Unrelated subscription');
    if(order.user_id!==account.user_id||order.renewal!=='automatic')throw Error('Invoice account mismatch');
    if(event.type==='invoice.paid'&&invoice.status==='paid'&&invoice.amount_paid>0){
-    const lines=invoice.lines.data;
-    if(invoice.lines.has_more||lines.length!==1||id(lines[0].pricing?.price_details?.price)!==prices[`${order.tier}_automatic`]||lines[0].quantity!==1||!['subscription_create','subscription_cycle'].includes(invoice.billing_reason))throw Error('Unexpected renewal invoice');
-    check(await client.rpc('ggc_fulfil_membership',{p_user:account.user_id,p_tier:order.tier,p_payment:`invoice:${invoice.id}`,p_paid_at:new Date(invoice.status_transitions.paid_at*1000).toISOString(),p_source:'subscription_payment',p_amount:invoice.amount_paid,p_currency:invoice.currency,p_order:order.id}));
+    const prior=check(await client.from('ggc_membership_ledger').select('user_id,tier,source,amount_pence,currency').eq('event_key',`invoice:${invoice.id}`).maybeSingle());
+    const tier=prior?.tier||order.entitlement_tier||order.tier,lines=invoice.lines.data;
+    if(prior&&(prior.user_id!==account.user_id||prior.source!=='subscription_payment'||prior.amount_pence!==invoice.amount_paid||prior.currency!==invoice.currency))throw Error('Invoice replay mismatch');
+    if(invoice.lines.has_more||lines.length!==1||id(lines[0].pricing?.price_details?.price)!==prices[`${tier}_automatic`]||lines[0].quantity!==1||!['subscription_create','subscription_cycle'].includes(invoice.billing_reason))throw Error('Unexpected renewal invoice');
+    if(!prior)check(await client.rpc('ggc_fulfil_membership',{p_user:account.user_id,p_tier:tier,p_payment:`invoice:${invoice.id}`,p_paid_at:new Date(invoice.status_transitions.paid_at*1000).toISOString(),p_source:'subscription_payment',p_amount:invoice.amount_paid,p_currency:invoice.currency,p_order:order.id}));
    }
    await syncSubscription(subscription);
   }else{

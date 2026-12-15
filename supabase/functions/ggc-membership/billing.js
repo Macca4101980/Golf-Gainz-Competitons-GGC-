@@ -7,6 +7,9 @@ export function createBilling(client,stripe,config){return async(body,user)=>{
   const session=await stripe.billingPortal.sessions.create({customer:account.customer_id,return_url:base.origin});return {url:session.url};
  }
  if(![2,3].includes(body.tier)||!['manual','automatic'].includes(body.renewal))throw Error('Choose a membership and renewal option.');
+ const settings=check(await client.from('ggc_membership_settings').select('enforcement_enabled,clock_paused_at,clock_transition').eq('singleton',true).single());
+ if(settings.clock_transition)throw Error('The membership master switch is changing. Please try again shortly.');
+ if(body.renewal==='automatic'&&settings.clock_paused_at)throw Error('Automatic renewal is available when membership timers are running. Choose manual payment to hold a year for launch.');
  const price=config.prices[`${body.tier}_${body.renewal}`];if(!price)throw Error('This plan is not configured yet.');
  // Validate the catalog before any checkout can be charged.
  const catalog=await stripe.prices.retrieve(price);
@@ -25,5 +28,11 @@ export function createBilling(client,stripe,config){return async(body,user)=>{
 
  const session=await stripe.checkout.sessions.create(params,{idempotencyKey:`ggc-checkout-${order.id}`});
  check(await client.from('ggc_billing_orders').update({session_id:session.id}).eq('id',order.id));
+ const after=check(await client.from('ggc_membership_settings').select('enforcement_enabled,clock_paused_at,clock_transition,payments_enabled').eq('singleton',true).single());
+ const savedOrder=check(await client.from('ggc_billing_orders').select('state').eq('id',order.id).single());
+ if(!after.payments_enabled||after.clock_transition||(body.renewal==='automatic'&&after.clock_paused_at)||savedOrder.state!=='pending'){
+  if(session.status==='open')await stripe.checkout.sessions.expire(session.id);
+  throw Error('The membership master switch changed during checkout. Refresh and try again.');
+ }
  return {url:session.url};
 };}

@@ -1921,3 +1921,8 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .card.ggcProfileBody{margin:0 14px 14px}
 .ggcProfileBody .passkeybox{color:#eef4ef}
 .ggcProfileBody label:has(input[type=checkbox]){color:#101712}
+
+/* Keep checkout feedback visible beside the plan being opened on mobile. */
+.card.ggcMembership .ggcMembershipPlans .secondary:disabled{background:#23382a!important;color:#c7d8ca!important;border-color:#49634e!important;opacity:.75!important}
+.card.ggcMembership .ggcMembershipPlans button{-webkit-tap-highlight-color:rgba(97,233,67,.18)}
+.card.ggcMembership p.ggcMembershipCheckoutError{color:#ffd4ca;background:#3b2020;border:1px solid #8f5148;border-radius:10px;padding:10px;margin-top:8px}

@@ -75,6 +75,7 @@ svg.ggcTileIcon.ggcTileIcon{width:23px;height:24px;flex:0 0 23px;color:var(--ggc
 /* Dark disclosure headers wrap independently styled result-table bodies. */
 .card.wlSection,.card.swindleSection,.card.ggcSeasonSection{
  padding:0;margin:0 0 var(--ggc-tile-gap);overflow:hidden;
+ background:var(--ggc-tile-bg);
  border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
 }
 :is(.wlSectionSummary,.swindleSection>summary,.ggcSeasonSection>summary){

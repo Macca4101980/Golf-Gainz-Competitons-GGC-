@@ -95,3 +95,9 @@
 @media(prefers-contrast:more){
  .ggcCompetitionDisplay{--ggc-tile-muted:#d5e1d7;--ggc-tile-border:#5d7766}
 }
+/* Remove redundant inner Roll-up framing, and keep card metadata readable on dark. */
+.ggcCompetitionDisplay .swindleSectionBody>.card{border:0;border-radius:0;box-shadow:none}
+.comp.ggcCompetitionDisplay>p,.comp.ggcCompetitionDisplay .meta{color:var(--ggc-tile-muted)}
+.comp.ggcCompetitionDisplay .formatRulesShared dl>div{border-color:var(--ggc-tile-border)}
+.ggcCompetitionDisplay .leaderrow>em>small{display:block;line-height:1.4}
+.publicLeaderboard.ggcCompetitionDisplay>header .wordmark{white-space:nowrap;flex:none;display:block}

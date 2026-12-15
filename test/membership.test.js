@@ -40,7 +40,7 @@ test('support report validates content and ignores forged account ownership',asy
 });
 function webhookFixture({type='invoice.paid',status='paid',amount=899,signatureValid=true,mode=false,currency='gbp'}={}){
  const fulfilled=[],updates=[],order={id:'order',user_id:'user',tier:3,renewal:'automatic'},account={user_id:'user',customer_id:'cus_1',subscription_id:'sub_1'};
- const db={from:table=>query({data:table==='ggc_billing_accounts'?account:table==='ggc_billing_orders'?order:null,error:null},(method,args)=>{if(['update','upsert'].includes(method))updates.push({table,args})}),rpc:async(name,args)=>{fulfilled.push({name,args});return {data:'2027-12-14',error:null}}};
+ const db={from:table=>query({data:table==='ggc_billing_accounts'?account:table==='ggc_billing_orders'?order:table==='ggc_membership_settings'?{clock_paused_at:null,clock_request:null,updated_at:'fixture'}:null,error:null},(method,args)=>{if(['update','upsert'].includes(method))updates.push({table,args})}),rpc:async(name,args)=>{fulfilled.push({name,args});return {data:'2027-12-14',error:null}}};
  const sub={id:'sub_1',customer:'cus_1',status:'active',cancel_at_period_end:false,items:{data:[{price:{id:'price_auto'}}]}};
  const invoice={id:'in_1',customer:'cus_1',parent:{subscription_details:{subscription:'sub_1'}},status,amount_paid:amount,currency,billing_reason:'subscription_cycle',status_transitions:{paid_at:1797249600},lines:{data:[{quantity:1,pricing:{price_details:{price:'price_auto'}}}],has_more:false}};
  const event={id:'evt_1',type,livemode:mode,created:1797249600,data:{object:type.startsWith('invoice')?invoice:sub}};

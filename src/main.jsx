@@ -4157,8 +4157,8 @@ function LeagueMoneyManager({ state, setState, me, society }) {
 
 function SettingsHub({state,setState,me,society,setSocId,setTab,hiddenGroups,toggleGroupVisibility,setEditComp,setEditMatchplay,setModal,auth,setCloud,openMembershipCreation}){
  const settingsSectionKey=`ggc-settings-section-${society?.id||'none'}`;const[section,setSectionState]=useState(()=>sessionStorage.getItem(settingsSectionKey)||null);const setSection=v=>{setSectionState(v);if(v)sessionStorage.setItem(settingsSectionKey,v);else sessionStorage.removeItem(settingsSectionKey)};const groups=(state.societies||[]).filter(g=>me&&((g.members||[]).includes(me.id)||g.ownerId===me.id||(g.admins||[]).includes(me.id)));
- const[expandedGroupId,setExpandedGroupId]=useState(null);
- const pick=g=>{if(expandedGroupId===g.id){setExpandedGroupId(null);return}setSocId(g.id);localStorage.setItem('ggc-society',g.id);setSectionState(null);setExpandedGroupId(g.id)};
+ const[expandedGroupId,setExpandedGroupId]=useState(()=>section?society?.id:null);
+ const pick=g=>{if(expandedGroupId===g.id&&society?.id===g.id){setExpandedGroupId(null);return}setSocId(g.id);localStorage.setItem('ggc-society',g.id);setSectionState(null);setExpandedGroupId(g.id)};
  const admin=!!me&&(society?.ownerId===me.id||(society?.admins||[]).includes(me.id));const comps=(state.comps||[]).filter(c=>c.societyId===society?.id&&c.status!=='deleted');
  const management=competitionManagementSections(state,society?.id);
  const openLeague=id=>{sessionStorage.setItem(`ggc-league-setup-${society.id}`,JSON.stringify({selected:id,creating:false,editingLeague:true,name:'',target:10,weekDates:[]}));setSection('leagues')};

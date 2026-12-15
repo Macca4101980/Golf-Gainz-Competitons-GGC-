@@ -58,3 +58,12 @@
 #settings-money-content :is(.seasonMoneyCalculation>div,.seasonMoneyCalculation h5,.leagueMoney>.card:first-child label,.playoffMoneySettings label){color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
 #settings-money-content :is(.playoffMoneyExplanation,.twosLedgerSummary small,.twosPayoutRow small,.swindleMoneyGrid small,.swindleMoneyRow small,.swindlePayoutRow small,.swindleTableHelp){color:var(--ggc-tile-muted)}
 #settings-money-content :is(.payoutRoster,.payoutEntry,.payoutGolferName,.swindleMoneySection,.swindlePayoutRow,.playoffMoneySettings){border-color:var(--ggc-tile-border)}
+/* Group management follows the same nested disclosure navigation as the rest of GGC. */
+.ggcSettingsGroupAccordion{margin:0 0 var(--ggc-tile-gap);min-width:0}
+.ggcSettingsGroupAccordion>.settingsGroup.card{margin:0}
+.ggcSettingsGroupAccordion .settingsGroupPick[aria-expanded=true]>svg{transform:rotate(90deg)}
+.ggcSettingsGroupAccordion .settingsGroupPick:focus-visible{outline:2px solid var(--ggc-tile-icon);outline-offset:-3px}
+.ggcSettingsGroupContent{padding:0 0 0 12px;min-width:0}
+.ggcSettingsGroupContent>.card{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.ggcSettingsGroupContent>.card .muted{color:var(--ggc-tile-muted)}
+@media(max-width:520px){.ggcSettingsGroupContent{padding-left:0}}

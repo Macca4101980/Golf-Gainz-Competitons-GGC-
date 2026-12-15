@@ -2,7 +2,7 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'au
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const checked=result=>{if(result.error)throw new Error('Membership service could not complete the request.');return result.data};
-export function membershipHandler(client,{billing=null}={}){return async request=>{
+export function membershipHandler(client,{billing=null,clockControl=null}={}){return async request=>{
  if(request.method==='OPTIONS')return new Response('ok',{headers:cors});
  if(request.method!=='POST')return json({error:'Method not allowed'},405);
  try{
@@ -30,9 +30,21 @@ export function membershipHandler(client,{billing=null}={}){return async request
   }
   const admin=checked(await client.from('ggc_platform_admins').select('user_id').eq('user_id',user.id).maybeSingle());
   if(!admin)return json({error:'Platform administrator access is required.'},403);
+  if(body.action==='settings')return json({settings:checked(await client.from('ggc_membership_settings').select('*').eq('singleton',true).single())});
+  if(body.action==='switch_payments'){
+   if(typeof body.enabled!=='boolean')return json({error:'Choose whether payments should be on or off.'},400);
+   return json({settings:checked(await client.rpc('ggc_set_membership_payments',{p_actor:user.id,p_enabled:body.enabled}))});
+  }
+  if(body.action==='switch_clock'){
+   if(typeof body.enabled!=='boolean'||!uuid(body.requestId))return json({error:'Invalid master switch request.'},400);
+   if(!clockControl)return json({error:'Stripe must be configured before changing membership timers.'},503);
+   try{return json(await clockControl(body,user))}catch{return json({error:'The master switch has not finished. New checkout is held while the switch is in progress. Retry the same switch; review outstanding Stripe invoices if it keeps failing.'},409)}
+  }
   if(body.action==='search'){
    if(typeof body.query!=='string'||body.query.trim().length<3||body.query.length>150)return json({error:'Enter at least 3 characters of a name or email.'},400);
-   return json({users:checked(await client.rpc('ggc_membership_user_search',{p_query:body.query.trim()}))});
+   const users=checked(await client.rpc('ggc_membership_user_search',{p_query:body.query.trim()}));
+   const clocks=users.length?checked(await client.from('ggc_memberships').select('user_id,clock_paused_at').in('user_id',users.map(u=>u.user_id))):[];
+   return json({users:users.map(u=>({...u,clock_paused_at:clocks.find(m=>m.user_id===u.user_id)?.clock_paused_at||null}))});
   }
   if(body.action==='member_details'){
    if(!uuid(body.userId))return json({error:'Choose an account.'},400);
@@ -47,17 +59,7 @@ export function membershipHandler(client,{billing=null}={}){return async request
    if(result.error){const message=result.error.message||'';return json({error:message.includes('shorten')?'The grant must preserve the current tier and remaining membership time.':message.includes('Cancel automatic')?'Cancel automatic renewal in Stripe before replacing membership.':'The complimentary membership could not be saved.'},409)}
    return json({membership:result.data});
   }
-  if(body.action==='metrics'){
-   const now=new Date().toISOString(),soon=new Date(Date.now()+30*86400000).toISOString();
-   const queries=[
-    client.from('ggc_memberships').select('user_id',{count:'exact',head:true}).or(`valid_until.gt.${now},and(complimentary.eq.true,valid_until.is.null)`),
-    client.from('ggc_memberships').select('user_id',{count:'exact',head:true}).gt('valid_until',now).lte('valid_until',soon),
-    client.from('ggc_memberships').select('user_id',{count:'exact',head:true}).lte('valid_until',now),
-    client.from('ggc_memberships').select('user_id',{count:'exact',head:true}).eq('auto_renew',true).gt('valid_until',now),
-    client.from('ggc_support_tickets').select('id',{count:'exact',head:true}).neq('status','resolved')
-   ];const results=await Promise.all(queries);results.forEach(checked);
-   return json(Object.fromEntries(['active','expiring','expired','autoRenew','openTickets'].map((k,i)=>[k,results[i].count])));
-  }
+  if(body.action==='metrics')return json(checked(await client.rpc('ggc_membership_clock_metrics')));
   if(body.action==='diagnostics'){
    const result=checked(await client.from('ggc_records').select('data,updated_at').eq('kind','appFields').contains('data',{field:'syncDiagnostic'}).order('updated_at',{ascending:false}).limit(30));
    return json({diagnostics:(result||[]).map(row=>({userId:row.data?.userId,updatedAt:row.updated_at,...row.data?.value}))});

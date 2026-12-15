@@ -14,12 +14,12 @@
  border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
  box-shadow:none;margin:0 0 var(--ggc-tile-gap);
 }
-:is(.myMoney>summary,.card.ggcMembership .ggcMembershipAccordionHead,.wlSeasonTwirl>summary,.groupCompTwirl>summary,.groupList.card,.settingsTiles>button.card,.settingsGroupPick){
+:is(.myMoney>summary,.card.ggcMembership .ggcMembershipAccordionHead,.wlSeasonTwirl>summary,.groupCompTwirl>summary,.groupList.card,.ggcSettingsSection>button.card,.settingsGroupPick){
  display:flex;align-items:center;justify-content:space-between;gap:12px;
  padding:var(--ggc-tile-pad);color:var(--ggc-tile-text);font-family:inherit;
  text-align:left;cursor:pointer;box-sizing:border-box;
 }
-:is(.wlSeasonTwirl>summary,.groupCompTwirl>summary,.settingsTiles>button.card){
+:is(.wlSeasonTwirl>summary,.groupCompTwirl>summary,.ggcSettingsSection>button.card){
  background:var(--ggc-tile-bg);border:1px solid var(--ggc-tile-border);
  border-radius:var(--ggc-tile-radius);box-shadow:none;min-height:72px;margin:0;
 }
@@ -37,7 +37,7 @@ svg.ggcTileIcon.ggcTileIcon{width:23px;height:24px;flex:0 0 23px;color:var(--ggc
  flex:none;color:var(--ggc-tile-text);font-size:28px;line-height:1;font-weight:700;
  transition:transform .2s;
 }
-:is(.groupList.card,.settingsTiles>button.card,.settingsGroupPick)>svg,
+:is(.groupList.card,.ggcSettingsSection>button.card,.settingsGroupPick)>svg,
 .homeHelpCard>svg{width:23px;height:24px;flex:0 0 23px;color:var(--ggc-tile-text)}
 :is(.groupList.card,.groupCompTwirl>summary) .groupCompCount{color:var(--ggc-tile-muted)}
 .groupCompTwirl>summary .groupCompCount{margin-left:auto;font-size:13px}
@@ -47,9 +47,9 @@ svg.ggcTileIcon.ggcTileIcon{width:23px;height:24px;flex:0 0 23px;color:var(--ggc
 .card.ggcMembership .ggcMembershipSummary{color:var(--ggc-tile-muted);font-size:13px;line-height:1.4}
 /* Settings uses the same navigation labels, including readable visibility controls. */
 .settingsTiles{grid-template-columns:1fr;gap:var(--ggc-tile-gap)}
-.settingsTiles>button.card{width:100%;min-height:72px}
-.settingsTiles>button.card.selected{outline:2px solid var(--ggc-tile-icon);outline-offset:2px}
-.settingsTiles>button.card.selected>svg{transform:rotate(90deg)}
+.ggcSettingsSection>button.card{width:100%;min-height:72px}
+.ggcSettingsSection>button.card.selected{outline:2px solid var(--ggc-tile-icon);outline-offset:2px}
+.ggcSettingsSection>button.card.selected>svg{transform:rotate(90deg)}
 .settingsGroup.card{padding:0;overflow:hidden;gap:0}
 .settingsGroup.card.hidden{background:#102018;border-color:var(--ggc-tile-border);opacity:1}
 .card.settingsGroup button.settingsGroupPick{

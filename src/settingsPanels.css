@@ -1,0 +1,49 @@
+/* Settings disclosures own their content; the next management tile follows the body. */
+.ggcSettingsSection{min-width:0}
+.ggcSettingsSection>button.card{display:flex;width:100%;margin:0}
+.ggcSettingsSection>button.card:focus-visible{outline:2px solid var(--ggc-tile-icon);outline-offset:3px}
+.ggcSettingsBody{
+ --muted:var(--ggc-tile-muted);
+ color:var(--ggc-tile-text);background:var(--ggc-tile-bg);
+ border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);
+ padding:16px;margin-top:12px;min-width:0;overflow-wrap:anywhere;
+}
+.ggcSettingsBody .settingsPanel{margin-top:0}
+.ggcSettingsBody .card,.ggcSettingsBody .modal{
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);
+ border:1px solid var(--ggc-tile-border);border-radius:var(--ggc-tile-radius);box-shadow:none;
+}
+.ggcSettingsBody :is(h2,h3,h4,label,summary){color:var(--ggc-tile-text)}
+.ggcSettingsBody :is(.muted,small,.settingsItem small,.adminstatus p,.adminstatus>span){color:var(--ggc-tile-muted)}
+.ggcSettingsBody :is(.settingsItem,.memberRow,.oomCompToggle,th,td){border-color:var(--ggc-tile-border)}
+.ggcSettingsBody :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){
+ background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border);color-scheme:dark;min-width:0;
+}
+.ggcSettingsBody :is(input,textarea)::placeholder{color:var(--ggc-tile-muted);opacity:.8}
+.ggcSettingsBody :is(.secondary,button.mini.secondary){background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.ggcSettingsBody :is(.oomRuleNote,.oomResolved,.leagueTeamAccordion,.leagueNewTeamForm,.wlHcapInfo){background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.ggcSettingsBody table{background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+.ggcSettingsBody thead{background:#102018;color:var(--ggc-tile-muted)}
+/* League navigation fills the available width, including narrow phone screens. */
+.ggcSettingsBody button.compGroupCard{
+ display:flex;width:100%;min-height:80px;gap:12px;padding:18px 20px;
+ background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border-color:var(--ggc-tile-border);
+}
+.ggcSettingsBody .compGroupCard .leagueCardText>b{font-size:16px;line-height:1.3}
+.ggcSettingsBody .compGroupCard :is(.leagueCardMeta,.leagueEditLabel){font-size:13px;line-height:1.4;color:var(--ggc-tile-muted)}
+.ggcSettingsBody .setupInfoButton{background:#102018!important;color:var(--ggc-tile-text)!important;border-color:var(--ggc-tile-border)!important}
+.ggcSettingsBody .compGroupCard .leagueCardArrow{font-size:0;width:24px;height:24px;margin-left:0}
+.ggcSettingsBody .leagueCardArrow::after{content:'';display:block;width:24px;height:24px;background:var(--ggc-tile-text);-webkit-mask:var(--ggc-tile-chevron) center/24px 24px no-repeat;mask:var(--ggc-tile-chevron) center/24px 24px no-repeat}
+@media(max-width:520px){.ggcSettingsBody{padding:12px}.ggcSettingsBody .settingsItem{flex-wrap:wrap}.ggcSettingsBody .settingsItem>span{min-width:0;flex:1 1 140px}}
+/* Override legacy management rules that explicitly forced light surfaces. */
+.ggcSettingsBody :is(.publicSharingSetting,.leagueScheduleCard){background:var(--ggc-tile-bg)!important;color:var(--ggc-tile-text)!important;border-color:var(--ggc-tile-border)!important}
+.ggcSettingsBody .publicSharingSetting :is(h3,p,label,summary){color:var(--ggc-tile-text)!important}
+.ggcSettingsBody .publicSharingSetting :is(.muted,small){color:var(--ggc-tile-muted)!important}
+.ggcSettingsBody :is(.leagueScheduleSummary,.leagueScheduleSheet,.leagueScheduleSheetBody,.leagueScheduleGrid label){background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+.ggcSettingsBody :is(.leagueScheduleSummaryProvisional,.leagueScheduleSummaryAction,.leagueScheduleActions){background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}
+.ggcSettingsBody .leagueScheduleGrid{background:var(--ggc-tile-border)}
+.ggcSettingsBody :is(.leagueScheduleSummaryName,.leagueScheduleSummaryGrid,.leagueScheduleSummaryGrid>div){border-color:var(--ggc-tile-border)}
+.ggcSettingsBody :is(.leagueScheduleSummaryGrid b,.leagueScheduleSummaryProvisional b){color:var(--ggc-tile-text)}
+.ggcSettingsBody .leagueScheduleGrid input:disabled{background:#102018;color:var(--ggc-tile-muted);-webkit-text-fill-color:var(--ggc-tile-muted)}
+.ggcSettingsBody .leagueTeamSummary{color:var(--ggc-tile-text)!important}
+.ggcSettingsBody .wlInfoBtn{background:#102018;color:var(--ggc-tile-text);border-color:var(--ggc-tile-border)}

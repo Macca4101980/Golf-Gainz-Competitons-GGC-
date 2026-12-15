@@ -1,3 +1,4 @@
+import {reconcileStripeClock} from '../_shared/membership-clock.js';
 const check=r=>{if(r.error)throw Error('Membership persistence failed');return r.data};
 const id=value=>typeof value==='string'?value:value?.id;
 export const STRIPE_MEMBERSHIP_EVENTS=Object.freeze(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.expired','checkout.session.async_payment_failed','invoice.paid','invoice.payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','charge.dispute.created','charge.refunded','radar.early_fraud_warning.created']);
@@ -11,13 +12,14 @@ export function stripeWebhookHandler(client,stripe,{secret,livemode,prices}){ret
   let object=event.data.object,account=null;
   const findAccount=async customer=>check(await client.from('ggc_billing_accounts').select('*').eq('customer_id',id(customer)).maybeSingle());
   const syncSubscription=async subscription=>{
-   const latest=await stripe.subscriptions.retrieve(id(subscription));
+   let latest=await stripe.subscriptions.retrieve(id(subscription));
    const owner=await findAccount(latest.customer);if(!owner)throw Error('Unknown billing account');
    // First-class ownership is derived from the Stripe customer, never client metadata.
    const existing=owner.subscription_id&&owner.subscription_id!==latest.id?await stripe.subscriptions.retrieve(owner.subscription_id):null;
    if(existing&&['canceled','incomplete_expired'].includes(latest.status))return owner;
    if(existing&&['active','trialing','past_due','unpaid','incomplete','paused'].includes(existing.status))throw Error('Conflicting subscriptions require review');
    check(await client.from('ggc_billing_accounts').update({subscription_id:latest.id,subscription_status:latest.status,updated_at:new Date().toISOString()}).eq('user_id',owner.user_id));
+   const result=await reconcileStripeClock(client,stripe,{livemode,prices},owner.user_id);latest=result.sub;
    const renewing=['active','trialing'].includes(latest.status)&&!latest.cancel_at_period_end&&!latest.cancel_at;
    check(await client.from('ggc_memberships').update({auto_renew:renewing,updated_at:new Date().toISOString()}).eq('user_id',owner.user_id));return owner;
   };

@@ -1,3 +1,4 @@
+import {BillingConflict} from './billing.js';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -17,7 +18,7 @@ export function membershipHandler(client,{billing=null,clockControl=null}={}){re
    const settings=checked(await client.from('ggc_membership_settings').select('payments_enabled').eq('singleton',true).single());
    if(body.action==='checkout'&&!settings?.payments_enabled)return json({error:'Payments are currently switched off.'},409);
    if(!billing)return json({error:'Secure checkout is not configured yet.'},503);
-   return json(await billing(body,user));
+   try{return json(await billing(body,user))}catch(error){if(error instanceof BillingConflict)return json({error:error.message},409);throw error;}
   }
   if(body.action==='submit_ticket'){
    if(!uuid(body.requestId)||!['problem','suggestion','save_failed'].includes(body.category)||typeof body.subject!=='string'||body.subject.trim().length<3||body.subject.length>150||typeof body.message!=='string'||body.message.trim().length<10||body.message.length>5000)return json({error:'Add a subject and at least 10 characters describing the issue.'},400);

@@ -40,8 +40,8 @@ test('a forecast playoff uses the same provisional positions shown in the live L
  const state=leagueState(),createdAt='2027-01-09T19:00:00Z';
  const record=buildMatchplayRecord({id:'live-playoff',name:'Live Playoffs',societyId:'g1',mode:'playoff',sourceLeague:league,playoffSize:4,createdAt,state});
  const firstRound=record.matchplay.fixtures.filter(fixture=>fixture.round===1);
- // Teams One and Two both have 70; Team Two wins countback 32 vs 30 in the latest round.
- assert.deepEqual(firstRound.map(fixture=>[fixture.entrantAId,fixture.entrantBId]),[['t3','t1'],['t4','t2']]);
+ // Teams One and Two both have 70; only released Week 1 breaks the tie: 40 vs 38.
+ assert.deepEqual(firstRound.map(fixture=>[fixture.entrantAId,fixture.entrantBId]),[['t3','t2'],['t4','t1']]);
  assert.ok(firstRound.every(fixture=>fixture.status==='forecasted'));
 });
 

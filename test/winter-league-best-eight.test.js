@@ -48,3 +48,28 @@ for(const [label,other] of [['last three',[37,36,35,34,33,32,31,30]],['last two'
  const now=Date.parse(at),result=leagueDisplayTable(league,state,now);assert.deepEqual(result.table.map(t=>[t.id,t.total]),[['a',268],['b',268]]);assert.deepEqual(buildPublicLeagueLeaderboard(league,state,now).rows.map(r=>r.teamId),['a','b']);
  }
 });
+
+for(const week of [9,10])test('week '+week+' provisional points count in the eight but only released counting weeks break ties',()=>{
+ const {league,state,makeCard}=bestEightFixture();league.teams[0].name='Zulu';league.teams[1].name='Alpha';
+ const scores={a:[29,31,32,33,34,40,35,30],b:[29,31,32,33,34,30,35,39]};
+ state.cards=[];
+ for(const [id,rounds] of Object.entries(scores)){
+  rounds.forEach((p,i)=>state.cards.push(makeCard(id,i+1,p)));
+  if(week===10)state.cards.push(makeCard(id,9,28));
+  state.cards.push(makeCard(id,week,id==='a'?44:45,id==='a'?40:41));
+ }
+ const before=JSON.stringify(state),provisionalAt=Date.parse(week===9?'2026-12-18T12:00:00Z':'2026-12-25T12:00:00Z');
+ const provisional=leagueDisplayTable(league,state,provisionalAt);
+ // A wins released countback 40+35+30=105 vs B's 30+35+39=104.
+ // Including the provisional week would wrongly put B first (115 vs 105).
+ assert.deepEqual(provisional.table.map(t=>[t.id,t.total]),[['a',275],['b',275]]);
+ for(const t of provisional.table){assert.equal(t.counting.length,8);assert.equal(t.countingIds.has('w'+week),true);assert.equal(t.countingIds.has('w1'),false);if(week===10)assert.equal(t.countingIds.has('w9'),false);}
+ assert.deepEqual(buildPublicLeagueLeaderboard(league,state,provisionalAt).rows.map(r=>[r.teamId,r.result]),[['a','275 pts'],['b','275 pts']]);
+ assert.deepEqual(packagedPublic(league,state,provisionalAt),buildPublicLeagueLeaderboard(league,state,provisionalAt));
+ const fullAt=Date.parse(week===9?'2026-12-18T18:00:00Z':'2026-12-25T18:00:00Z');
+ // The newly released week now participates: B wins 35+39+45 vs 35+30+44.
+ assert.deepEqual(leagueDisplayTable(league,state,fullAt).table.map(t=>[t.id,t.total]),[['b',279],['a',279]]);
+ assert.deepEqual(buildPublicLeagueLeaderboard(league,state,fullAt).rows.map(r=>r.teamId),['b','a']);
+ assert.deepEqual(packagedPublic(league,state,fullAt),buildPublicLeagueLeaderboard(league,state,fullAt));
+ assert.equal(JSON.stringify(state),before);
+});

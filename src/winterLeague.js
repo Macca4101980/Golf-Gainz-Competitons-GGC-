@@ -46,10 +46,10 @@ function playerResult(id,c,state,adjustment,settings,league){const player=(state
 function betterBall(ids,c,state,adjustments,settings,league){const results=ids.map(id=>playerResult(id,c,state,adjustments[id]||0,settings,league)).filter(Boolean);if(!results.length)return null;const n=Math.max(...results.map(r=>r.holes.length));const holes=[];let points=0;for(let i=0;i<n;i++){const vals=results.map(r=>r.holes[i]).filter(h=>h?.entered).map(h=>h.points);const v=vals.length?Math.max(...vals):null;holes.push(v);if(v!=null)points+=v}return{points,holes,playersPlayed:results.length,complete:holes.filter(v=>v!=null).length,playerResults:results}}
 function countbackKey(holes){const sum=n=>(holes||[]).slice(-n).reduce((a,v)=>a+(v||0),0);return[sum(9),sum(6),sum(3),sum(1)]}
 function compareWeek(a,b){if(b.points!==a.points)return b.points-a.points;const ak=countbackKey(a.holes),bk=countbackKey(b.holes);for(let i=0;i<ak.length;i++)if(bk[i]!==ak[i])return bk[i]-ak[i];return 0}
-// Countback is shared by final standings and the provisional display.
+// Provisional points can count towards totals, but only released counting weeks break ties.
 export function compareLeagueTeams(a,b){
  if(b.total!==a.total)return b.total-a.total;
- const chronological=team=>[...team.counting].sort((x,y)=>new Date(x.date||0)-new Date(y.date||0));
+ const chronological=team=>team.counting.filter(week=>!week.provisional).sort((x,y)=>new Date(x.date||0)-new Date(y.date||0));
  const ac=chronological(a),bc=chronological(b);
  for(const n of [3,2,1]){const sum=weeks=>weeks.slice(-n).reduce((total,w)=>total+w.points,0),difference=sum(bc)-sum(ac);if(difference)return difference}
  return a.name.localeCompare(b.name);

@@ -1,4 +1,4 @@
-import {winterLeagueTable} from './winterLeague.js';
+import {winterLeagueTable,compareLeagueTeams} from './winterLeague.js';
 import {seasonStandings} from './seasonCompetition.js';
 
 export function publicVisibility(c,now=Date.now()){
@@ -8,7 +8,8 @@ export function publicVisibility(c,now=Date.now()){
  return {provisional,visibleThrough:provisional?(Number.isFinite(at)&&now<at?0:Math.max(1,Math.min(17,Number(e.visibleThroughHole)||15))):18};
 }
 
-// One display projection for the app and public page; official scoring stays separate.
+// App and shared tables count visible provisional holes among the best scores.
+// The final-results engine remains separate so unreleased prizes stay withheld.
 export function leagueDisplayTable(league,state,now=Date.now()){
  if(league.seasonRules){
   const season=seasonStandings(league,state,{now});
@@ -29,7 +30,7 @@ export function leagueDisplayTable(league,state,now=Date.now()){
    // largest single weekly cut is not the handicap adjustment carried forward.
    return {...team,total:counting.reduce((n,w)=>n+w.points,0),played:visible.length,counting,countingIds:new Set(counting.map(w=>w.compId))};
   });
-  result.table.sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+  result.table.sort(compareLeagueTeams);
   result.table.forEach((team,i)=>{team.position=team.played?i+1:null});
  }
  result.weekly=result.weekly.map(w=>({...w,provisional:visibility.get(w.comp.id)?.provisional===true}));

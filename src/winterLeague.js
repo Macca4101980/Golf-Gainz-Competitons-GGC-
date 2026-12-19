@@ -46,6 +46,14 @@ function playerResult(id,c,state,adjustment,settings,league){const player=(state
 function betterBall(ids,c,state,adjustments,settings,league){const results=ids.map(id=>playerResult(id,c,state,adjustments[id]||0,settings,league)).filter(Boolean);if(!results.length)return null;const n=Math.max(...results.map(r=>r.holes.length));const holes=[];let points=0;for(let i=0;i<n;i++){const vals=results.map(r=>r.holes[i]).filter(h=>h?.entered).map(h=>h.points);const v=vals.length?Math.max(...vals):null;holes.push(v);if(v!=null)points+=v}return{points,holes,playersPlayed:results.length,complete:holes.filter(v=>v!=null).length,playerResults:results}}
 function countbackKey(holes){const sum=n=>(holes||[]).slice(-n).reduce((a,v)=>a+(v||0),0);return[sum(9),sum(6),sum(3),sum(1)]}
 function compareWeek(a,b){if(b.points!==a.points)return b.points-a.points;const ak=countbackKey(a.holes),bk=countbackKey(b.holes);for(let i=0;i<ak.length;i++)if(bk[i]!==ak[i])return bk[i]-ak[i];return 0}
+// Countback is shared by final standings and the provisional display.
+export function compareLeagueTeams(a,b){
+ if(b.total!==a.total)return b.total-a.total;
+ const chronological=team=>[...team.counting].sort((x,y)=>new Date(x.date||0)-new Date(y.date||0));
+ const ac=chronological(a),bc=chronological(b);
+ for(const n of [3,2,1]){const sum=weeks=>weeks.slice(-n).reduce((total,w)=>total+w.points,0),difference=sum(bc)-sum(ac);if(difference)return difference}
+ return a.name.localeCompare(b.name);
+}
 export function winterLeagueTable(league,state,at=new Date()){
  const nowTime=at instanceof Date?at.getTime():new Date(at).getTime();
  const settings=leagueHandicapSettings(league);const scheduled=(state.comps||[]).filter(c=>c.leagueId===league.id).sort((a,b)=>new Date(a.starts||0)-new Date(b.starts||0));const weekNumbers=new Map(scheduled.map((c,i)=>[c.id,i+1]));const comps=scheduled.filter(c=>c.status!=='cancelled');
@@ -60,6 +68,6 @@ export function winterLeagueTable(league,state,at=new Date()){
   }else t.weeks.push({compId:c.id,weekNumber:weekNumbers.get(c.id),name:c.name,date:c.starts,points:null,holes:[],playersPlayed:0,complete:0,change:0,cut:0,beforeAdjustments:before,afterAdjustments:{...t.adjustments},playerHandicaps});
  }rows.sort(compareWeek);rows.forEach((r,i)=>r.position=i+1);weekly.push({comp:c,weekNumber:weekNumbers.get(c.id),rows,resultsHidden})}
  const hasLeagueBest=Object.prototype.hasOwnProperty.call(league?.oomSettings||{},'bestCount');const configuredBest=Math.max(0,Number(league?.oomSettings?.bestCount)||0);const requestedBest=hasLeagueBest?(configuredBest||comps.length):+(settings.bestCount??8);const bestCount=countingLimit(hasLeagueBest?configuredBest:requestedBest,comps.length,league.oomSettings?.cancellationPolicy);const table=teams.map(t=>{const scored=t.weeks.filter(w=>!w.provisional&&Number.isFinite(w.points));const counting=[...scored].sort((a,b)=>b.points-a.points).slice(0,bestCount);const total=counting.reduce((a,w)=>a+w.points,0);const countingIds=new Set(counting.map(w=>w.compId));const vals=Object.values(t.adjustments||{});const finalCut=vals.length?Math.max(0,-Math.min(...vals)):0;const provisionalCut=t.weeks.some(w=>w.provisional&&w.cut>0);return{...t,total,counting,countingIds,played:scored.length,finalCut,provisionalCut,finalAdjustments:{...t.adjustments}}});
- table.sort((a,b)=>{if(b.total!==a.total)return b.total-a.total;const ac=[...a.counting].sort((x,y)=>new Date(x.date||0)-new Date(y.date||0)),bc=[...b.counting].sort((x,y)=>new Date(x.date||0)-new Date(y.date||0));for(const n of [3,2,1]){const av=ac.slice(-n).reduce((s,w)=>s+w.points,0),bv=bc.slice(-n).reduce((s,w)=>s+w.points,0);if(bv!==av)return bv-av}return a.name.localeCompare(b.name)});table.forEach((r,i)=>r.position=r.played?i+1:null);
+ table.sort(compareLeagueTeams);table.forEach((r,i)=>r.position=r.played?i+1:null);
  return{settings,comps,weekly,table,bestCount}
 }

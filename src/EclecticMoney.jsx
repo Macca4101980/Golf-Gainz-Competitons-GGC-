@@ -1,9 +1,10 @@
+import {eclecticMoneySettings} from './eclecticMoneySettings.js';
 import React from 'react';
 import {eclecticLedger,paidEclectic,pounds} from './eclecticMoney.js';
 
 function Totals({row}) {
  return <>
-  <p>{row.days.length} × £3 = {pounds(row.fees)} · {pounds(row.paid)} paid in</p>
+  <p>{row.days.length} × {pounds(row.entryPence)} = {pounds(row.fees)} · {pounds(row.paid)} paid in</p>
   <small>{row.days.map(d=>d.name).join(' · ')}</small>
   <div className="myMoneyTotals">
    <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
@@ -29,7 +30,7 @@ export function EclecticPots({c,state}) {
   {ledger.prizes.map(p=><div key={p.label}><b>{p.label} · {pounds(p.pot)}</b>
    {ledger.closed && <p>{p.awards.map(a=>a.name+' '+pounds(a.amount)).join(' · ')||'No qualifying score · unallocated'}</p>}
   </div>)}
-  <small>One golfer can win all three. Tied winners share the pot.</small>
+  <small>{eclecticMoneySettings(c).allowMultiple?'A golfer can win multiple categories.':'One category per golfer, largest pot first.'} {eclecticMoneySettings(c).ties==='countback'?'Ties use countback, then share if still equal.':'Tied places share their prizes.'}</small>
  </section>;
 }
 

@@ -14,7 +14,7 @@ const specificHandicap = {
 };
 
 const specificNotes = {
-  eclectic: 'Every round stays in the audit history. The same course, tees and hole set are used throughout the series.',
+  eclectic: 'Play every round on the same course and tees.',
   scramble: 'All golfers tee off. Choose the preferred ball, everybody plays from that position, and repeat until holed. Any minimum-drive rule is set by the organiser and followed on the course.',
   'scramble-standard': 'All golfers tee off. Choose the preferred ball, everybody plays from that position, and repeat until holed.',
   'pairs-scramble': 'Both partners play every shot from the selected position until the ball is holed.',

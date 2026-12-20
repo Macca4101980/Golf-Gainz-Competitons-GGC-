@@ -7,6 +7,7 @@ const sql=readFileSync(new URL('../supabase/migrations/20261220074500_eclectic_e
 await db.exec(`create schema private;
 create table public.ggc_records(kind text,record_id text,data jsonb,deleted boolean default false,primary key(kind,record_id));
 create function private.test_clock() returns timestamptz language sql as $$ select current_setting('test.clock')::timestamptz $$;`+sql.replaceAll('clock_timestamp()', 'private.test_clock()'));
+await db.exec(readFileSync(new URL('../supabase/migrations/20261220090000_eclectic_money_settings.sql',import.meta.url),'utf8').replaceAll('clock_timestamp()', 'private.test_clock()'));
 const clock=time=>db.query("select set_config('test.clock',$1,false)",['2026-12-'+time+'Z']);
 const windows=[21,22,23].map(i=>({id:'d'+i,starts:'2026-12-'+i+'T06:00Z',ends:'2026-12-'+i+'T18:00Z'}));
 const c={format:'eclectic',societyId:'s',status:'scheduled',course:'test',tee:'White',roundSchedule:windows,eclecticRounds:3,
@@ -17,10 +18,24 @@ const card={societyId:'s',compId:'c',courseId:'test',tee:'White',playerId:'p',ec
 const round=i=>({round:i,scheduleId:windows[i-1].id,gross:card.gross});
 await clock('21T05:59:59');
 await add('comps','c',c);
-await add('cards','unrelated',{compId:'unscheduled'});
+const settings={allowMultiple:false,ties:'countback',pots:{front9:{pence:100,places:[100,0,0]},back9:{pence:100,places:[100,0,0]},overall:{pence:301,places:[60,30,10]}}};
+await add('comps','custom',{...c,dailyEntryPence:501,eclecticMoney:settings});
+await assert.rejects(add('comps','bad',{...c,dailyEntryPence:501}),/SETUP/);
+await assert.rejects(add('comps','bad',{...c,dailyEntryPence:500,eclecticMoney:settings}),/SETUP/);
+await assert.rejects(add('comps','bad',{...c,dailyEntryPence:501.5,eclecticMoney:settings}),/SETUP/);
+await assert.rejects(add('comps','bad',{...c,dailyEntryPence:501,eclecticMoney:{...settings,ties:'anything'}}),/SETUP/);
+await assert.rejects(add('comps','bad',{...c,dailyEntryPence:501,eclecticMoney:{...settings,pots:{...settings.pots,overall:{pence:301,places:[50,0,50]}}}}),/SETUP/);
+await add('cards','unrelated' ,{compId:'unscheduled'});
 await assert.rejects(add('cards','a',card),/CLOSED/);
 await clock('21T06:00:00');
 await add('cards','a',card);
+await add('cards','custom-card',{...card,compId:'custom'});
+await assert.rejects(save('custom',{...c,dailyEntryPence:501,eclecticMoney:{...settings,allowMultiple:true}}),/LOCKED/);
+await assert.rejects(save('custom',{...c,dailyEntryPence:501,eclecticMoney:{...settings,pots:{...settings.pots,overall:{pence:301,places:[100,0,0]}}}}),/LOCKED/);
+await save('custom',{...c,dailyEntryPence:501,eclecticMoney:settings,name:'Still editable'});
+// Adding the explicit legacy defaults does not block an unrelated edit.
+await save('c',{...c,eclecticMoney:{allowMultiple:true,ties:'share',pots:Object.fromEntries(['front9','back9','overall'].map(k=>[k,{pence:100,places:[100,0,0]}]))}});
+
 await assert.rejects(add('cards','b',card),/duplicate/);
 await assert.rejects(save('a',{...card,eclecticStarts:['d21','d21']}),/DUPLICATE/);
 await assert.rejects(save('a',{...card,eclecticRounds:[{...round(1),gross:[1]}]}),/HISTORY/);

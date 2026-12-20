@@ -114,9 +114,9 @@
 .competitionEditModal .eclecticMoneySettings fieldset{min-width:0;border:1px solid var(--ggc-tile-border);border-radius:12px;margin:12px 0;padding:12px}
 .competitionEditModal .eclecticMoneySettings .grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 
-/* Notes stay readable on both standalone format guides and dark competition tiles. */
-.formatInformationNote{background:#102018;color:#e8f3ea;border-left:3px solid #61e738;font-weight:500;line-height:1.5}
-.ggcCompetitionDisplay .formatInformationNote,.comp.ggcCompetitionDisplay .formatInformationNote{background:#102018;color:#e8f3ea}
+/* Format notes use plain text beneath the rules. */
+.formatInformationNote{background:transparent;border:0;border-radius:0;padding:0;font-weight:400;line-height:1.5}
+.ggcCompetitionDisplay .formatInformationNote,.comp.ggcCompetitionDisplay .formatInformationNote{background:transparent;color:var(--ggc-tile-muted)}
 .compRoundWindow{margin:12px 0 18px;color:var(--ggc-tile-muted);line-height:1.7}
 .compRoundWindow small{display:block;font-size:.85rem}
 .eclecticDayResult{border-top:1px solid var(--ggc-tile-border);padding:12px 0}

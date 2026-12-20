@@ -1,3 +1,4 @@
+import {activeEclecticDay,scoringWindowError} from './roundSchedule.js';
 import { isEnteredHoleScore } from './scoreInput.js';
 
 export function eclecticCompletedRounds(card) {
@@ -9,6 +10,7 @@ export function eclecticRoundNumber(card) {
 }
 
 export function eclecticRoundsRemaining(card, competition) {
+  if(competition?.roundSchedule?.length)return competition.roundSchedule.filter(day=>!eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id)).length;
   return Math.max(0, Math.max(2, Number(competition?.eclecticRounds) || 3) - eclecticCompletedRounds(card).length);
 }
 
@@ -34,14 +36,33 @@ export function eclecticBestGross(card, holeCount, includeCurrent = true) {
   });
 }
 
+export function prepareEclecticDay(card,competition,now=Date.now()) {
+ const day=activeEclecticDay(competition,now);
+ if(!day)throw Error('No Eclectic day is open for scoring.');
+ if(eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id))throw Error('This day has already been submitted.');
+ if(card.eclecticDayId===day.id)return card;
+ const oldDay=competition.roundSchedule.find(d=>d.id===card.eclecticDayId);
+ const rounds=eclecticCompletedRounds(card);
+ const archive=(card.gross||[]).some(isEnteredHoleScore)?[{round:oldDay?competition.roundSchedule.indexOf(oldDay)+1:rounds.length+1,scheduleId:oldDay?.id||'legacy-draft',gross:[...card.gross],autoClosed:true,submittedAt:oldDay?.ends||new Date(now).toISOString()}]:[];
+ return {...card,eclecticRounds:[...rounds,...archive],eclecticDayId:day.id,gross:Array(card.gross?.length||18).fill(''),submitted:false,submittedAt:null};
+}
 export function submitEclecticRound(card, competition, selectedIndexes, details = {}) {
+ const stamp=details.submittedAt||new Date().toISOString();
+ const day=competition.roundSchedule?.length?activeEclecticDay(competition,stamp):null;
+ if(competition.roundSchedule?.length){
+  const error=scoringWindowError(competition,stamp);if(error)throw Error(error);
+  if(!day||card.eclecticDayId!==day.id)throw Error('Enter scores for the currently open day before submitting.');
+  if(eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id))throw Error('This day has already been submitted.');
+ }
+
   if (!eclecticRoundsRemaining(card, competition)) throw new Error('ECLECTIC_COMPLETE');
   if (!eclecticRoundComplete(card, selectedIndexes)) throw new Error('ECLECTIC_ROUND_INCOMPLETE');
   const rounds = eclecticCompletedRounds(card);
-  const round = rounds.length + 1;
+  const round = day?competition.roundSchedule.indexOf(day)+1:rounds.length + 1;
   const submittedAt = details.submittedAt || new Date().toISOString();
   const eclecticRounds = [...rounds, {
     round,
+    ...(day?{scheduleId:day.id,name:day.name}:{}),
     gross: [...(card.gross || [])],
     submittedAt,
     submittedBy: details.submittedBy || null,
@@ -49,7 +70,7 @@ export function submitEclecticRound(card, competition, selectedIndexes, details 
     courseHandicap: card.courseHandicap,
     playingHandicap: card.playingHandicap,
   }];
-  const complete = eclecticRounds.length >= Math.max(2, Number(competition?.eclecticRounds) || 3);
+  const complete = competition.roundSchedule?.length?competition.roundSchedule.every(d=>eclecticRounds.some(r=>r.scheduleId===d.id)):eclecticRounds.length >= Math.max(2, Number(competition?.eclecticRounds) || 3);
   return {
     ...card,
     eclecticRounds,

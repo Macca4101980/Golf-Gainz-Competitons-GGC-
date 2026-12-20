@@ -1,3 +1,4 @@
+import {fixtureWindow} from './roundSchedule.js';
 import { leagueDisplayTable } from "./leagueDisplay.js";
 import { syncMatchplayCompetitionResult } from "./matchplayCompetition.js";
 import {
@@ -545,6 +546,7 @@ export function fixtureCompetitionPreset(record, fixture, state, leg = null) {
     entries: [...new Set([...members(entrantA), ...members(entrantB)])],
     pairs,
     pairingMode: "preset",
+    ...(fixtureWindow(record,fixture)?{starts:fixtureWindow(record,fixture).starts,ends:fixtureWindow(record,fixture).ends}:{}),
     matchplaySeriesId: record.id,
     matchplayFixtureId: fixture.id,
     matchplayLeg: leg,

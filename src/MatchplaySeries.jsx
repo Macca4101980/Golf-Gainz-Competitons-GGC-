@@ -1,3 +1,4 @@
+import EventRoundSchedule from './EventRoundSchedule.jsx';
 import {competitionLeagueTeams} from './competitionRoster.js';
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Trophy } from "lucide-react";
@@ -910,7 +911,7 @@ export function MatchplayResults({
         : null;
   const handicaps = matchplayHandicapSettings(record, state);
   return (
-    <div className="matchplayResult ggcCompetitionDisplay">
+    <div className="matchplayResult ggcCompetitionDisplay"><EventRoundSchedule record={record} state={state} setState={setState} me={me}/>
       {record.matchplay?.resultReview&&<p className="autherror" role="alert">{record.matchplay.resultReview.message}</p>}
       <div className="matchplayHeader">
         <Trophy />

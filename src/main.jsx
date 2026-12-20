@@ -1,3 +1,7 @@
+import EclecticRoundResults from './EclecticRoundResults.jsx';
+import RoundScheduleFields from './RoundScheduleFields.jsx';
+import EventRoundSchedule from './EventRoundSchedule.jsx';
+import {activeEclecticDay,defaultDay,validateWindow,validateRoundSchedule,scoringWindowError,standaloneResultCompetitions} from './roundSchedule.js';
 import {checkpointAppUpdate} from './appUpdate.js';
 import {courseChangesAcknowledged} from './courseSave.js';
 import CourseEditor from './CourseEditor.jsx';
@@ -87,7 +91,7 @@ import{maskLeaderboardCard,maskLeaderboardCompetition}from'./leaderboardVisibili
 import{buildRecordConflictMessage}from'./recordConflictNotice.js';
 import{createRecordSyncDiagnostics}from'./recordSyncDiagnostics.js';
 import FormatRulesPanel from'./FormatRulesPanel.jsx';
-import{eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
+import{prepareEclecticDay,eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
 import{activePairField,canAutomaticallyFinalise,cardHasPlayerActivity,finaliseCompetitionState,finaliseScorecard,missingActiveHoleIndexes,visibleHoleTarget}from'./competitionFinalisation.js';
 import{APP_VERSION_LABEL}from'./version.js';
 import{pendingGroupInvitations,mapServerGroupInvitation}from'./groupInvitations.js';
@@ -633,13 +637,15 @@ return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicato
  const series=matchplaySeries(state).filter(item=>item.societyId===s.id);
  const teamEvents=teamEventRecords(state).filter(item=>item.societyId===s.id);
  const clubSeries=state.leagues.filter(item=>isInterClubSeries(item)&&item.societyId===s.id);
+ const standaloneResults=standaloneResultCompetitions(state,s.id);
  const standaloneSeries=series.filter(record=>!record.sourceLeagueId||!groupLeagues.some(league=>league.id===record.sourceLeagueId));
- if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length)return null;
+ if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length&&!standaloneResults.length)return null;
  return <section key={s.id}><SectionTitle a={s.name.toUpperCase()} b={`${groupLeagues.length} league${groupLeagues.length===1?'':'s'} · ${series.length} matchplay · ${teamEvents.length} team event${teamEvents.length===1?'':'s'}`}/>
-  {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
-  {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Trophy} title={record.name} subtitle="Team-event scoreboard"/><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
+  {standaloneResults.map(c=><details className="wlSeasonTwirl" key={c.id}><summary><TileLabel icon={Trophy} title={c.name} subtitle={effectiveCompStatus(c).toUpperCase()}/></summary><EventRoundSchedule record={c} state={state} setState={setState} me={currentMe}/><Leaderboard c={c} state={state}/><EclecticRoundResults competition={c} state={state}/></details>)}
+  {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} setState={setState} me={currentMe} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
+  {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Trophy} title={record.name} subtitle="Team-event scoreboard"/><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<EventRoundSchedule record={record} state={state} setState={setState} me={currentMe}/><TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
   {standaloneSeries.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Flag} title={record.name} subtitle="Matchplay results"/><strong>›</strong></summary><MatchplayResults record={record} state={state} me={currentMe} setState={setState}/></details>)}
-  {groupLeagues.map((l,i)=><details className="wlSeasonTwirl" key={l.id} defaultOpen={(() => {try {const saved=sessionStorage.getItem(`ggc-results-league-${l.id}`);return saved===null?i===0:saved==='true'}catch{return i===0}})()} onToggle={e=>{try{sessionStorage.setItem(`ggc-results-league-${l.id}`,String(e.currentTarget.open))}catch{}}}><summary><TileLabel icon={Trophy} title={l.name} subtitle="League results"/><strong>›</strong></summary><HistoricalLeagueResults league={l} state={state} isAdmin={adminGroupIds.has(s.id)} playoffs={series.filter(record=>record.sourceLeagueId===l.id)} me={currentMe} setState={setState}/></details>)}
+  {groupLeagues.map((l,i)=><details className="wlSeasonTwirl" key={l.id} defaultOpen={(() => {try {const saved=sessionStorage.getItem(`ggc-results-league-${l.id}`);return saved===null?i===0:saved==='true'}catch{return i===0}})()} onToggle={e=>{try{sessionStorage.setItem(`ggc-results-league-${l.id}`,String(e.currentTarget.open))}catch{}}}><summary><TileLabel icon={Trophy} title={l.name} subtitle="League results"/><strong>›</strong></summary><EventRoundSchedule record={l} state={state} setState={setState} me={currentMe}/><HistoricalLeagueResults league={l} state={state} isAdmin={adminGroupIds.has(s.id)} playoffs={series.filter(record=>record.sourceLeagueId===l.id)} me={currentMe} setState={setState}/></details>)}
  </section>})}</>}
 {tab==='me'&&<><Title t="My Golf"/>{currentMe?<><MembershipPanel key={auth?.user?.id||"guest"} client={supabase} userId={auth?.user?.id}/><MyMoney state={state} playerId={currentMe.id}/>{supabase&&auth?.user?.id&&<MembershipSupport key={auth.user.id} client={supabase} userId={auth.user.id}/>}<Contacts state={state} setState={setState} me={currentMe} auth={auth} setCloud={setCloud}/><details className="myMoney ggcProfileTile"><summary><span><UserRound/><b>PROFILE &amp; ACCOUNT</b></span><strong aria-hidden="true">›</strong></summary><div className="card ggcProfileBody"><h3>{currentMe.name}</h3><div className="big">HI {formatHI(currentMe.hi)}</div><DisplayNameEditor me={currentMe} setState={setState} token={auth?.access_token}/><HandicapEditor me={currentMe} state={state} setState={setState} token={auth?.access_token}/><small>Signed in securely. Your email is used for account access only and is never shown to other golfers.</small><EmailAddressSettings client={supabase} currentEmail={auth?.user?.email||''} createVerificationClient={createIdentityVerificationClient} beforeMerge={()=>saveCloud(latestStateRef.current,setCloud,auth?.access_token)}/><IdentityMergeReviews client={supabase}/><ChangePasswordSettings/><PasskeySetup me={currentMe} setState={setState} token={auth?.access_token}/><PublicIdentityPreference client={supabase} playerId={currentMe.id}/><ShareGGC/><TestAccountReset me={currentMe} setState={setState}/><button className="secondary" onClick={async()=>{try{await supabase?.auth.signOut()}catch{}clearAuth();setAuth(null);setMe('');localStorage.removeItem('ggc-me')}}><LogOut/> SIGN OUT</button></div></details></>:<button className="primary" onClick={()=>setModal('player')}>SET UP MY PLAYER</button>}</>}
 {tab==='admin'&&<SettingsHub openMembershipCreation={openMembershipCreation} state={state} setState={setState} me={currentMe} society={society} setSocId={setSocId} setTab={setTab} hiddenGroups={hiddenGroups} toggleGroupVisibility={toggleGroupVisibility} setEditComp={setEditComp} setEditMatchplay={setEditMatchplay} setModal={setModal} auth={auth} setCloud={setCloud}/>}</main><nav>{[['home','⌂','Home'],['comps','⚑','Competitions'],['groups','♟','Groups & Chat'],['results','🏆︎','Results'],['admin','⚙︎','Settings']].map(x=><button className={tab===x[0]?'on':''} onClick={()=>{setTab(x[0]);window.scrollTo({top:0,left:0,behavior:'auto'})}} key={x[0]}><i>{x[0]==='home'?<Home/>:x[0]==='comps'?<Flag/>:x[0]==='groups'?<MessageCircle/>:x[0]==='results'?<Trophy/>:<Settings/>}{x[0]==='home'&&groupUpdates.unread>0&&<span className="navBadge">{groupUpdates.unread>99?'99+':groupUpdates.unread}</span>}{x[0]==='groups'&&chatUnread.total>0&&<span className="navBadge ggcChatUnreadNav">{chatUnread.total>99?'99+':chatUnread.total}</span>}</i>{x[2]}</button>)}</nav>
@@ -765,6 +771,9 @@ function CompModal({
   const [eclecticRounds, setEclecticRounds] = useState(
     existing?.eclecticRounds || 3,
   );
+  const [roundSchedule,setRoundSchedule]=useState(existing?.roundSchedule||[]);
+  const [explicitEnd,setExplicitEnd]=useState(existing?.ends||preset?.ends||'');
+  const [batchSchedule,setBatchSchedule]=useState(()=>batchDates.map((d,i)=>({id:`batch-${i}`,name:roundLabel(preset?.builderTemplateId,i),starts:d,ends:new Date(Date.parse(d)+86400000).toISOString()})));
   const [eclecticScoring, setEclecticScoring] = useState(
     existing?.eclecticScoring || "gross",
   );
@@ -784,7 +793,7 @@ function CompModal({
       : "custom",
   );
   const [customDays, setCustomDays] = useState(existing?.days || 1);
-  const initialStatus = existing?.status || "live";
+  const initialStatus = existing?.status || (preset?.starts?"scheduled":"live");
   const [startMode, setStartMode] = useState(
     initialStatus === "draft"
       ? "draft"
@@ -793,7 +802,7 @@ function CompModal({
         : "now",
   );
   const [startAt, setStartAt] = useState(
-    toLocalDateTime(existing?.starts || new Date()),
+    toLocalDateTime(existing?.starts || preset?.starts || new Date()),
   );
   const [holesMode, setHolesMode] = useState(existing?.holesMode || preset?.holesMode || "18");
   const nineHoleCourse=courseHoleCount(state.courses.find(x=>x.id===course))===9;
@@ -863,6 +872,7 @@ function CompModal({
       setMaxScore(d.maxScore ?? maxScore);
       setModifiedPoints(d.modifiedPoints ?? modifiedPoints);
       setEclecticRounds(d.eclecticRounds ?? eclecticRounds);
+      setRoundSchedule(d.roundSchedule||[]);setExplicitEnd(d.explicitEnd||existing?.ends||'');if(d.batchSchedule)setBatchSchedule(d.batchSchedule);
       setEclecticScoring(d.eclecticScoring ?? eclecticScoring);
       setMinimumDrivesPerPlayer(d.minimumDrivesPerPlayer ?? minimumDrivesPerPlayer);
       setScrambleRanking(d.scrambleRanking??scrambleRanking);
@@ -899,7 +909,7 @@ function CompModal({
       maxScoreMode,
       maxScore,
       modifiedPoints,
-      eclecticRounds,
+      eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
       eclecticScoring,
       minimumDrivesPerPlayer,scrambleRanking,
       course,
@@ -928,7 +938,7 @@ function CompModal({
     maxScoreMode,
     maxScore,
     modifiedPoints,
-    eclecticRounds,
+    eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
     eclecticScoring,
     minimumDrivesPerPlayer,scrambleRanking,
     course,
@@ -1033,7 +1043,7 @@ function CompModal({
         ),
     );
     let status = existing?.status || "live",
-      starts = existing?.starts ? new Date(existing.starts) : new Date();
+      starts = existing?.starts ? new Date(startAt) : new Date();
     if (
       !existing ||
       ["draft", "scheduled"].includes(effectiveCompStatus(existing))
@@ -1052,7 +1062,17 @@ function CompModal({
         status = "live";
       }
     }
-    const ends = new Date(starts.getTime() + duration * 24 * 60 * 60 * 1000);
+    let ends = explicitEnd ? new Date(explicitEnd) : new Date(starts.getTime() + duration * 24 * 60 * 60 * 1000);
+    let savedSchedule=[];
+    try {
+      if(format==='eclectic'&&roundSchedule.length){
+        savedSchedule=validateRoundSchedule(roundSchedule,{nonOverlapping:true});
+        if(savedSchedule.length!==Math.max(2,+eclecticRounds||3))throw Error('Set a schedule for every Eclectic day.');
+        starts=new Date(savedSchedule[0].starts);ends=new Date(savedSchedule.at(-1).ends);
+        if(!existing||['draft','scheduled'].includes(existing.status))status=startMode==='draft'?'draft':'scheduled';
+      }
+      validateWindow({starts:starts.toISOString(),ends:ends.toISOString()});
+    }catch(error){return alert(error.message)}
     const inheritedOom = selectedLeague
       ? {
           enabled: true,
@@ -1099,6 +1119,7 @@ function CompModal({
       modifiedPoints,
       eclecticRounds: Math.max(2, +eclecticRounds || 3),
       eclecticScoring,
+      ...(format==='eclectic'?{roundSchedule:savedSchedule}:{}),
       minimumDrivesPerPlayer: Math.max(0, Math.min(18, +minimumDrivesPerPlayer || 0)),
       ...(['scramble','scramble-standard','pairs-scramble','florida'].includes(format)?{scrambleRanking:existing&&(hasScores||rosterPolicy.started)?existing.scrambleRanking:scrambleRanking}:{}),
       trackSelectedDrives: ['scramble','scramble-standard','pairs-scramble','florida','shamble','greensomes','gruesomes','pinehurst'].includes(format),
@@ -1168,20 +1189,21 @@ function CompModal({
           : state.cards;
     let createdComps = [comp];
     if (batchMode) {
+      let validatedBatch;try{validatedBatch=validateRoundSchedule(batchSchedule)}catch(error){return alert(error.message)}
       let venues;
       try { venues=resolveRoundCourses(batchRoundCourses,batchDates.length,{course,tee,courseSnapshot},state); }
       catch(error) { return alert(error.message); }
       createdComps = batchDates
         .map((d, i) => {
-          const st = new Date(d);
+          const st = new Date(validatedBatch[i].starts);
           if (Number.isNaN(st.getTime())) return null;
-          const en = new Date(st.getTime() + duration * 24 * 60 * 60 * 1000);
+          const en = new Date(validatedBatch[i].ends);
           return {
             ...comp,
             id: uid(),
             ...venues[i],
             ...(venues[i].courseSnapshot?.tee?.holes?.length===9?{holesMode:'front9'}:{}),
-            name: `${name.trim() || "Competition"} (${roundLabel(selectedLeague?.builderTemplateId, i)})`,
+            name: `${name.trim() || "Competition"} · ${validatedBatch[i].name}`,
             starts: st.toISOString(),
             ends: en.toISOString(),
             status: "scheduled",
@@ -1665,6 +1687,14 @@ function CompModal({
           Existing competitions stay visible unless you turn this off.
         </small>
       </div>
+      <h3>ROUND SCHEDULE</h3>
+      {batchMode?<RoundScheduleFields rows={batchSchedule} onChange={setBatchSchedule}/>:format==='eclectic'?<>
+        {!roundSchedule.length?<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>defaultDay(i,startAt)))}>SET INDIVIDUAL DAYS & TIMES</button>:<>
+        <RoundScheduleFields rows={roundSchedule} onChange={setRoundSchedule}/>
+        {roundSchedule.length!==Math.max(2,+eclecticRounds||3)&&<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>roundSchedule[i]||defaultDay(i,startAt)))}>UPDATE NUMBER OF DAYS</button>}
+        </>}
+      </>:<label>Scoring closes<input type="datetime-local" value={explicitEnd?toLocalDateTime(explicitEnd):''} onChange={e=>setExplicitEnd(e.target.value)}/><small>Set an exact closing time, or leave blank to use the duration.</small></label>}
+      {existing&&!['draft','scheduled'].includes(effectiveCompStatus(existing))&&<label>Scoring opens<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>}
       {(!existing ||
         ["draft", "scheduled"].includes(effectiveCompStatus(existing))) && (
         <>
@@ -2361,10 +2391,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         100);
   function cardFor(id) {
     const resolved = resolvePlayerId(id);
-    return state.cards.find(
-      (x) =>
-        x.compId === c.id && resolvePlayerId(x.playerId) === resolved,
+    const card=state.cards.find(
+      (x) => x.compId === c.id && resolvePlayerId(x.playerId) === resolved,
     );
+    if(card&&c.format==='eclectic'&&c.roundSchedule?.length&&activeEclecticDay(c)){
+      try{return prepareEclecticDay(card,c)}catch{return card}
+    }
+    return card;
   }
   function hcap(id) {
     const p = state.players.find((x) => x.id === id);
@@ -2426,6 +2459,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     });
   }
   async function startGroup() {
+    const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const ids = [
       ...new Set(groupIds.filter(Boolean).map(resolvePlayerId)),
     ];
@@ -2672,11 +2706,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   function changeScore(id, i, fn) {
     if (effectiveCompStatus(c) !== "live" && !admin) return;
+    if(scoringWindowError(c)&&(!admin||c.roundSchedule?.length))return;
     const now = new Date().toISOString();
     setState((prev) => {
       let cards = [...prev.cards];
       let old = cards.find((x) => x.compId === c.id && x.playerId === id);
       if (!old) return prev;
+      if(c.format==='eclectic'&&c.roundSchedule?.length){try{old=prepareEclecticDay(old,c)}catch{return prev}}
       const gross = [...(old.gross || Array(hs.length).fill(""))];
       gross[i] = fn(gross[i]);
       const card = {
@@ -2712,11 +2748,12 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     });
   }
   async function submitGroup() {
+    const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const now = new Date().toISOString();
     const ids = groupIds.filter(Boolean);
     if (c.format === "eclectic") {
       const cards = ids.map((id) => cardFor(id)).filter(Boolean);
-      const finished = cards.filter((card) => !eclecticRoundsRemaining(card, c));
+      const finished = cards.filter((card) => !eclecticRoundsRemaining(card, c)||c.roundSchedule?.length&&(card.eclecticRounds||[]).some(r=>r.scheduleId===activeEclecticDay(c)?.id));
       if (finished.length) return alert(`${finished.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "This golfer").join(", ")} has already completed every Eclectic round.`);
       const incomplete = cards.filter((card) => !eclecticRoundComplete(card, holeIdx));
       if (incomplete.length) return alert(`Complete every selected hole for ${incomplete.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "this golfer").join(", ")} before submitting this Eclectic round. Use N/R for a hole without a returned score.`);
@@ -2993,7 +3030,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         {c.format === "eclectic" && (
           <div className="card eclecticRoundBanner">
             <b>ECLECTIC SERIES</b>
-            <span>{players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
+            <span>{activeEclecticDay(c)?.name} {players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
             <small>Enter this round normally. When submitted, GGC preserves it and updates the best score achieved on every hole.</small>
           </div>
         )}

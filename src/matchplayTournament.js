@@ -1,3 +1,4 @@
+import {fixtureScheduleKey} from './roundSchedule.js';
 const TERMINAL=new Set(['complete','bye','void']);
 
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -6,6 +7,8 @@ const entrantId=row=>row?.entrantId||row?.teamId||row?.playerId||row?.id||null;
 const roundLimitDays=series=>Math.max(1,Math.min(365,Math.floor(asNumber(series?.rules?.roundTimeLimitDays,21))));
 const plusDays=(value,days)=>new Date(Date.parse(value)+days*86400000).toISOString();
 const activeWindow=(fixture,series,at)=>{
+ const scheduled=series.roundSchedule?.find(row=>row.id===fixtureScheduleKey(fixture));
+ if(scheduled)return {activatedAt:scheduled.starts,expiresAt:scheduled.ends};
  const activatedAt=fixture.activatedAt||at;
  return{activatedAt,expiresAt:plusDays(activatedAt,roundLimitDays(series))};
 };
@@ -34,6 +37,7 @@ export function knockoutRoundLabel(series,round){
 }
 
 export function fixtureStageLabel(series,fixture){
+ const custom=series?.roundSchedule?.find(r=>r.id===fixtureScheduleKey(fixture));if(custom?.name)return custom.name;
  if(fixture?.stage==='group')return'Group stage';
  if(fixture?.stage==='league'||series?.type==='round-robin')return`Round ${fixture?.round||1}`;
  return knockoutRoundLabel(series,fixture?.round);
@@ -77,7 +81,7 @@ function refreshKnockout(source,at=source?.createdAt||new Date().toISOString()){
  return series;
 }
 
-export function createKnockout({id=`matchplay-${Date.now()}`,name='Matchplay Knockout',societyId=null,entrants,entrantType='individual',sourceLeagueId=null,createdAt=new Date().toISOString(),rules={}}={}){
+export function createKnockout({id=`matchplay-${Date.now()}`,name='Matchplay Knockout',societyId=null,entrants,entrantType='individual',sourceLeagueId=null,createdAt=new Date().toISOString(),rules={},roundSchedule=[]}={}){
  const seeded=normaliseEntrants(entrants),bracketSize=bracketSizeFor(seeded.length),rounds=Math.log2(bracketSize),order=knockoutSeedOrder(bracketSize),bySeed=new Map(seeded.map(entrant=>[entrant.seed,entrant.id])),fixtures=[];
  for(let round=1;round<=rounds;round++){
   const count=bracketSize/(2**round);
@@ -88,7 +92,7 @@ export function createKnockout({id=`matchplay-${Date.now()}`,name='Matchplay Kno
    fixtures.push(fixture);
   }
  }
- return refreshKnockout({id,name,societyId,type:'knockout',entrantType,sourceLeagueId,entrants:seeded,bracketSize,rounds,fixtures,championId:null,runnerUpId:null,status:'live',createdAt,rules:{tieBreak:'sudden-death',roundTimeLimitDays:21,...rules}},createdAt);
+ return refreshKnockout({id,name,societyId,type:'knockout',entrantType,sourceLeagueId,entrants:seeded,bracketSize,rounds,fixtures,...(roundSchedule.length?{roundSchedule}:{}),championId:null,runnerUpId:null,status:'live',createdAt,rules:{tieBreak:'sudden-death',roundTimeLimitDays:21,...rules}},createdAt);
 }
 
 /** Applies round deadlines. A sole completed branch becomes the deciding final; no played branch cancels the knockout. */
@@ -325,7 +329,7 @@ export function qualifyGroupStage(source,{id=`${source?.id}-knockout`,name=`${so
  }
  const field=pairs.length*2,order=knockoutSeedOrder(field),entrantById=new Map(source.entrants.map(item=>[item.id,item])),qualified=[];
  pairs.forEach((pair,index)=>pair.forEach((row,side)=>qualified.push({...entrantById.get(row.entrantId),seed:order[index*2+side],sourceGroupId:tables.find(table=>table.standings.some(item=>item.entrantId===row.entrantId))?.groupId,groupPosition:row.position})));
- const knockout=createKnockout({id,name,societyId:source.societyId,entrants:qualified,entrantType:source.entrantType,createdAt:qualifiedAt,rules:{sourceGroupStageId:source.id,qualifiersPerGroup:source.qualifiersPerGroup,roundTimeLimitDays:source.rules?.roundTimeLimitDays||21,knockoutLegs:source.rules?.knockoutLegs}});
+ const knockout=createKnockout({id,name,societyId:source.societyId,entrants:qualified,entrantType:source.entrantType,createdAt:qualifiedAt,roundSchedule:source.roundSchedule?.filter(r=>r.id.startsWith('knockout:'))||[],rules:{sourceGroupStageId:source.id,qualifiersPerGroup:source.qualifiersPerGroup,roundTimeLimitDays:source.rules?.roundTimeLimitDays||21,knockoutLegs:source.rules?.knockoutLegs}});
  knockout.sourceGroupStageId=source.id;knockout.qualifiedAt=qualifiedAt;return knockout;
 }
 

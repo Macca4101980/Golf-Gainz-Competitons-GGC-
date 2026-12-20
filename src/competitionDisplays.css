@@ -101,3 +101,7 @@
 .comp.ggcCompetitionDisplay .formatRulesShared dl>div{border-color:var(--ggc-tile-border)}
 .ggcCompetitionDisplay .leaderrow>em>small{display:block;line-height:1.4}
 .publicLeaderboard.ggcCompetitionDisplay>header .wordmark{white-space:nowrap;flex:none;display:block}
+.roundScheduleFields fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border,#405347);border-radius:10px}
+.roundScheduleFields input{box-sizing:border-box;max-width:100%;min-width:0;font-size:16px}
+.roundScheduleFields legend{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.eventRoundSchedule .leaderrow{gap:12px;flex-wrap:wrap}.eventRoundSchedule .leaderrow small{display:block;white-space:normal}.eventRoundSchedule summary{min-height:44px;align-content:center}

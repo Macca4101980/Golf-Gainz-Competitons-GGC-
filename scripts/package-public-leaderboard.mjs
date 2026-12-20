@@ -23,6 +23,7 @@ for (const name of [
   "competitionCourse.js",
   "scoreInput.js",
   "eclectic.js",
+  "roundSchedule.js",
 ])
   await copyFile(
     new URL("../src/" + name, import.meta.url),

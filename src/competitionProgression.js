@@ -50,7 +50,7 @@ export function progressBuilderCompetitions(source,now=new Date()){
     continue;
    }
    const id=`builder-match-${fixture.id}${leg?`-leg-${leg}`:''}`;
-   const comp={...preset,id,status:'live',createdBy:record.createdBy,starts:at,ends:fixture.expiresAt||new Date(+now+21*86400000).toISOString(),holesMode:leg?'18':record.holesMode||'18',fee:0,showLiveLeaderboard:true,invites:[],updatedAt:at};
+   const comp={...preset,id,status:'live',createdBy:record.createdBy,starts:preset.starts||at,ends:preset.ends||fixture.expiresAt||new Date(+now+21*86400000).toISOString(),holesMode:leg?'18':record.holesMode||'18',fee:0,showLiveLeaderboard:true,invites:[],updatedAt:at};
    state={...state,comps:[...state.comps,comp]};
   }
  }

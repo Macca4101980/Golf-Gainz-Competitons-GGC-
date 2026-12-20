@@ -1,3 +1,4 @@
+import {fixtureWindow} from './roundSchedule.js';
 import {buildCourseSnapshot} from './competitionCourse.js';
 import {correctFixtureResult,createRoundRobin,createKnockout,recordFixtureResult,recordSuddenDeathHole,roundRobinStandings} from './matchplayTournament.js';
 import {createTeamEvent,teamEventScore} from './teamEvent.js';
@@ -34,6 +35,7 @@ export function progressInterClub(state,id,now=new Date()){
   if(previous&&JSON.stringify(previous.clubFixtureEntrants)===JSON.stringify([f.entrantAId,f.entrantBId]))continue;
   const a=record.teams.find(t=>t.id===f.entrantAId),b=record.teams.find(t=>t.id===f.entrantBId);
   const child=createTeamEvent({template:{id:'county-handicap-league',name:record.name,family:'team-event',entrantRule:{perSide:a.memberIds.length}},setup:{name:`${record.name} · ${a.name} v ${b.name}`,societyId:record.societyId,courseId:previous?.course||record.course,teeName:previous?.tee||record.tee,courseSnapshot:previous?.courseSnapshot||record.courseSnapshot,assignments:[...a.memberIds.map(playerId=>({playerId,side:'A'})),...b.memberIds.map(playerId=>({playerId,side:'B'}))]},state,createdBy:record.createdBy,now,...(previous?{id:previous.id}:{})});
+  const window=fixtureWindow(record,f);if(window){child.record.teamEvent.sessions=child.record.teamEvent.sessions.map(s=>({...s,starts:window.starts,ends:window.ends}));child.competitions=child.competitions.map(c=>({...c,starts:window.starts,ends:window.ends}));}
   child.record.interClubSeriesId=id;child.record.interClubFixtureId=f.id;child.record.clubFixtureEntrants=[f.entrantAId,f.entrantBId];child.record.teamEvent.sides[0].name=a.name;child.record.teamEvent.sides[1].name=b.name;
   if(previous){
    for(const fixture of child.record.teamEvent.fixtures){const old=comps.find(c=>c.teamEventId===previous.id&&c.teamEventFixtureId===fixture.id);if(old){const created=child.competitions.find(c=>c.id===fixture.competitionId);created.id=old.id;fixture.competitionId=old.id;}}

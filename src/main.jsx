@@ -1,3 +1,8 @@
+import SyncConflictReview from './SyncConflictReview.jsx';
+import EclecticRoundResults from './EclecticRoundResults.jsx';
+import RoundScheduleFields from './RoundScheduleFields.jsx';
+import EventRoundSchedule from './EventRoundSchedule.jsx';
+import {activeEclecticDay,defaultDay,validateWindow,validateRoundSchedule,scoringWindowError,standaloneResultCompetitions} from './roundSchedule.js';
 import {checkpointAppUpdate} from './appUpdate.js';
 import {courseChangesAcknowledged} from './courseSave.js';
 import CourseEditor from './CourseEditor.jsx';
@@ -87,7 +92,7 @@ import{maskLeaderboardCard,maskLeaderboardCompetition}from'./leaderboardVisibili
 import{buildRecordConflictMessage}from'./recordConflictNotice.js';
 import{createRecordSyncDiagnostics}from'./recordSyncDiagnostics.js';
 import FormatRulesPanel from'./FormatRulesPanel.jsx';
-import{eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
+import{prepareEclecticDay,eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
 import{activePairField,canAutomaticallyFinalise,cardHasPlayerActivity,finaliseCompetitionState,finaliseScorecard,missingActiveHoleIndexes,visibleHoleTarget}from'./competitionFinalisation.js';
 import{APP_VERSION_LABEL}from'./version.js';
 import{pendingGroupInvitations,mapServerGroupInvitation}from'./groupInvitations.js';
@@ -614,6 +619,13 @@ if(CLOUD&&auth&&profileReady&&!currentMe){const claim=claimToken?state.players.f
 if(tab==='score'){const c=state.comps.find(x=>x.id===activeComp);if(c)return <ScoreScreen c={c} state={state} setState={setState} me={currentMe} auth={auth} setCloud={setCloud} back={()=>setTab('home')}/>}
 const resumeComp=currentMe?state.comps.find(c=>effectiveCompStatus(c)==='live'&&state.cards.some(card=>card.compId===c.id&&card.playerId===currentMe.id&&!card.submitted)):null;const pendingInvites=currentMe?state.comps.filter(c=>effectiveCompStatus(c)==='live'&&hasPendingCompetitionInvite(c,currentMe.id)):[];const pendingGroupInvites=currentMe?pendingGroupInvitations(serverGroupInvites,state.societyInvites||[],currentMe.id):[];async function respondGroupInvite(inv,accept){if(inv._v2){try{const result=await runGroupAction('ggc_group_respond_invitation',{p_invitation_id:inv.id,p_accept:accept},setCloud);if(result.expired)alert('This invitation has expired. You remain in the Group.');location.reload()}catch(error){alert(groupActionMessage(error))}return}if(accept){const group=state.societies.find(q=>q.id===inv.societyId);if(!group?.code)return alert('This Group invite can no longer be used.');try{await runGroupAction('ggc_group_join_code',{p_code:group.code},setCloud)}catch(error){return alert(groupActionMessage(error))}}const next={...state,societyInvites:(state.societyInvites||[]).map(i=>i.id===inv.id?{...i,status:accept?'accepted':'declined',respondedAt:new Date().toISOString(),updatedAt:new Date().toISOString()}:i),societies:state.societies};setState(next);if(CLOUD&&auth?.access_token)await saveCloud(next,setCloud,auth.access_token);location.reload()}
 return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicator" role="status" aria-label="Refreshing"><span aria-hidden="true"/></div>}<header><div className="brand"><div className="wordmark">GOLF <em>GAIN</em><small>COMPS</small></div><span>{APP_VERSION_LABEL} · {cloud}</span></div><div className="headerActions"><button className="icon notificationIcon" aria-label={`Updates${groupUpdates.unread?` · ${groupUpdates.unread} unread`:''}`} onClick={()=>setTab('updates')}><Bell/>{groupUpdates.unread>0&&<span className="navBadge">{groupUpdates.unread>99?'99+':groupUpdates.unread}</span>}</button><button className="icon profileIcon" aria-label="Me" onClick={()=>setTab('me')}><UserRound/></button></div></header><main>
+<SyncConflictReview state={state} me={currentMe} store={scorecardRecordStore} onAcceptCloud={async review=>{
+ const snapshot=toRecordSnapshot(latestStateRef.current,recordContext);
+ const next=await scorecardRecordCoordinator.acceptReviewedCloudRecord(snapshot,review.marker.kind,review.marker.id,review.remote,{canCommit:()=>JSON.stringify(snapshot)===JSON.stringify(toRecordSnapshot(latestStateRef.current,recordContext))});
+ const merged=mergeRecordSnapshotIntoAppState(latestStateRef.current,next,recordContext);
+ merged.audit=[...(merged.audit||[]),{id:uid(),societyId:review.local.societyId,action:'REVIEW CONFLICT KEEP CLOUD COPY',editedById:currentMe.id,at:new Date().toISOString(),before:review.local,after:review.remote}];
+ setState(merged);setCloud('Conflict reviewed — saving remaining changes');
+}}/>
 {tab==='home'&&<><section className="hero"><p>GOLF GAIN COMPS</p><h1>Golf competitions.<br/><em>Made simple.</em></h1></section><div className="homeHelpGrid"><button type="button" className="homeHelpCard" onClick={()=>setModal('howto')}><TileLabel icon={Info} title="HOW TO USE GGC" subtitle="Player & admin guides"/><ChevronRight/></button><button type="button" className="homeHelpCard" onClick={()=>setModal('formatguide')}><TileLabel icon={Flag} title="COMPETITION FORMATS" subtitle="Rules, scoring & basics"/><ChevronRight/></button></div>{pendingGroupInvites.length>0&&<><SectionTitle a="GROUP INVITATIONS" b={`${pendingGroupInvites.length} waiting`}/>{pendingGroupInvites.map(inv=>{const g=state.societies.find(x=>x.id===inv.societyId);return <div className="card inviteCard" key={inv.id}><b>{inv.fromName||'A golfer'} invited you to join {g?.name||inv.groupName||'a Group'}.</b><p className="muted">You are already in this Group. Decline to leave, or accept to confirm. After seven days the invitation closes and you stay in the Group.</p><div className="inviteActions"><button className="primary" onClick={()=>respondGroupInvite(inv,true)}>ACCEPT</button><button className="secondary" onClick={()=>respondGroupInvite(inv,false)}>DECLINE</button></div></div>})}</>}<div className="ggcHomeGroups"><SectionTitle a="MY GROUPS" b={`${visibleGroups.length} shown`}/>{orderedVisibleGroups.map(s=><div className="societyRow" key={s.id}><span><b>{s.name}</b><small>{s.code}</small></span><button type="button" className="leaderboardShareBtn secondary" aria-label={`Share ${s.name}`} title="Share group" onClick={()=>{setSocId(s.id);localStorage.setItem('ggc-society',s.id);setModal('share')}}><Share2 aria-hidden="true"/></button></div>)}</div>{pendingInvites.length>0&&<><SectionTitle a="INVITATIONS" b={`${pendingInvites.length} waiting`}/>{pendingInvites.map(c=><div className="card inviteCard" key={c.id}><b>{c.name}</b><span>{state.societies.find(q=>q.id===c.societyId)?.name||'GGC group'}</span><button className="primary" onClick={()=>{setSocId(c.societyId);localStorage.setItem('ggc-society',c.societyId);enter(c)}}>ACCEPT & ENTER <ChevronRight/></button><button className="secondary" onClick={()=>declineInvite(c)}>DECLINE</button></div>)}</>}{resumeComp&&<div className="resume card"><b>ROUND IN PROGRESS</b><span>{resumeComp.name} · live group card.</span><button className="primary" onClick={()=>{setActiveComp(resumeComp.id);localStorage.setItem('ggc-active-comp',resumeComp.id);setTab('score')}}>CONTINUE ROUND <ChevronRight/></button></div>}{!currentMe?<div className="callout" onClick={()=>setModal('player')}><UserRound/><div><b>Set up your player</b><span>Add your name + Handicap Index once.</span></div><ChevronRight/></div>:<div className="me"><span>PLAYING AS</span><b>{currentMe.name} · HI {formatHI(currentMe.hi)}</b></div>}<SectionTitle a="LIVE COMPETITIONS" b="all shown groups"/>{dashboardLive.length?dashboardLive.map(c=>{const owner=state.societies.find(s=>s.id===c.societyId);return <CompCard key={c.id} c={c} state={state} me={currentMe} society={owner} enter={()=>enter(c)} board={()=>{setEditComp(c);setModal('leaderboard')}} share={()=>{setEditComp(c);setModal('shareleaderboard')}} edit={()=>{setEditComp(c);setModal('editcomp')}}/>}):<Empty text="No live competitions in your shown groups."/>}</>}
 {tab==='comps'&&<><Title t="Competitions"/>{import.meta.env.VITE_GGC_CROSS_COURSE==='true'&&supabase&&currentMe&&<button onClick={()=>setModal('cross-course')}>Cross-course fixtures</button>}{currentMe&&<div className="compCreateActions builderEntryActions">{canManageAny&&<button className="primary" onClick={()=>openMembershipCreation('standalone',()=>setModal('comp'))}><Plus/> CREATE COMPETITION / MATCH</button>}<button className="primary" onClick={()=>openMembershipCreation('standalone',()=>{setCreatingBuilderGroup(false);setModal('competitionbuilder')})}><Flag/> COMPETITION BUILDER</button>{canManageAny&&<button className="primary" onClick={()=>setModal('advancedcreate')}><Settings/> CUSTOM (ADVANCED)</button>}</div>}{orderedVisibleGroups.map(s=>{const cs=comps.filter(c=>c.societyId===s.id&&!c.matchplaySeriesId);const series=matchplaySeries(state).filter(record=>record.societyId===s.id);const byDate=(a,b)=>(Date.parse(a.starts)||Infinity)-(Date.parse(b.starts)||Infinity)||String(a.name||'').localeCompare(String(b.name||''));const active=cs.filter(c=>effectiveCompStatus(c)!=='completed'&&effectiveCompStatus(c)!=='cancelled').sort(byDate);const done=cs.filter(c=>effectiveCompStatus(c)==='completed'||effectiveCompStatus(c)==='cancelled').sort(byDate);return <details className="groupCompTwirl" key={s.id} open={s.id===society?.id}><summary><TileLabel className="groupCompName" icon={Users} title={s.name.toUpperCase()}/><span className="groupCompCount">{active.length}</span><strong>›</strong></summary><MatchplayFixtures records={series} state={state} setState={setState} me={currentMe} isAdmin={adminGroupIds.has(s.id)} onScorecard={(competition,existing)=>{if(existing)enter(competition);else{setEditComp(competition);setModal('matchplaycomp')}}}/>{active.length?active.map(c=><CompCard key={c.id} c={c} state={state} me={currentMe} society={s} enter={()=>enter(c)} board={()=>{setEditComp(c);setModal('leaderboard')}} share={()=>{setEditComp(c);setModal('shareleaderboard')}} edit={()=>{setEditComp(c);setModal('editcomp')}}/>):!series.length&&<Empty text="No live or upcoming competitions in this group."/>}{done.length>0&&<details className="completedTwirl"><summary>COMPLETED COMPETITIONS <span>{done.length}</span></summary>{done.map(c=><CompCard key={c.id} c={c} state={state} me={currentMe} society={s} enter={()=>enter(c)} board={()=>{setEditComp(c);setModal('leaderboard')}} share={()=>{setEditComp(c);setModal('shareleaderboard')}} edit={()=>{setEditComp(c);setModal('editcomp')}}/>)}</details>}</details>})}</>}
 {tab==='leaguecreate'&&society&&adminGroupIds.has(society.id)&&<><Title t="Create League"/><p className="muted">Set up the League and its competitions here. Advanced customisation stays in Settings.</p><Leagues checkCreation={async feature=>{if(CLOUD)await requireMembershipCreation(supabase,auth?.user?.id,feature)}} state={state} setState={setState} me={currentMe} societyId={society.id} storageAuth={CLOUD&&auth?.access_token?{url:SUPA_URL,key:SUPA_KEY,token:auth.access_token}:null} onPersist={next=>setState(next)} onBuilderLeagueCreated={async (next,sid,ids)=>{
@@ -633,13 +645,15 @@ return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicato
  const series=matchplaySeries(state).filter(item=>item.societyId===s.id);
  const teamEvents=teamEventRecords(state).filter(item=>item.societyId===s.id);
  const clubSeries=state.leagues.filter(item=>isInterClubSeries(item)&&item.societyId===s.id);
+ const standaloneResults=standaloneResultCompetitions(state,s.id);
  const standaloneSeries=series.filter(record=>!record.sourceLeagueId||!groupLeagues.some(league=>league.id===record.sourceLeagueId));
- if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length)return null;
+ if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length&&!standaloneResults.length)return null;
  return <section key={s.id}><SectionTitle a={s.name.toUpperCase()} b={`${groupLeagues.length} league${groupLeagues.length===1?'':'s'} · ${series.length} matchplay · ${teamEvents.length} team event${teamEvents.length===1?'':'s'}`}/>
-  {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
-  {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Trophy} title={record.name} subtitle="Team-event scoreboard"/><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
+  {standaloneResults.map(c=><details className="wlSeasonTwirl" key={c.id}><summary><TileLabel icon={Trophy} title={c.name} subtitle={effectiveCompStatus(c).toUpperCase()}/></summary><EventRoundSchedule record={c} state={state} setState={setState} me={currentMe}/><Leaderboard c={c} state={state}/><EclecticRoundResults competition={c} state={state}/></details>)}
+  {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} setState={setState} me={currentMe} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
+  {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Trophy} title={record.name} subtitle="Team-event scoreboard"/><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<EventRoundSchedule record={record} state={state} setState={setState} me={currentMe}/><TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
   {standaloneSeries.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Flag} title={record.name} subtitle="Matchplay results"/><strong>›</strong></summary><MatchplayResults record={record} state={state} me={currentMe} setState={setState}/></details>)}
-  {groupLeagues.map((l,i)=><details className="wlSeasonTwirl" key={l.id} defaultOpen={(() => {try {const saved=sessionStorage.getItem(`ggc-results-league-${l.id}`);return saved===null?i===0:saved==='true'}catch{return i===0}})()} onToggle={e=>{try{sessionStorage.setItem(`ggc-results-league-${l.id}`,String(e.currentTarget.open))}catch{}}}><summary><TileLabel icon={Trophy} title={l.name} subtitle="League results"/><strong>›</strong></summary><HistoricalLeagueResults league={l} state={state} isAdmin={adminGroupIds.has(s.id)} playoffs={series.filter(record=>record.sourceLeagueId===l.id)} me={currentMe} setState={setState}/></details>)}
+  {groupLeagues.map((l,i)=><details className="wlSeasonTwirl" key={l.id} defaultOpen={(() => {try {const saved=sessionStorage.getItem(`ggc-results-league-${l.id}`);return saved===null?i===0:saved==='true'}catch{return i===0}})()} onToggle={e=>{try{sessionStorage.setItem(`ggc-results-league-${l.id}`,String(e.currentTarget.open))}catch{}}}><summary><TileLabel icon={Trophy} title={l.name} subtitle="League results"/><strong>›</strong></summary><EventRoundSchedule record={l} state={state} setState={setState} me={currentMe}/><HistoricalLeagueResults league={l} state={state} isAdmin={adminGroupIds.has(s.id)} playoffs={series.filter(record=>record.sourceLeagueId===l.id)} me={currentMe} setState={setState}/></details>)}
  </section>})}</>}
 {tab==='me'&&<><Title t="My Golf"/>{currentMe?<><MembershipPanel key={auth?.user?.id||"guest"} client={supabase} userId={auth?.user?.id}/><MyMoney state={state} playerId={currentMe.id}/>{supabase&&auth?.user?.id&&<MembershipSupport key={auth.user.id} client={supabase} userId={auth.user.id}/>}<Contacts state={state} setState={setState} me={currentMe} auth={auth} setCloud={setCloud}/><details className="myMoney ggcProfileTile"><summary><span><UserRound/><b>PROFILE &amp; ACCOUNT</b></span><strong aria-hidden="true">›</strong></summary><div className="card ggcProfileBody"><h3>{currentMe.name}</h3><div className="big">HI {formatHI(currentMe.hi)}</div><DisplayNameEditor me={currentMe} setState={setState} token={auth?.access_token}/><HandicapEditor me={currentMe} state={state} setState={setState} token={auth?.access_token}/><small>Signed in securely. Your email is used for account access only and is never shown to other golfers.</small><EmailAddressSettings client={supabase} currentEmail={auth?.user?.email||''} createVerificationClient={createIdentityVerificationClient} beforeMerge={()=>saveCloud(latestStateRef.current,setCloud,auth?.access_token)}/><IdentityMergeReviews client={supabase}/><ChangePasswordSettings/><PasskeySetup me={currentMe} setState={setState} token={auth?.access_token}/><PublicIdentityPreference client={supabase} playerId={currentMe.id}/><ShareGGC/><TestAccountReset me={currentMe} setState={setState}/><button className="secondary" onClick={async()=>{try{await supabase?.auth.signOut()}catch{}clearAuth();setAuth(null);setMe('');localStorage.removeItem('ggc-me')}}><LogOut/> SIGN OUT</button></div></details></>:<button className="primary" onClick={()=>setModal('player')}>SET UP MY PLAYER</button>}</>}
 {tab==='admin'&&<SettingsHub openMembershipCreation={openMembershipCreation} state={state} setState={setState} me={currentMe} society={society} setSocId={setSocId} setTab={setTab} hiddenGroups={hiddenGroups} toggleGroupVisibility={toggleGroupVisibility} setEditComp={setEditComp} setEditMatchplay={setEditMatchplay} setModal={setModal} auth={auth} setCloud={setCloud}/>}</main><nav>{[['home','⌂','Home'],['comps','⚑','Competitions'],['groups','♟','Groups & Chat'],['results','🏆︎','Results'],['admin','⚙︎','Settings']].map(x=><button className={tab===x[0]?'on':''} onClick={()=>{setTab(x[0]);window.scrollTo({top:0,left:0,behavior:'auto'})}} key={x[0]}><i>{x[0]==='home'?<Home/>:x[0]==='comps'?<Flag/>:x[0]==='groups'?<MessageCircle/>:x[0]==='results'?<Trophy/>:<Settings/>}{x[0]==='home'&&groupUpdates.unread>0&&<span className="navBadge">{groupUpdates.unread>99?'99+':groupUpdates.unread}</span>}{x[0]==='groups'&&chatUnread.total>0&&<span className="navBadge ggcChatUnreadNav">{chatUnread.total>99?'99+':chatUnread.total}</span>}</i>{x[2]}</button>)}</nav>
@@ -765,6 +779,9 @@ function CompModal({
   const [eclecticRounds, setEclecticRounds] = useState(
     existing?.eclecticRounds || 3,
   );
+  const [roundSchedule,setRoundSchedule]=useState(existing?.roundSchedule||[]);
+  const [explicitEnd,setExplicitEnd]=useState(existing?.ends||preset?.ends||'');
+  const [batchSchedule,setBatchSchedule]=useState(()=>batchDates.map((d,i)=>({id:`batch-${i}`,name:roundLabel(preset?.builderTemplateId,i),starts:d,ends:new Date(Date.parse(d)+86400000).toISOString()})));
   const [eclecticScoring, setEclecticScoring] = useState(
     existing?.eclecticScoring || "gross",
   );
@@ -784,7 +801,7 @@ function CompModal({
       : "custom",
   );
   const [customDays, setCustomDays] = useState(existing?.days || 1);
-  const initialStatus = existing?.status || "live";
+  const initialStatus = existing?.status || (preset?.starts?"scheduled":"live");
   const [startMode, setStartMode] = useState(
     initialStatus === "draft"
       ? "draft"
@@ -793,7 +810,7 @@ function CompModal({
         : "now",
   );
   const [startAt, setStartAt] = useState(
-    toLocalDateTime(existing?.starts || new Date()),
+    toLocalDateTime(existing?.starts || preset?.starts || new Date()),
   );
   const [holesMode, setHolesMode] = useState(existing?.holesMode || preset?.holesMode || "18");
   const nineHoleCourse=courseHoleCount(state.courses.find(x=>x.id===course))===9;
@@ -863,6 +880,7 @@ function CompModal({
       setMaxScore(d.maxScore ?? maxScore);
       setModifiedPoints(d.modifiedPoints ?? modifiedPoints);
       setEclecticRounds(d.eclecticRounds ?? eclecticRounds);
+      setRoundSchedule(d.roundSchedule||[]);setExplicitEnd(d.explicitEnd||existing?.ends||'');if(d.batchSchedule)setBatchSchedule(d.batchSchedule);
       setEclecticScoring(d.eclecticScoring ?? eclecticScoring);
       setMinimumDrivesPerPlayer(d.minimumDrivesPerPlayer ?? minimumDrivesPerPlayer);
       setScrambleRanking(d.scrambleRanking??scrambleRanking);
@@ -899,7 +917,7 @@ function CompModal({
       maxScoreMode,
       maxScore,
       modifiedPoints,
-      eclecticRounds,
+      eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
       eclecticScoring,
       minimumDrivesPerPlayer,scrambleRanking,
       course,
@@ -928,7 +946,7 @@ function CompModal({
     maxScoreMode,
     maxScore,
     modifiedPoints,
-    eclecticRounds,
+    eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
     eclecticScoring,
     minimumDrivesPerPlayer,scrambleRanking,
     course,
@@ -1033,7 +1051,7 @@ function CompModal({
         ),
     );
     let status = existing?.status || "live",
-      starts = existing?.starts ? new Date(existing.starts) : new Date();
+      starts = existing?.starts ? new Date(startAt) : new Date();
     if (
       !existing ||
       ["draft", "scheduled"].includes(effectiveCompStatus(existing))
@@ -1052,7 +1070,17 @@ function CompModal({
         status = "live";
       }
     }
-    const ends = new Date(starts.getTime() + duration * 24 * 60 * 60 * 1000);
+    let ends = explicitEnd ? new Date(explicitEnd) : new Date(starts.getTime() + duration * 24 * 60 * 60 * 1000);
+    let savedSchedule=[];
+    try {
+      if(format==='eclectic'&&roundSchedule.length){
+        savedSchedule=validateRoundSchedule(roundSchedule,{nonOverlapping:true});
+        if(savedSchedule.length!==Math.max(2,+eclecticRounds||3))throw Error('Set a schedule for every Eclectic day.');
+        starts=new Date(savedSchedule[0].starts);ends=new Date(savedSchedule.at(-1).ends);
+        if(!existing||['draft','scheduled'].includes(existing.status))status=startMode==='draft'?'draft':'scheduled';
+      }
+      validateWindow({starts:starts.toISOString(),ends:ends.toISOString()});
+    }catch(error){return alert(error.message)}
     const inheritedOom = selectedLeague
       ? {
           enabled: true,
@@ -1099,6 +1127,7 @@ function CompModal({
       modifiedPoints,
       eclecticRounds: Math.max(2, +eclecticRounds || 3),
       eclecticScoring,
+      ...(format==='eclectic'?{roundSchedule:savedSchedule}:{}),
       minimumDrivesPerPlayer: Math.max(0, Math.min(18, +minimumDrivesPerPlayer || 0)),
       ...(['scramble','scramble-standard','pairs-scramble','florida'].includes(format)?{scrambleRanking:existing&&(hasScores||rosterPolicy.started)?existing.scrambleRanking:scrambleRanking}:{}),
       trackSelectedDrives: ['scramble','scramble-standard','pairs-scramble','florida','shamble','greensomes','gruesomes','pinehurst'].includes(format),
@@ -1168,20 +1197,21 @@ function CompModal({
           : state.cards;
     let createdComps = [comp];
     if (batchMode) {
+      let validatedBatch;try{validatedBatch=validateRoundSchedule(batchSchedule)}catch(error){return alert(error.message)}
       let venues;
       try { venues=resolveRoundCourses(batchRoundCourses,batchDates.length,{course,tee,courseSnapshot},state); }
       catch(error) { return alert(error.message); }
       createdComps = batchDates
         .map((d, i) => {
-          const st = new Date(d);
+          const st = new Date(validatedBatch[i].starts);
           if (Number.isNaN(st.getTime())) return null;
-          const en = new Date(st.getTime() + duration * 24 * 60 * 60 * 1000);
+          const en = new Date(validatedBatch[i].ends);
           return {
             ...comp,
             id: uid(),
             ...venues[i],
             ...(venues[i].courseSnapshot?.tee?.holes?.length===9?{holesMode:'front9'}:{}),
-            name: `${name.trim() || "Competition"} (${roundLabel(selectedLeague?.builderTemplateId, i)})`,
+            name: `${name.trim() || "Competition"} · ${validatedBatch[i].name}`,
             starts: st.toISOString(),
             ends: en.toISOString(),
             status: "scheduled",
@@ -1665,6 +1695,14 @@ function CompModal({
           Existing competitions stay visible unless you turn this off.
         </small>
       </div>
+      <h3>ROUND SCHEDULE</h3>
+      {batchMode?<RoundScheduleFields rows={batchSchedule} onChange={setBatchSchedule}/>:format==='eclectic'?<>
+        {!roundSchedule.length?<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>defaultDay(i,startAt)))}>SET INDIVIDUAL DAYS & TIMES</button>:<>
+        <RoundScheduleFields rows={roundSchedule} onChange={setRoundSchedule}/>
+        {roundSchedule.length!==Math.max(2,+eclecticRounds||3)&&<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>roundSchedule[i]||defaultDay(i,startAt)))}>UPDATE NUMBER OF DAYS</button>}
+        </>}
+      </>:<label>Scoring closes<input type="datetime-local" value={explicitEnd?toLocalDateTime(explicitEnd):''} onChange={e=>setExplicitEnd(e.target.value)}/><small>Set an exact closing time, or leave blank to use the duration.</small></label>}
+      {existing&&!['draft','scheduled'].includes(effectiveCompStatus(existing))&&<label>Scoring opens<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>}
       {(!existing ||
         ["draft", "scheduled"].includes(effectiveCompStatus(existing))) && (
         <>
@@ -2361,10 +2399,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         100);
   function cardFor(id) {
     const resolved = resolvePlayerId(id);
-    return state.cards.find(
-      (x) =>
-        x.compId === c.id && resolvePlayerId(x.playerId) === resolved,
+    const card=state.cards.find(
+      (x) => x.compId === c.id && resolvePlayerId(x.playerId) === resolved,
     );
+    if(card&&c.format==='eclectic'&&c.roundSchedule?.length&&activeEclecticDay(c)){
+      try{return prepareEclecticDay(card,c)}catch{return card}
+    }
+    return card;
   }
   function hcap(id) {
     const p = state.players.find((x) => x.id === id);
@@ -2426,6 +2467,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     });
   }
   async function startGroup() {
+    const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const ids = [
       ...new Set(groupIds.filter(Boolean).map(resolvePlayerId)),
     ];
@@ -2672,11 +2714,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   function changeScore(id, i, fn) {
     if (effectiveCompStatus(c) !== "live" && !admin) return;
+    if(scoringWindowError(c)&&(!admin||c.roundSchedule?.length))return;
     const now = new Date().toISOString();
     setState((prev) => {
       let cards = [...prev.cards];
       let old = cards.find((x) => x.compId === c.id && x.playerId === id);
       if (!old) return prev;
+      if(c.format==='eclectic'&&c.roundSchedule?.length){try{old=prepareEclecticDay(old,c)}catch{return prev}}
       const gross = [...(old.gross || Array(hs.length).fill(""))];
       gross[i] = fn(gross[i]);
       const card = {
@@ -2712,11 +2756,12 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     });
   }
   async function submitGroup() {
+    const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const now = new Date().toISOString();
     const ids = groupIds.filter(Boolean);
     if (c.format === "eclectic") {
       const cards = ids.map((id) => cardFor(id)).filter(Boolean);
-      const finished = cards.filter((card) => !eclecticRoundsRemaining(card, c));
+      const finished = cards.filter((card) => !eclecticRoundsRemaining(card, c)||c.roundSchedule?.length&&(card.eclecticRounds||[]).some(r=>r.scheduleId===activeEclecticDay(c)?.id));
       if (finished.length) return alert(`${finished.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "This golfer").join(", ")} has already completed every Eclectic round.`);
       const incomplete = cards.filter((card) => !eclecticRoundComplete(card, holeIdx));
       if (incomplete.length) return alert(`Complete every selected hole for ${incomplete.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "this golfer").join(", ")} before submitting this Eclectic round. Use N/R for a hole without a returned score.`);
@@ -2993,7 +3038,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         {c.format === "eclectic" && (
           <div className="card eclecticRoundBanner">
             <b>ECLECTIC SERIES</b>
-            <span>{players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
+            <span>{activeEclecticDay(c)?.name} {players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=activeEclecticDay(c)?c.roundSchedule.findIndex(d=>d.id===activeEclecticDay(c).id)+1:Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
             <small>Enter this round normally. When submitted, GGC preserves it and updates the best score achieved on every hole.</small>
           </div>
         )}

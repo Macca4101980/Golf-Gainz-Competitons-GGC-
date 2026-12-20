@@ -58,13 +58,14 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
  useEffect(()=>{setDraft(makeDraft(comp))},[comp.id,comp.name,comp.starts,comp.ends,comp.resultsEmbargo?.provisionalAt,comp.resultsEmbargo?.releaseAt]);
  useEffect(()=>{if(!editing)return;const close=e=>{if(e.key==='Escape'){setDraft(makeDraft(comp));setEditing(false)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[editing,comp]);
  const change=(key,value)=>setDraft(current=>({...current,[key]:value}));
- const changeStart=value=>setDraft(current=>({...current,starts:value,ends:endFromDuration(value,current.durationDays)}));
+ const changeStart=value=>change('starts',value);
  const changeDuration=value=>{const days=Math.max(1,Math.min(31,Number(value)||1));setDraft(current=>({...current,durationDays:days,ends:endFromDuration(current.starts,days)}))};
  const closeEditor=()=>{setDraft(makeDraft(comp));setEditing(false)};
  const save=()=>{
-  const starts=toIso(draft.starts),ends=toIso(endFromDuration(draft.starts,draft.durationDays)),provisionalAt=toIso(draft.provisionalAt),releaseAt=toIso(draft.releaseAt);
+  const starts=toIso(draft.starts),ends=toIso(draft.ends),provisionalAt=toIso(draft.provisionalAt),releaseAt=toIso(draft.releaseAt);
   if(!draft.name.trim())return alert('Enter a competition name.');
-  if(!starts||!ends)return alert('Choose when the competition opens and how many days scorecards can be entered.');
+  if(!starts||!ends)return alert('Choose the opening and closing times.');
+  if(Date.parse(ends)<=Date.parse(starts))return alert('Closing time must be after opening time.');
   if(provisionalAt&&!releaseAt)return alert('Choose the full-results release time when scheduling provisional results.');
   if(provisionalAt&&new Date(provisionalAt)<new Date(starts))return alert('Provisional results cannot appear before the competition opens.');
   if(releaseAt&&new Date(releaseAt)<new Date(starts))return alert('Full scores cannot be released before the competition opens.');
@@ -93,7 +94,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
 </div>
      <div>
 <small>ENTRY WINDOW</small>
-<b>{durationFrom(comp.starts,comp.ends)} days</b>
+<b>{Math.round((Date.parse(comp.ends)-Date.parse(comp.starts))/3600000*10)/10} hours</b>
 </div>
      <div>
 <small>ENTRY CLOSES</small>
@@ -149,7 +150,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
 <strong>Entry closes</strong>
 <small>Last day to enter</small>
 </span>
-        <span className="leagueTimelineValue">{displayDateTime(draft.ends)}</span>
+        <span className="leagueTimelineValue">{displayDateTime(draft.ends)}</span><input className="leagueTimelinePicker" aria-label="Scoring closes" type="datetime-local" value={draft.ends} disabled={!editable} onChange={e=>change('ends',e.target.value)}/>
        </div>
        <label className="leagueTimelineRow leagueTimelineProvisional">
         <LeagueScheduleGlyph kind="provisional"/>

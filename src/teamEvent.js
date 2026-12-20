@@ -1,3 +1,4 @@
+import {validateWindow} from './roundSchedule.js';
 import {resolveRoundCourse,resolveRoundCourses} from './roundCourses.js';
 import { publicVisibility } from "./resultVisibility.js";
 import { buildCourseSnapshot } from "./competitionCourse.js";
@@ -231,6 +232,7 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
     event.sides.forEach((side, index) => { side.name = names[index]; });
   }
   if (change.sessions) {
+    const windows=new Map(change.sessions.filter(s=>s.starts||s.ends).map(s=>[s.id,validateWindow(s)]));
     const seen = new Set();
     for (const session of change.sessions) {
       if (!session.id || seen.has(session.id)) throw new Error("Session IDs must be unique.");
@@ -279,21 +281,23 @@ export function manageTeamEvent(state, eventId, actorId, change, now = new Date(
       });
     }
     event.sessions = change.sessions.map(session => locked.has(session.id)
-      ? event.sessions.find(item => item.id === session.id)
-      : {...TEAM_SESSION_FORMATS[session.formatId], id: session.id, name: session.name.trim(),...draftVenues.get(session.id)});
+      ? {...event.sessions.find(item => item.id === session.id),...(windows.has(session.id)?{name:session.name.trim(),starts:windows.get(session.id).starts,ends:windows.get(session.id).ends}: {})}
+      : {...TEAM_SESSION_FORMATS[session.formatId], id: session.id, name: session.name.trim(),...(windows.has(session.id)?{starts:windows.get(session.id).starts,ends:windows.get(session.id).ends}:{}),...draftVenues.get(session.id)});
     event.fixtures = event.sessions.flatMap(session => (locked.has(session.id) ? event.fixtures : rebuiltFixtures)
       .filter(fixture => fixture.sessionId === session.id));
     const retained = new Set(rebuiltComps.map(comp => comp.id));
     removed = [...oldIds].filter(id => !retained.has(id));
     comps = [...comps.filter(comp => !oldIds.has(comp.id)), ...rebuiltComps];
   }
+  for(const session of event.sessions){if(!session.starts||!session.ends)continue;const ids=new Set(event.fixtures.filter(f=>f.sessionId===session.id).map(f=>f.competitionId));comps=comps.map(c=>ids.has(c.id)?{...c,starts:session.starts,ends:session.ends,updatedAt:at}:c)}
   if (change.publish) {
     const fixtures = event.fixtures.filter(item => item.sessionId === change.publish);
     const ids = new Set(fixtures.map(fixture => fixture.competitionId));
     if (!ids.size || fixtures.some(item => !comps.some(comp => comp.id === item.competitionId && comp.status === "draft")))
       throw new Error("This session is no longer in draft.");
-    comps = comps.map(comp => ids.has(comp.id) ? {...comp, status: "live", starts: at,
-      ends: new Date(+now + (Number(comp.days) || 21) * 86400000).toISOString(), updatedAt: at} : comp);
+    const session=event.sessions.find(s=>s.id===change.publish);
+    comps = comps.map(comp => ids.has(comp.id) ? {...comp, status: session?.starts?"scheduled":"live", starts: session?.starts||at,
+      ends: session?.ends||new Date(+now + (Number(comp.days) || 21) * 86400000).toISOString(), updatedAt: at} : comp);
     fixtures.forEach(fixture => { fixture.status = "live"; });
   }
   return {...state, comps,

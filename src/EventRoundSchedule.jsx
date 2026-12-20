@@ -1,0 +1,17 @@
+import React,{useState} from 'react';
+import RoundScheduleFields from './RoundScheduleFields.jsx';
+import {eventScheduleRows,saveEventSchedule} from './eventSchedule.js';
+import {windowStatus} from './roundSchedule.js';
+export default function EventRoundSchedule({record,state,setState,me}) {
+ const [draft,setDraft]=useState(null),[expected,setExpected]=useState(null),[error,setError]=useState('');
+ const group=state.societies.find(s=>s.id===record.societyId),admin=me&&(group?.ownerId===me.id||group?.admins?.includes(me.id));
+ const rows=eventScheduleRows(record,state);
+ if(!rows.length)return null;
+ const date=v=>v?new Date(v).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not scheduled';
+ return <details className="card eventRoundSchedule"><summary>DAILY / ROUND SCHEDULE</summary>{draft?<>
+ <RoundScheduleFields rows={draft} onChange={setDraft}/>{error&&<p role="alert">{error}</p>}
+ <button className="primary" onClick={()=>{
+  try{saveEventSchedule(state,record.id,draft,me.id,{expected});setState(previous=>{try{return saveEventSchedule(previous,record.id,draft,me.id,{expected})}catch(e){queueMicrotask(()=>setError(e.message));return previous}});setDraft(null);setError('');}catch(e){setError(e.message)}
+ }}>SAVE ROUND TIMES</button><button className="secondary" onClick={()=>{setDraft(null);setError('')}}>CANCEL</button>
+ </>:<>{rows.map(row=><div className="leaderrow" key={row.id}><span><b>{row.name}</b><small>{date(row.starts)} → {date(row.ends)}</small></span><strong>{windowStatus(row).toUpperCase()}</strong></div>)}{admin&&setState&&<button className="secondary" onClick={()=>{setExpected(rows);setDraft(structuredClone(rows));setError('')}}>EDIT DAYS & ROUND TIMES</button>}</>}</details>;
+}

@@ -5,16 +5,16 @@ for(const value of formats){const option=document.createElement('option');option
 function players(format){return ['foursomes','greensomes','gruesomes','pinehurst','pairs-scramble','matchplay','nassau'].includes(format)?2:format==='sixes'?3:4;}
 function show({format=$('format').value,stats=$('stats').value,width,height,setup=$('setup').value}={}){
  const device=$('device').value.split(',').map(Number);frame.width=width||device[0];frame.height=height||device[1];
- return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Preview did not load')),20000);frame.onload=()=>setTimeout(()=>{clearTimeout(timer);resolve();},200);frame.src=`frame.html?${new URLSearchParams({format,stats,setup,players:players(format),run:String(Date.now())})}`;});
+ return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Preview did not load')),20000);frame.onload=()=>setTimeout(()=>{clearTimeout(timer);resolve();},200);frame.src=`frame.html?${new URLSearchParams({format,stats,setup,players:players(format),connection:$('connection').value,run:String(Date.now())})}`;});
 }
-$('open').onclick=()=>show();for(const id of ['device','format','stats','setup'])$(id).onchange=()=>show();
+$('open').onclick=()=>show();for(const id of ['device','format','stats','setup','connection'])$(id).onchange=()=>show();
 async function inspect(format,stats,width){
  const d=frame.contentDocument;if(!d.querySelector('#qa-ready'))return {format,stats,width,pass:false,reason:'Component did not render'};
  const body=d.querySelector('.app'),panel=d.querySelector('.myHoleStats');
  if(stats==='on'&&panel){panel.open=true;await new Promise(r=>setTimeout(r,80));}
  const overflow=d.documentElement.scrollWidth>width+1;
  const bad=[...d.querySelectorAll('.myHoleStatsBody button,.trackMyStats,.statsFields textarea')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.left<-1||r.right>width+1);});
- const expected=stats==='on';const correctStats=expected?!!panel:!panel;
+ const expected=stats==='on'&&$('connection').value!=='unlinked';const correctStats=expected?!!panel:!panel;
  return {format,stats,width,pass:!!body&&!overflow&&!bad.length&&correctStats,reason:!body?'No scorecard':overflow?'Page wider than screen':bad.length?'Stats control clipped':!correctStats?'Stats visibility mismatch':'Fits screen'};
 }
 $('run').onclick=async()=>{

@@ -1,20 +1,23 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {STAT_CLUBS,createHoleStatsStore,statsRoundKey} from './holeStats.js';
+import GolfGainConnectionDialog,{useGolfGainConnection} from './GolfGainConnection.jsx';
 import './myHoleStats.css';
 
 export function useMyHoleStats({client,userId,playerId,competition,card}){
+ const connection=useGolfGainConnection(client,userId);
  const [snapshot,setSnapshot]=useState({values:{},pending:{},error:''});
  const roundKey=statsRoundKey(competition,card);
  const store=useMemo(()=>createHoleStatsStore({client,userId,playerId,competitionId:competition.id,roundKey,storage:localStorage,onChange:setSnapshot}),[client,userId,playerId,competition.id,roundKey]);
- useEffect(()=>{setSnapshot(store.snapshot());void store.load().then(()=>store.flush()).catch(()=>{});const retry=()=>{void store.flush().catch(()=>{});};window.addEventListener('online',retry);return()=>{window.removeEventListener('online',retry);void store.flush().catch(()=>{});store.dispose();};},[store]);
- useEffect(()=>{if(!Object.keys(snapshot.pending).length)return;const timer=setTimeout(()=>{void store.flush().catch(()=>{});},450);return()=>clearTimeout(timer);},[store,snapshot.pending]);
+ useEffect(()=>{setSnapshot(store.snapshot());void store.load().catch(()=>{});return()=>{store.dispose();};},[store]);
+ useEffect(()=>{if(!connection.canTrack||!Object.keys(snapshot.pending).length)return;const timer=setTimeout(()=>{void store.flush().catch(()=>{});},450);return()=>clearTimeout(timer);},[store,snapshot.pending,connection.canTrack]);
  const current=snapshot.key===store.snapshot().key?snapshot:store.snapshot();
- return {enabled:current.values[0]?.tracking===true,values:current.values,error:current.error,pending:Object.keys(current.pending).length>0,setTracking:value=>store.patch(0,{tracking:value}),patch:(hole,change)=>store.patch(hole,change),flush:()=>store.flush()};
+ return {connection,canTrack:connection.canTrack,enabled:connection.canTrack&&current.values[0]?.tracking===true,values:current.values,error:current.error,pending:Object.keys(current.pending).length>0,setTracking:value=>{if(connection.canTrack)store.patch(0,{tracking:value});},patch:(hole,change)=>{if(connection.canTrack)store.patch(hole,change);},flush:()=>connection.canTrack?store.flush():Promise.resolve()};
 }
 
 export function TrackMyStats({stats,eligible=true}){
- const [info,setInfo]=useState(false);
- return <div className="trackMyStats"><label><input type="checkbox" checked={eligible&&stats.enabled} disabled={!eligible} onChange={e=>stats.setTracking(e.target.checked)}/><b>Track my stats for Golf Gain</b></label><button type="button" className="statsInfoButton" aria-label="About Golf Gain stats" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>ⓘ</button>{info&&<div className="statsInfo"><p>Record your tee shots, greens in regulation, putts, clubs, penalties and first-putt distance. Everything is optional, and only you can see or edit your stats.</p><p>Your competition scorecard works exactly as normal. Untick this box to use the usual scorecard.</p><p>Golf Gain account linking will enable this in the final version. On this test site, you can try recording stats in GGC before linking is available.</p></div>}{(!eligible||stats.error)&&<small role="status">{stats.error||'Select yourself in the playing group to track your stats.'}</small>}</div>;
+ const [info,setInfo]=useState(false),[manage,setManage]=useState(false);
+ const connection=stats.connection,available=eligible&&stats.canTrack;
+ return <div className={`trackMyStats ${available?'':'statsUnavailable'}`}><label><input type="checkbox" checked={available&&stats.enabled} disabled={!available} onChange={e=>stats.setTracking(e.target.checked)}/><b>Track my stats for Golf Gain</b></label><button type="button" className="statsInfoButton" aria-label="About Golf Gain stats" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>ⓘ</button>{info&&<div className="statsInfo"><p>Record your tee shots, greens in regulation, putts, clubs, penalties and first-putt distance. Every field is optional. Stats are private to you in GGC.</p><p>Your competition scorecard works exactly as normal with this box unticked.</p><p>{connection.loading?'Checking your Golf Gain connection…':connection.linked?'Your Golf Gain account is linked. Recording stats is your choice for each new round.':connection.testing?'Test mode: try recording stats here without linking. Nothing is sent to Golf Gain.':'Link your Golf Gain account to enable stats tracking. You will approve the connection before stats are shared.'}</p><button type="button" className="secondary golfGainLinkAction" onClick={()=>setManage(true)}>{connection.linked?'Manage Golf Gain connection':'Link Golf Gain'}</button>{connection.error&&<p role="status">{connection.error}</p>}</div>}{(!eligible||stats.error)&&<small role="status">{stats.error||'Select yourself in the playing group to track your stats.'}</small>}{manage&&<GolfGainConnectionDialog connection={connection} onClose={()=>setManage(false)}/>}</div>;
 }
 
 // Native touch scrolling supplies momentum; scroll snap settles the selection.

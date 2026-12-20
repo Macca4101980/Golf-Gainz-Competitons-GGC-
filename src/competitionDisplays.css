@@ -104,4 +104,9 @@
 .roundScheduleFields fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border,#405347);border-radius:10px}
 .roundScheduleFields input{box-sizing:border-box;max-width:100%;min-width:0;font-size:16px}
 .roundScheduleFields legend{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.eventRoundSchedule .leaderrow{gap:12px;flex-wrap:wrap}.eventRoundSchedule .leaderrow small{display:block;white-space:normal}.eventRoundSchedule summary{min-height:44px;align-content:center}
+
+.eventRoundSchedule summary{min-height:44px;align-content:center}
+.eventRoundSchedule .eventScheduleRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--ggc-tile-border)}
+.eventRoundSchedule .eventScheduleCopy{min-width:0;overflow-wrap:anywhere}
+.eventRoundSchedule .eventScheduleCopy small{display:block;color:var(--ggc-tile-muted);white-space:normal;margin-top:4px}
+.eventRoundSchedule .eventScheduleStatus{font-size:12px;line-height:1.5;font-weight:600;color:var(--ggc-tile-muted);white-space:nowrap}

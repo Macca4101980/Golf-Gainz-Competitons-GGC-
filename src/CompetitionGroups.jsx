@@ -1,3 +1,4 @@
+import EventRoundSchedule from './EventRoundSchedule.jsx';
 import {isHistoricalSwindle} from './historicalSwindle.js';
 import SwindleManager from './SwindleManager.jsx';
 import {isSwindle,ROLLUP_DEFAULTS} from './swindleRules.js';
@@ -231,6 +232,7 @@ export default function Leagues({state,setState,me,societyId,onPersist,onCreateC
  function setHandicapRule(key,value){if(!canEdit(league))return;const hasScores=(state.cards||[]).some(card=>comps.some(c=>c.id===card.compId));if(hasScores&&!confirm('This will recalculate League handicaps and results for existing weeks. Continue?'))return;const current=leagueHandicapSettings(league),handicapSettings={...current,[key]:value};const now=new Date().toISOString();commit({...state,leagues:(state.leagues||[]).map(g=>g.id===league.id?{...g,handicapSettings,updatedAt:now}:g),comps:(state.comps||[]).map(c=>c.leagueId===league.id?{...c,handicapAllowance:key==='allowance'?+value:handicapSettings.allowance,updatedAt:now}:c),audit:[...(state.audit||[]),{id:uid(),societyId:league.societyId,action:'LEAGUE HANDICAP SETTINGS',editedById:me?.id,editedByName:me?.name||'Unknown',at:now,after:{[key]:value}}]})}
  if(league)return <div className="leagueSetupOverlay">{infoRecord&&<SetupSummaryDialog record={infoRecord} state={state} onClose={()=>setInfoRecord(null)}/>}
 <section className="leagueSetupPanel">
+{league.recordType==='interclub-series'&&<EventRoundSchedule record={league} state={state} setState={setState} me={me}/>}
 <button className="secondary" onClick={()=>{setSelected(null);setEditingLeague(false)}}>← LEAGUES</button>
 <div className="card">
 <div className="leagueInfoHeading"><h2>{league.name}</h2><button className="setupInfoButton" aria-label={`View ${league.name} setup summary`} onClick={()=>setInfoRecord(league)}>i</button></div>

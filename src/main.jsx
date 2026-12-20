@@ -621,7 +621,7 @@ const resumeComp=currentMe?state.comps.find(c=>effectiveCompStatus(c)==='live'&&
 return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicator" role="status" aria-label="Refreshing"><span aria-hidden="true"/></div>}<header><div className="brand"><div className="wordmark">GOLF <em>GAIN</em><small>COMPS</small></div><span>{APP_VERSION_LABEL} · {cloud}</span></div><div className="headerActions"><button className="icon notificationIcon" aria-label={`Updates${groupUpdates.unread?` · ${groupUpdates.unread} unread`:''}`} onClick={()=>setTab('updates')}><Bell/>{groupUpdates.unread>0&&<span className="navBadge">{groupUpdates.unread>99?'99+':groupUpdates.unread}</span>}</button><button className="icon profileIcon" aria-label="Me" onClick={()=>setTab('me')}><UserRound/></button></div></header><main>
 <SyncConflictReview state={state} me={currentMe} store={scorecardRecordStore} onAcceptCloud={async review=>{
  const snapshot=toRecordSnapshot(latestStateRef.current,recordContext);
- const next=await scorecardRecordCoordinator.acceptReviewedCloudRecord(snapshot,review.marker.kind,review.marker.id,review.remote);
+ const next=await scorecardRecordCoordinator.acceptReviewedCloudRecord(snapshot,review.marker.kind,review.marker.id,review.remote,{canCommit:()=>JSON.stringify(snapshot)===JSON.stringify(toRecordSnapshot(latestStateRef.current,recordContext))});
  const merged=mergeRecordSnapshotIntoAppState(latestStateRef.current,next,recordContext);
  merged.audit=[...(merged.audit||[]),{id:uid(),societyId:review.local.societyId,action:'REVIEW CONFLICT KEEP CLOUD COPY',editedById:currentMe.id,at:new Date().toISOString(),before:review.local,after:review.remote}];
  setState(merged);setCloud('Conflict reviewed — saving remaining changes');

@@ -366,14 +366,14 @@ export function createRecordSaveCoordinator(store){
   baseline=remoteBaseline;latestDesired=structuredClone(rebased);lastFailure=null;failedDesired=null;blockedRecords.clear();
   return rebased;
  }
- async function acceptReviewedCloudRecord(currentSnapshot,kind,id,expectedRemote){
+ async function acceptReviewedCloudRecord(currentSnapshot,kind,id,expectedRemote,{canCommit=()=>true}={}){
   if(!baseline||!blockedRecords.has(kind+':'+id))throw Error('This record is no longer awaiting review.');
   await pending;
   const original=JSON.stringify(baseline),desiredAtRead=latestDesired;
   const staged=store.loadStaged?await store.loadStaged(kind,id):null;
   const remote=staged?staged.record:await store.load(kind,id);
   if(!remote||!recordsEqual(remote,expectedRemote))throw Error('The saved copy changed. Review it again.');
-  if(JSON.stringify(baseline)!==original||latestDesired!==desiredAtRead)throw Error('Changes are still saving. Review again when they finish.');
+  if(!canCommit()||JSON.stringify(baseline)!==original||latestDesired!==desiredAtRead)throw Error('Changes are still saving. Review again when they finish.');
   if(staged)store.commitStagedReads([staged]);
   const next=structuredClone(currentSnapshot);
   next[kind]=next[kind].map(r=>String(r.id)===String(id)?structuredClone(remote):r);

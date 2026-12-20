@@ -15,3 +15,8 @@ test('review cannot accept a cloud record that changed since it was shown',async
  await assert.rejects(coordinator.acceptReviewedCloudRecord(baseline,'comps','event',baseline.comps[0]),/changed/);
  assert.deepEqual(coordinator.getBaseline(),baseline);
 });
+test('review leaves newer form edits untouched when its snapshot is stale',async()=>{
+ const coordinator=createRecordSaveCoordinator({load:async()=>baseline.comps[0]});coordinator.initialize(baseline);
+ await assert.rejects(coordinator.acceptReviewedCloudRecord(baseline,'comps','event',baseline.comps[0],{canCommit:()=>false}),/still saving/);
+ assert.deepEqual(coordinator.getBaseline(),baseline);
+});

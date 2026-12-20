@@ -25,17 +25,18 @@ export function PersonalEclecticMoney({state,playerId}) {
  });
 }
 
-export function EclecticPots({c,state}) {
+export function EclecticPots({c,state,embedded=false}) {
  const ledger=eclecticLedger(c,state);
- return <CompetitionResultSection title="PRIZES" icon={Trophy} subtitle={`${ledger.starts} starts · ${pounds(ledger.fund)} prize fund`} className="eclecticPrizes">
+ const content=<>
   {ledger.prizes.map(p=><div className="eclecticPrizeRow" key={p.label}><span><b>{p.label}</b>
    {ledger.closed&&<small>{p.awards.map(a=>a.name+' '+pounds(a.amount)).join(' · ')||'No qualifying score · unallocated'}</small>}
   </span><strong>{pounds(p.pot)}</strong></div>)}
   <p className="muted eclecticPrizeRules">{eclecticMoneySettings(c).allowMultiple?'A golfer can win multiple categories.':'One category per golfer, largest pot first.'} {eclecticMoneySettings(c).ties==='countback'?'Ties use countback, then share if still equal.':'Tied places share their prizes.'}</p>
- </CompetitionResultSection>;
+ </>;
+ return embedded?content:<CompetitionResultSection title="PRIZES" icon={Trophy} subtitle={`${ledger.starts} start${ledger.starts===1?'':'s'} · ${pounds(ledger.fund)} prize fund`} className="eclecticPrizes">{content}</CompetitionResultSection>;
 }
 
-export function EclecticAccounts({c,state,me,setState}) {
+export function EclecticAccounts({c,state,me,setState,embedded=false}) {
  const group=state.societies.find(s=>s.id===c.societyId);
  if(!me || !(group?.ownerId===me.id||group?.admins?.includes(me.id)))return null;
  const {rows}=eclecticLedger(c,state);
@@ -52,11 +53,21 @@ export function EclecticAccounts({c,state,me,setState}) {
       action:field==='days'?'ECLECTIC FEES RECEIVED':'ECLECTIC PRIZES PAID',amountPence:amount,at}]};
   });
  }
- return <CompetitionResultSection title="ENTRY FEES & WINNINGS" icon={Wallet} subtitle={`${pounds(rows.reduce((n,r)=>n+r.due,0))} entry due`} className="eclecticAccounts">
+ const content=<>
+  {embedded&&<h4>ENTRY FEES &amp; WINNINGS · {pounds(rows.reduce((n,r)=>n+r.due,0))} entry due</h4>}
   {!rows.length&&<p className="muted">No daily starts recorded yet.</p>}
   {rows.map(r=><section className="myMoneyLeague eclecticMoneyPlayer" key={r.playerId}><h4>{r.name}</h4><Totals row={r}/>
    {r.due>0&&<button className="secondary" onClick={()=>record(r,'days',r.due)}>Record {pounds(r.due)} received</button>}
    {r.won>r.paidOut&&<button className="secondary" onClick={()=>record(r,'paidOut',r.won-r.paidOut)}>Record {pounds(r.won-r.paidOut)} paid out</button>}
   </section>)}
+ </>;
+ return embedded?content:<CompetitionResultSection title="ENTRY FEES & WINNINGS" icon={Wallet} subtitle={`${pounds(rows.reduce((n,r)=>n+r.due,0))} entry due`} className="eclecticAccounts">{content}</CompetitionResultSection>;
+}
+
+export function EclecticMoneyResults({c,state,me,setState}) {
+ const ledger=eclecticLedger(c,state);
+ return <CompetitionResultSection title="ENTRY FEES, WINNINGS & PRIZES" icon={Wallet} subtitle={`${ledger.starts} start${ledger.starts===1?'':'s'} · ${pounds(ledger.fund)} prize fund`} className="eclecticMoneyResults">
+  <h4>PRIZES</h4><EclecticPots c={c} state={state} embedded/>
+  <EclecticAccounts c={c} state={state} me={me} setState={setState} embedded/>
  </CompetitionResultSection>;
 }

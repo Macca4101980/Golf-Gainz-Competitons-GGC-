@@ -476,6 +476,7 @@ function Fixture({
   onChange,
   competition,
   onScorecard,
+  renderCompetitionCard,
 }) {
   const a = entrantName(series, fixture.entrantAId),
     b = entrantName(series, fixture.entrantBId);
@@ -530,7 +531,7 @@ function Fixture({
     if (winnerId)
       onChange(recordSuddenDeathHole(series, fixture.id, { winnerId }));
   }
-  return (
+  const content = (
     <div className={`matchFixture ${fixture.status}`}>
       <span className="matchRound">
         {fixtureStageLabel(series, fixture).toUpperCase()}{leg ? ` · LEG ${leg} OF 2` : series.legs === 2 ? ` · LEG ${fixture.leg}` : ""}
@@ -548,7 +549,7 @@ function Fixture({
       {open && fixture.expiresAt && <small>{deadlineText(fixture)}</small>}
       {open && (
         <div className="matchFixtureActions">
-          {(isAdmin || participant) && fixture.status !== "sudden-death" && onScorecard && (
+          {!renderCompetitionCard && (isAdmin || participant) && fixture.status !== "sudden-death" && onScorecard && (
             <button
               className="mini primary"
               onClick={() =>
@@ -581,6 +582,19 @@ function Fixture({
       )}
     </div>
   );
+  if(renderCompetitionCard){
+   const preset=competition||fixtureCompetitionPreset(record,fixture,state,leg);
+   const starts=preset.starts||fixture.activatedAt,ends=preset.ends||fixture.expiresAt;
+   const row={...preset,id:competition?.id||`${record.id}:fixture:${fixture.id}`,starts,ends,
+    status:fixture.status==='complete'?'completed':fixture.status==='void'?'cancelled':preset.status||'live',
+    days:starts&&ends?Math.max(1,Math.ceil((Date.parse(ends)-Date.parse(starts))/86400000)):1,
+    name:`${record.name} (${fixtureStageLabel(series,fixture)}${leg?` · Leg ${leg}`:''}) · ${order[0]} v ${order[1]}`};
+   return renderCompetitionCard({competition:row,record,hasScorecard:!!competition,
+    canScore:open&&(isAdmin||!!participant)&&fixture.status!=='sudden-death',
+    enter:()=>onScorecard(competition||preset,!!competition),
+    footer:<details className="roundMatchOptions"><summary>MATCH OPTIONS</summary>{content}</details>});
+  }
+  return content;
 }
 
 function LegScores({ fixture }) {
@@ -634,7 +648,7 @@ const fixtureParticipant = (series, fixture, playerId) =>
     (entrant.id === playerId || (entrant.memberIds || []).includes(playerId)),
   );
 
-export function MatchplayFixtures({ records = [], state, setState, me, isAdmin = false, onScorecard }) {
+export function MatchplayFixtures({ records = [], state, setState, me, isAdmin = false, onScorecard, renderCompetitionCard }) {
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setClock(Date.now()), 60000);
@@ -674,14 +688,19 @@ export function MatchplayFixtures({ records = [], state, setState, me, isAdmin =
       competition={(state.comps || []).find((comp) => comp.matchplaySeriesId === record.id && comp.matchplayFixtureId === fixture.id &&
         (comp.matchplayLeg || null) === nextKnockoutLeg(record.matchplay, fixture))}
       onScorecard={onScorecard}
+      renderCompetitionCard={renderCompetitionCard}
     />
   );
   const mine = resolvedRecords.flatMap((record) => openFixtures(record).filter((fixture) => fixtureParticipant(record.matchplay, fixture, me?.id)).map((fixture) => ({ record, fixture })));
   const others = isAdmin ? resolvedRecords.flatMap((record) => openFixtures(record).filter((fixture) => !fixtureParticipant(record.matchplay, fixture, me?.id)).map((fixture) => ({ record, fixture }))) : [];
-  if (!mine.length && !others.length) return null;
+  const completed=resolvedRecords.flatMap(record=>(record.matchplay?.fixtures||[])
+   .filter(fixture=>['complete','void'].includes(fixture.status)&&fixture.entrantAId&&fixture.entrantBId&&(isAdmin||fixtureParticipant(record.matchplay,fixture,me?.id)))
+   .map(fixture=>({record,fixture})));
+  if (!mine.length && !others.length && !completed.length) return null;
   return <div className="matchplayCompetitionFixtures">
     {mine.map(({ record, fixture }) => renderFixture(record, fixture))}
     {others.length > 0 && <details className="completedTwirl matchplayOtherMatches"><summary>OTHER MATCHES <span>{others.length}</span></summary>{others.map(({ record, fixture }) => renderFixture(record, fixture))}</details>}
+    {completed.length>0&&<details className="completedTwirl"><summary>COMPLETED COMPETITIONS <span>{completed.length}</span></summary>{completed.map(({record,fixture})=>renderFixture(record,fixture))}</details>}
   </div>;
 }
 

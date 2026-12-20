@@ -111,17 +111,16 @@
 .eventRoundSchedule .eventScheduleCopy small{display:block;color:var(--ggc-tile-muted);white-space:normal;margin-top:4px}
 .eventRoundSchedule .eventScheduleStatus{font-size:12px;line-height:1.5;font-weight:600;color:var(--ggc-tile-muted);white-space:nowrap}
 
-.eclecticDaySchedule{margin:16px 0;border-top:1px solid var(--ggc-tile-border);padding-top:14px}
-.eclecticDaySchedule>summary{font-size:.85rem;font-weight:800;cursor:pointer;color:var(--ggc-tile-text)}
-.eclecticDayRow{padding:14px 0;border-bottom:1px solid var(--ggc-tile-border);min-width:0}
-.eclecticDayHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
-.eclecticDayHeading>b{min-width:0;overflow-wrap:anywhere;font-size:.95rem}
-.eclecticDayHeading .pill{flex:none;font-size:.65rem;padding:4px 8px;margin:0}
-.eclecticDayRow>small{display:block;color:var(--ggc-tile-muted);line-height:1.7;font-size:.85rem}
-.eclecticDayRow>small>span{display:inline-block;min-width:4em}
 .competitionEditModal .eclecticMoneySettings fieldset{min-width:0;border:1px solid var(--ggc-tile-border);border-radius:12px;margin:12px 0;padding:12px}
 .competitionEditModal .eclecticMoneySettings .grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 
 /* Notes stay readable on both standalone format guides and dark competition tiles. */
 .formatInformationNote{background:#102018;color:#e8f3ea;border-left:3px solid #61e738;font-weight:500;line-height:1.5}
 .ggcCompetitionDisplay .formatInformationNote,.comp.ggcCompetitionDisplay .formatInformationNote{background:#102018;color:#e8f3ea}
+.compRoundWindow{margin:12px 0 18px;color:var(--ggc-tile-muted);line-height:1.7}
+.compRoundWindow small{display:block;font-size:.85rem}
+.eclecticDayResult{border-top:1px solid var(--ggc-tile-border);padding:12px 0}
+.eclecticDayResult>summary{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;cursor:pointer}
+.eclecticDayResult>summary small{display:block;color:var(--ggc-tile-muted);margin-top:4px}
+.roundMatchOptions{margin-top:14px}
+.roundMatchOptions>summary{cursor:pointer;font-size:.85rem;font-weight:700}

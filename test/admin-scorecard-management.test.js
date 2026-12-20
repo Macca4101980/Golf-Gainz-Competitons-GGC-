@@ -13,7 +13,8 @@ test('Group Owner or Admin receives the scorecard administration list',()=>{
  assert.match(css,/\.adminRoundRow/);
  assert.match(main,/\(live\|\|\(admin&&status==='completed'\)\)&&<button className="primary" onClick=\{enter\}>/);
  assert.match(compact,/effectiveCompStatus\(c\)!==['"]live['"]&&!admin/);
- assert.match(main,/done\.map\(c=><CompCard[^\n]+enter=\{\(\)=>enter\(c\)\}/);
+ assert.match(main,/done\.map\(c=>renderCompetitionCard\(c,s\)\)/);
+ assert.match(main,/enter=\{\(\)=>day&&effectiveCompStatus\(row\)==='completed'\?openResults\(\):enter\(parent\)\}/);
 });
 
 test('admin-created card defaults to the acting golfer but all four slots remain selectable',()=>{
@@ -31,7 +32,8 @@ test('admin deletion is confirmed, audited and removes only the selected competi
 
 test('opening Scorecard Admin does not silently enter the Admin into the competition',()=>{
  assert.match(main,/if\(!admin\)setState\(x=>/);
- assert.match(main,/live\?\(invited\?'ACCEPT INVITE & ENTER':'ENTER \/ CONTINUE ROUND'\):'SCORECARD ADMIN'/);
+ assert.match(main,/completedActionLabel="SCORECARD ADMIN"/);
+ assert.match(main,/live\?\(invited\?'ACCEPT INVITE & ENTER':'ENTER \/ CONTINUE ROUND'\):completedActionLabel/);
 });
 
 test('Supabase card write access explicitly includes society Admins and Owners',()=>{

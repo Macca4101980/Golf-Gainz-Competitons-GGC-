@@ -21,6 +21,17 @@ Real linking, identity verification and export are pending Dan's API contract.
 
 ## UI
 
+Personal tracking is hidden for all shared/selected-shot formats: Texas and
+pairs scrambles, Florida, Shamble, Foursomes, Greensomes, Gruesomes and
+Pinehurst/Chapman. Singles and pairs matchplay (including Nassau) are also
+excluded because gimmes/concessions do not describe actual strokes or putts.
+The shared eligibility rule applies to both scorecard screens, suppresses
+previously enabled stats and stops loading or saving stats in those formats.
+Own-ball individual, better-ball, aggregate, multiplier and group formats
+remain eligible. Winter League uses its underlying better-ball format;
+Eclectic stats remain attached to each played round. Unknown formats default
+to hidden until reviewed. Selected-drive tracking is a separate team feature.
+
 New rounds always start unticked. Without a verified link (and outside test
 mode), the checkbox is greyed out. The adjacent info button stays usable and
 offers Link Golf Gain. That currently opens an honest unavailable explanation;

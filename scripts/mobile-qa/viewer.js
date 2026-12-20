@@ -1,4 +1,5 @@
 import {FORMAT_RULES} from '../../src/scoring.js';
+import {supportsPersonalStats} from '../../src/statsEligibility.js';
 const $=id=>document.getElementById(id),frame=$('phone');
 const formats=['winter-league',...Object.keys(FORMAT_RULES)];
 for(const value of formats){const option=document.createElement('option');option.value=value;option.textContent=value.replaceAll('-',' ');$('format').append(option);}
@@ -14,8 +15,10 @@ async function inspect(format,stats,width){
  if(stats==='on'&&panel){panel.open=true;await new Promise(r=>setTimeout(r,80));}
  const overflow=d.documentElement.scrollWidth>width+1;
  const bad=[...d.querySelectorAll('.myHoleStatsBody button,.trackMyStats,.statsFields textarea')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.left<-1||r.right>width+1);});
- const expected=stats==='on'&&$('connection').value!=='unlinked';const correctStats=expected?!!panel:!panel;
- return {format,stats,width,pass:!!body&&!overflow&&!bad.length&&correctStats,reason:!body?'No scorecard':overflow?'Page wider than screen':bad.length?'Stats control clipped':!correctStats?'Stats visibility mismatch':'Fits screen'};
+ const supported=supportsPersonalStats({format:format==='winter-league'?'4bbb-stableford':format});
+ const expected=supported&&stats==='on'&&$('connection').value!=='unlinked';const correctStats=expected?!!panel:!panel;
+ const correctToggle=supported||!d.querySelector('.trackMyStats');
+ return {format,stats,width,pass:!!body&&!overflow&&!bad.length&&correctStats&&correctToggle,reason:!body?'No scorecard':overflow?'Page wider than screen':bad.length?'Stats control clipped':!correctStats||!correctToggle?'Stats visibility mismatch':'Fits screen'};
 }
 $('run').onclick=async()=>{
  $('run').disabled=true;const rows=[];$('report').replaceChildren();

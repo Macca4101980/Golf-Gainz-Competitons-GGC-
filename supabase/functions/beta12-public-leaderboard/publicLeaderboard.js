@@ -189,7 +189,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
       if (!FORMAT_RULES[c.format]?.verified)
         throw Error("Public sharing is not available for this format yet");
       const rs = masked.cards
-        .filter((x) => x.compId === c.id)
+        .filter((x) => x.compId === c.id && (!c.dailyEntryPence || x.eclecticRounds?.length))
         .map((card) => scoreCard(card, comp, masked))
         .filter((r) => r.player);
       rs.sort((a,b)=>compareLeaderboardResults(a,b,c.format));

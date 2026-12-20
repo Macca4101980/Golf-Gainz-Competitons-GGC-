@@ -4,6 +4,9 @@
 export function mergeScorecardConflict({baseline,local,remote}){
  if(!baseline||!local||!remote)throw Error('GGC_SCORECARD_MISSING');
  const merged=structuredClone(remote),conflicts=[];
+ if(remote.eclecticStarts && (remote.eclecticDayId!==local.eclecticDayId ||
+     remote.eclecticRounds?.some(r=>r.scheduleId===local.eclecticDayId)))
+   return {merged,conflicts:['eclecticDayId']};
  const fields=new Set([...Object.keys(baseline),...Object.keys(local),...Object.keys(remote)]);
  for(const field of fields){
   if(field==='id')continue;

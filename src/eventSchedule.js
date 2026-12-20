@@ -1,3 +1,4 @@
+import {checkEntryDays} from './eclecticEntrySchedule.js';
 import {mergeRoundSchedules} from './scheduleMerge.js';
 import {groupStageKnockoutPreview,knockoutRoundLabel} from './matchplayTournament.js';
 import {validateRoundSchedule,fixtureScheduleKey} from './roundSchedule.js';
@@ -36,6 +37,7 @@ export function saveEventSchedule(state,recordId,rows,actorId,{expected,now=new 
  const validated=validateRoundSchedule(rows,{nonOverlapping:record.format==='eclectic'}),at=now.toISOString();
  let nextRecord={...record,updatedAt:at},edits=new Map();
  if(record.format==='eclectic'){
+  if(record.dailyEntryPence)checkEntryDays(validated,current,+now);
   nextRecord={...nextRecord,roundSchedule:validated,starts:validated[0].starts,ends:validated.at(-1).ends};
  }else if(record.teamEvent){
   const sessions=record.teamEvent.sessions.map(session=>({...session,...validated.find(r=>r.id===session.id)}));

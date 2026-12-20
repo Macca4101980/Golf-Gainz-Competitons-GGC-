@@ -1,3 +1,6 @@
+import {entryDay,checkEntryDays} from './eclecticEntrySchedule.js';
+import {paidEclectic,startPaidDay} from './eclecticMoney.js';
+import {EclecticAccounts,EclecticPots} from './EclecticMoney.jsx';
 import SyncConflictReview from './SyncConflictReview.jsx';
 import EclecticRoundResults from './EclecticRoundResults.jsx';
 import RoundScheduleFields from './RoundScheduleFields.jsx';
@@ -303,7 +306,19 @@ function retainSyncReview(error){
  setState(previous=>JSON.stringify(previous.syncBlockedRecords||[])===JSON.stringify(markers)?previous:{...previous,syncBlockedRecords:markers});
 }
 const recordContext={userId:auth?.user?.id,mayAdministerSociety:id=>{const group=(latestStateRef.current.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth?.user?.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth?.user?.id))}};
-useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized()){appFieldPersist=null;return}const token=auth.access_token;const persist=async (snapshot,scope)=>{const context={userId:auth.user.id,mayAdministerSociety:id=>{const group=(snapshot.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth.user.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth.user.id))}};try{return await scorecardRecordCoordinator.enqueue(toRecordSnapshot(snapshot,context))}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'explicit-save'});if(scope==='courses'&&courseChangesAcknowledged(scorecardRecordCoordinator,snapshot))return error.savedCount||0;throw error}};appFieldWritesReadyFor=token;appFieldPersist=persist;return()=>{if(appFieldPersist===persist)appFieldPersist=null}},[appRecordReady,auth?.access_token,auth?.user?.id,profileReady,me,scorecardRecordCoordinator]);
+useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized()){appFieldPersist=null;return}const token=auth.access_token;const persist=async (snapshot,scope)=>{const context={userId:auth.user.id,mayAdministerSociety:id=>{const group=(snapshot.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth.user.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth.user.id))}};try{
+ const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(snapshot,context));
+ if(scope?.paidCards){
+   const saved=scorecardRecordCoordinator.getBaseline().cards;
+   for(const card of scope.paidCards){
+     const accepted=saved.find(row=>row.id===card.id);
+     if(!accepted?.eclecticStarts?.includes(card.eclecticDayId) ||
+        accepted.eclecticRounds?.at(-1)?.submittedAt!==card.eclecticRounds?.at(-1)?.submittedAt)
+       throw Error('GGC_DAILY_UNCONFIRMED');
+   }
+ }
+ return count;
+}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'explicit-save'});if(scope==='courses'&&courseChangesAcknowledged(scorecardRecordCoordinator,snapshot))return error.savedCount||0;throw error}};appFieldWritesReadyFor=token;appFieldPersist=persist;return()=>{if(appFieldPersist===persist)appFieldPersist=null}},[appRecordReady,auth?.access_token,auth?.user?.id,profileReady,me,scorecardRecordCoordinator]);
 useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving field changes…');const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));setCloud(count?'Changes saved':'Cloud checked and synced')}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'automatic-save'});setCloud(error?.savedCount?'Some changes saved — others retained':'Save failed — changes retained');console.error('App record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state,appRecordReady,auth?.access_token,profileReady,me]);
 const pullRefreshBusy=useRef(false);
 const [pullRefreshing,setPullRefreshing]=useState(false);
@@ -649,7 +664,7 @@ return <div className="app">{pullRefreshing&&<div className="pullRefreshIndicato
  const standaloneSeries=series.filter(record=>!record.sourceLeagueId||!groupLeagues.some(league=>league.id===record.sourceLeagueId));
  if(!groupLeagues.length&&!series.length&&!teamEvents.length&&!clubSeries.length&&!standaloneResults.length)return null;
  return <section key={s.id}><SectionTitle a={s.name.toUpperCase()} b={`${groupLeagues.length} league${groupLeagues.length===1?'':'s'} · ${series.length} matchplay · ${teamEvents.length} team event${teamEvents.length===1?'':'s'}`}/>
-  {standaloneResults.map(c=><details className="wlSeasonTwirl" key={c.id}><summary><TileLabel icon={Trophy} title={c.name} subtitle={effectiveCompStatus(c).toUpperCase()}/></summary><EventRoundSchedule record={c} state={state} setState={setState} me={currentMe}/><Leaderboard c={c} state={state}/><EclecticRoundResults competition={c} state={state}/></details>)}
+  {standaloneResults.map(c=><details className="wlSeasonTwirl" key={c.id}><summary><TileLabel icon={Trophy} title={c.name} subtitle={effectiveCompStatus(c).toUpperCase()}/></summary><EventRoundSchedule record={c} state={state} setState={setState} me={currentMe}/><Leaderboard c={c} state={state}/>{paidEclectic(c)&&<EclecticAccounts c={c} state={state} me={currentMe} setState={setState}/>}<EclecticRoundResults competition={c} state={state}/></details>)}
   {clubSeries.map(record=><InterClubResults key={record.id} record={record} state={state} setState={setState} me={currentMe} isAdmin={adminGroupIds.has(s.id)} onManage={event=>{setEditMatchplay(event);setModal('manageteamevent')}} onPlayoff={(fixtureId,winnerId)=>{try{setState(previous=>decideInterClubPlayoff(previous,record.id,fixtureId,winnerId,currentMe.id))}catch(error){alert(error.message)}}}/>)}
   {teamEvents.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Trophy} title={record.name} subtitle="Team-event scoreboard"/><strong>›</strong></summary>{adminGroupIds.has(s.id)&&<button className="secondary" onClick={()=>{setEditMatchplay(record);setModal('manageteamevent')}}>MANAGE TEAM EVENT</button>}<EventRoundSchedule record={record} state={state} setState={setState} me={currentMe}/><TeamEventResults record={record} state={state} onOpenCompetition={competition=>{if(competition){setEditComp(competition);setModal('leaderboard')}}}/></details>)}
   {standaloneSeries.map((record,i)=><details className="wlSeasonTwirl matchplayTwirl" key={record.id} open={i===0}><summary><TileLabel icon={Flag} title={record.name} subtitle="Matchplay results"/><strong>›</strong></summary><MatchplayResults record={record} state={state} me={currentMe} setState={setState}/></details>)}
@@ -724,7 +739,7 @@ function CompCard({c,state,me,society,enter,edit,board,share=board}){
  const f=formats.find(x=>x[0]===c.format),course=competitionCourse(c,state).course,owningSociety=state.societies.find(x=>x.id===c.societyId)||society;
  const admin=!!me&&(owningSociety?.ownerId===me.id||(owningSociety?.admins||[]).includes(me.id));const canEdit=admin;const status=effectiveCompStatus(c),live=status==='live',invited=!!me&&(c.invites||[]).includes(me.id),showLeaderboard=c.showLiveLeaderboard!==false;
  const goLive=status==='scheduled'&&c.starts?new Date(c.starts):null,goLiveText=goLive&&!Number.isNaN(goLive.getTime())?`Goes live: ${goLive.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · ${goLive.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}`:'';
- return <div className="comp card ggcCompetitionDisplay"><div className={`pill ${status}`}>{status==='completed'?'COMPLETED':status==='cancelled'?'CANCELLED':status==='scheduled'?'SCHEDULED':status==='draft'?'DRAFT':'LIVE'}</div>{goLiveText&&<small className="goLiveAt">{goLiveText}</small>}<h3>{c.name}</h3><div className="compSociety"><Building2/> {owningSociety?.name||'No group'}</div><p>{f?.[1]} · {course?.name||'Course'} · {c.tee||''}</p>{f&&<FormatRulesPanel format={c.format} rule={FORMAT_RULES[c.format]} label={f[1]} allowance={c.handicapAllowance} competition={c} details/>}<div className="meta"><span><Users/> {c.entries?.length||0}</span><span><Wallet/> £{c.fee||0}</span><span><Flag/> {c.holesMode==='front9'?'Front 9':c.holesMode==='back9'?'Back 9':'18 holes'}</span><span>{c.days} day{c.days>1?'s':''}</span></div>{(live||(admin&&status==='completed'))&&<button className="primary" onClick={enter}>{live?(invited?'ACCEPT INVITE & ENTER':'ENTER / CONTINUE ROUND'):'SCORECARD ADMIN'} <ChevronRight/></button>}{(!live||showLeaderboard)&&<div className="leaderboardActions"><button className="secondary leaderboardBtn" onClick={board}><Trophy/> {live?'LIVE LEADERBOARD':'RESULTS'}</button><button className="leaderboardShareBtn shareIconBtn" onClick={share} aria-label="Share leaderboard" title="Share leaderboard"><Share2 aria-hidden="true"/></button></div>}{canEdit&&<button className="secondary editBtn" onClick={edit}><Settings/> MANAGE COMPETITION</button>}</div>
+ return <div className="comp card ggcCompetitionDisplay"><div className={`pill ${status}`}>{status==='completed'?'COMPLETED':status==='cancelled'?'CANCELLED':status==='scheduled'?'SCHEDULED':status==='draft'?'DRAFT':'LIVE'}</div>{goLiveText&&<small className="goLiveAt">{goLiveText}</small>}<h3>{c.name}</h3><div className="compSociety"><Building2/> {owningSociety?.name||'No group'}</div><p>{f?.[1]} · {course?.name||'Course'} · {c.tee||''}</p>{f&&<FormatRulesPanel format={c.format} rule={FORMAT_RULES[c.format]} label={f[1]} allowance={c.handicapAllowance} competition={c} details/>}<div className="meta"><span><Users/> {c.entries?.length||0}</span><span><Wallet/> £{c.fee||0}{paidEclectic(c)?' per start':''}</span><span><Flag/> {c.holesMode==='front9'?'Front 9':c.holesMode==='back9'?'Back 9':'18 holes'}</span><span>{c.days} day{c.days>1?'s':''}</span></div>{(live||(admin&&status==='completed'))&&<button className="primary" onClick={enter}>{live?(invited?'ACCEPT INVITE & ENTER':'ENTER / CONTINUE ROUND'):'SCORECARD ADMIN'} <ChevronRight/></button>}{(!live||showLeaderboard)&&<div className="leaderboardActions"><button className="secondary leaderboardBtn" onClick={board}><Trophy/> {live?'LIVE LEADERBOARD':'RESULTS'}</button><button className="leaderboardShareBtn shareIconBtn" onClick={share} aria-label="Share leaderboard" title="Share leaderboard"><Share2 aria-hidden="true"/></button></div>}{canEdit&&<button className="secondary editBtn" onClick={edit}><Settings/> MANAGE COMPETITION</button>}</div>
 }
 function PlayerModal({close=()=>{},add,embedded=false,defaultName=''}){const[n,setN]=useState(defaultName);const[h,setH]=useState('');return embedded?<div className="authcard"><div className="authbrand"><div className="wordmark">GOLF <em>GAIN</em><small>COMPS</small></div><p>Your sign-in is confirmed. Create your player profile.</p></div><label>Display name<input value={n} onChange={e=>setN(e.target.value)} placeholder="Your name"/></label><label>Handicap Index<input type="number" step="0.1" value={h} onChange={e=>setH(e.target.value)} placeholder="0.0"/></label><button className="primary" disabled={!n||h===''} onClick={()=>add({name:n.trim(),hi:+h})}><Save/>CREATE PLAYER</button></div>:<Modal close={close} title="Set up player"><label>Name<input value={n} onChange={e=>setN(e.target.value)} placeholder="Your name"/></label><label>Handicap Index<input type="number" step="0.1" value={h} onChange={e=>setH(e.target.value)} placeholder="0.0"/></label><button className="primary" disabled={!n||h===''} onClick={()=>add({name:n.trim(),hi:+h})}><Save/>SAVE & REMEMBER ME</button></Modal>}
 function CompModal({
@@ -793,6 +808,8 @@ function CompModal({
   const course = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.course || "" : singleCourse;
   const [singleTee, setTee] = useState(existing?.tee || preset?.tee || "");
   const tee = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.tee || "" : singleTee;
+  const [chargeStarts,setChargeStarts]=useState(paidEclectic(existing));
+  const dailyMoney=chargeStarts && format==='eclectic' && !batchMode;
   const [fee, setFee] = useState(existing?.fee ?? 0);
   const [days, setDays] = useState(existing?.days || 1);
   const [durationChoice, setDurationChoice] = useState(
@@ -887,6 +904,7 @@ function CompModal({
       setCourse(d.course ?? course);
       setTee(d.tee ?? tee);
       setBatchRoundCourses(d.batchRoundCourses ?? batchRoundCourses);
+      setChargeStarts(d.chargeStarts??false);
       setFee(d.fee ?? fee);
       setDurationChoice(d.durationChoice ?? durationChoice);
       setCustomDays(d.customDays ?? customDays);
@@ -917,7 +935,7 @@ function CompModal({
       maxScoreMode,
       maxScore,
       modifiedPoints,
-      eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
+      eclecticRounds,roundSchedule,explicitEnd,batchSchedule,chargeStarts,
       eclecticScoring,
       minimumDrivesPerPlayer,scrambleRanking,
       course,
@@ -946,7 +964,7 @@ function CompModal({
     maxScoreMode,
     maxScore,
     modifiedPoints,
-    eclecticRounds,roundSchedule,explicitEnd,batchSchedule,
+    eclecticRounds,roundSchedule,explicitEnd,batchSchedule,chargeStarts,
     eclecticScoring,
     minimumDrivesPerPlayer,scrambleRanking,
     course,
@@ -1059,7 +1077,7 @@ function CompModal({
       if (startMode === "draft") {
         status = "draft";
         starts = existing?.starts ? new Date(existing.starts) : new Date();
-      } else if (startMode === "scheduled") {
+      } else if (!dailyMoney && startMode === "scheduled") {
         const chosen = new Date(startAt);
         if (Number.isNaN(chosen.getTime()))
           return alert("Choose a valid start date and time.");
@@ -1081,6 +1099,13 @@ function CompModal({
       }
       validateWindow({starts:starts.toISOString(),ends:ends.toISOString()});
     }catch(error){return alert(error.message)}
+    if(dailyMoney){
+      if(!Number.isInteger(+eclecticRounds)||+eclecticRounds<2||+eclecticRounds>20)return alert("Choose 2–20 rounds.");
+      if(CLOUD&&!APP_FIELD_STORE_ENABLED)return alert("Daily fees require field sync.");
+      if(leagueId||holesMode!=='18'||!savedSchedule.length||savedSchedule.length>20)
+        return alert("Choose a standalone 18-hole Eclectic and set individual days and times for 2–20 rounds.");
+      try{checkEntryDays(savedSchedule,paidEclectic(existing)?existing.roundSchedule:[])}catch(e){return alert(e.message)}
+    }
     const inheritedOom = selectedLeague
       ? {
           enabled: true,
@@ -1143,6 +1168,9 @@ function CompModal({
       splitMode,
       payouts:isSwindle(selectedLeague)?{overall:0,front9:0,back9:0}:payouts,
       overallSplit,
+      ...(dailyMoney?{dailyEntryPence:300,fee:3,payoutMode:'thirds',splitMode:'winner',
+        days:savedSchedule.length,separateDailyPots:false,payouts:{overall:100/3,front9:100/3,back9:100/3},
+        overallSplit:{first:100,second:0,third:0}}:{}),
       starts: starts.toISOString(),
       ends: ends.toISOString(),
       entries: roster.entries,
@@ -1150,7 +1178,7 @@ function CompModal({
       pairs: roster.pairs,
       roundGroups:roster.roundGroups,
       pairingMode:roster.pairingMode,
-      twoClub:isSwindle(selectedLeague)?false:twoClub,
+      twoClub:dailyMoney||isSwindle(selectedLeague)?false:twoClub,
       twoFee: twoClub ? Math.max(0, +twoFee || 0) : 0,
       showLiveLeaderboard,
       matchplaySeriesId: liveExisting?.matchplaySeriesId || preset?.matchplaySeriesId || null,
@@ -1163,6 +1191,7 @@ function CompModal({
       status,
       updatedAt: new Date().toISOString(),
     };
+    if(!dailyMoney)delete comp.dailyEntryPence;
     const holeSetChanged = !!existing && existing.holesMode !== holesMode;
     const scoringChanged =
       !!existing &&
@@ -1182,6 +1211,11 @@ function CompModal({
         (format === "eclectic" &&
           (+existing.eclecticRounds !== +eclecticRounds ||
             existing.eclecticScoring !== eclecticScoring)));
+    if(compCards.length && (dailyMoney || paidEclectic(existing)) && (
+      !dailyMoney || !paidEclectic(existing) || scoringChanged || course!==existing.course || tee!==existing.tee ||
+      existing.roundSchedule.some((d,i)=>d.id!==savedSchedule[i]?.id || (Date.parse(d.starts)<=Date.now() &&
+        (d.starts!==savedSchedule[i].starts || d.ends!==savedSchedule[i].ends)))))
+      return alert('Keep the fee, scoring, course, tee and opened rounds unchanged once play starts.');
     if (
       scoringChanged &&
       hasScores &&
@@ -1619,7 +1653,12 @@ function CompModal({
       </label>
       {isSwindle(selectedLeague)&&(()=>{const r={...swindleRules(selectedLeague),...swindleFinancialRules(selectedLeague,existing||preset||{})};return <div className="card"><h3>ROLL-UP HANDICAPS & MONEY</h3><p>{r.allowance}% starting allowance. Entry £{(r.entryPence/100).toFixed(2)}; first visit £{(r.firstEntryPence/100).toFixed(2)}. Prizes: Overall {r.overallPercent}%, Front 9 {r.frontPercent}%, Back 9 {r.backPercent}%.</p><p>{r.prizeOverlap==='allow'?'Multiple prizes allowed.':'One prize per golfer.'} {r.cutBasis==='category-winners'?'Handicap cuts use result categories independently of cash prizes.':'Handicap cuts follow prize winners.'} Overall cut {r.winnerCut}; Front 9 {r.frontCut??r.nineCut}; Back 9 {r.backCut??r.nineCut}.</p><p>Configure the Roll-up’s options, attendance, playing groups and fees in Manage Competition.</p></div>})()}
       <div className="grid">
-        {!isSwindle(selectedLeague)&&<label>
+        {format==='eclectic'&&!batchMode&&!leagueId&&<label className="check" style={{gridColumn:'1 / -1'}}>
+          <input type="checkbox" checked={chargeStarts} onChange={e=>setChargeStarts(e.target.checked)}/>
+          £3 per golfer per day started
+        </label>}
+        {dailyMoney&&<p style={{gridColumn:'1 / -1'}}>Set individual days and times below. Each start adds £1 to each final prize — Front 9, Back 9 and Overall. One golfer can win all three. Skipped days are free. Unfinished starts still cost £3.</p>}
+        {!dailyMoney&&!isSwindle(selectedLeague)&&<label>
           £ per player
           <input
             type="number"
@@ -1629,7 +1668,7 @@ function CompModal({
             onChange={(e) => setFee(e.target.value)}
           />
         </label>}
-        <label>
+        {!dailyMoney&&<label>
           Duration
           <select
             value={durationChoice}
@@ -1641,9 +1680,9 @@ function CompModal({
             <option value="7">1 week</option>
             <option value="custom">Custom</option>
           </select>
-        </label>
+        </label>}
       </div>
-      {!isSwindle(selectedLeague)&&<div className="card">
+      {!dailyMoney&&!isSwindle(selectedLeague)&&<div className="card">
         <label className="check">
           <input
             type="checkbox"
@@ -1669,7 +1708,7 @@ function CompModal({
           </label>
         )}
       </div>}
-      {durationChoice === "custom" && (
+      {!dailyMoney&&durationChoice === "custom" && (
         <label>
           Custom duration (days)
           <input
@@ -1697,12 +1736,12 @@ function CompModal({
       </div>
       <h3>ROUND SCHEDULE</h3>
       {batchMode?<RoundScheduleFields rows={batchSchedule} onChange={setBatchSchedule}/>:format==='eclectic'?<>
-        {!roundSchedule.length?<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>defaultDay(i,startAt)))}>SET INDIVIDUAL DAYS & TIMES</button>:<>
-        <RoundScheduleFields rows={roundSchedule} onChange={setRoundSchedule}/>
-        {roundSchedule.length!==Math.max(2,+eclecticRounds||3)&&<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.max(2,+eclecticRounds||3)},(_,i)=>roundSchedule[i]||defaultDay(i,startAt)))}>UPDATE NUMBER OF DAYS</button>}
+        {!roundSchedule.length?<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.min(20,Math.max(2,+eclecticRounds||3))},(_,i)=>(dailyMoney?entryDay:defaultDay)(i,startAt)))}>SET INDIVIDUAL DAYS & TIMES</button>:<>
+        <RoundScheduleFields uk={dailyMoney} rows={roundSchedule} onChange={setRoundSchedule}/>
+        {roundSchedule.length!==Math.max(2,+eclecticRounds||3)&&<button type="button" className="secondary" onClick={()=>setRoundSchedule(Array.from({length:Math.min(20,Math.max(2,+eclecticRounds||3))},(_,i)=>roundSchedule[i]||(dailyMoney?entryDay:defaultDay)(i,startAt)))}>UPDATE NUMBER OF DAYS</button>}
         </>}
       </>:<label>Scoring closes<input type="datetime-local" value={explicitEnd?toLocalDateTime(explicitEnd):''} onChange={e=>setExplicitEnd(e.target.value)}/><small>Set an exact closing time, or leave blank to use the duration.</small></label>}
-      {existing&&!['draft','scheduled'].includes(effectiveCompStatus(existing))&&<label>Scoring opens<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>}
+      {!dailyMoney&&existing&&!['draft','scheduled'].includes(effectiveCompStatus(existing))&&<label>Scoring opens<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>}
       {(!existing ||
         ["draft", "scheduled"].includes(effectiveCompStatus(existing))) && (
         <>
@@ -1714,8 +1753,8 @@ function CompModal({
               onChange={(e) => setStartMode(e.target.value)}
             >
               <option value="draft">Save as Draft</option>
-              <option value="now">Start Now</option>
-              <option value="scheduled">Schedule</option>
+              {dailyMoney?<option value="now">Use daily schedule</option>:<option value="now">Start Now</option>}
+              {(!dailyMoney||startMode==='scheduled')&&<option value="scheduled">Schedule</option>}
             </select>
             <small>
               Drafts cannot be scored. Scheduled competitions go Live
@@ -1723,7 +1762,7 @@ function CompModal({
               ends.
             </small>
           </label>
-          {startMode === "scheduled" && (
+          {!dailyMoney && startMode === "scheduled" && (
             <label>
               Launch date & time
               <input
@@ -1735,7 +1774,7 @@ function CompModal({
           )}
         </>
       )}
-      {!isSwindle(selectedLeague)&&<>
+      {!dailyMoney&&!isSwindle(selectedLeague)&&<>
       <label className="check">
         <input
           type="checkbox"
@@ -2002,6 +2041,7 @@ function LifecycleControls({
   async function act(next, label) {
     if (!canManage) return;
     const deleting = next === "deleted";
+    if((deleting||next==='cancelled') && paidEclectic(c) && state.cards.some(card=>card.compId===c.id))return alert("Paid starts and submitted cards are protected.");
     const warning = deleting
       ? "Delete this competition permanently? Its scorecards, entries, leaderboard and money data will be removed. This cannot be undone."
       : next === "cancelled"
@@ -2009,7 +2049,7 @@ function LifecycleControls({
         : next === "completed"
           ? "End this competition and freeze normal scoring?"
           : next === "live"
-            ? "Make this competition Live now? Its duration will start now."
+            ? paidEclectic(c) ? "Activate the saved daily schedule?" : "Make this competition Live now? Its duration will start now."
             : "Change competition status?";
     if (!confirm(warning)) return;
     const now = new Date();
@@ -2060,7 +2100,7 @@ function LifecycleControls({
     }
     const duration = Math.max(1, +c.days || 1);
     const patch =
-      next === "live"
+      next === "live" && paidEclectic(c) ? {status:"scheduled",statusChangedAt:now.toISOString(),statusChangedBy:me?.id} : next === "live"
         ? {
             status: "live",
             starts: now.toISOString(),
@@ -2142,7 +2182,7 @@ function LifecycleControls({
         </>
       ) : (
         <>
-          {(status === "draft" ||
+          {!(paidEclectic(c)&&status!=="draft") && (status === "draft" ||
             status === "scheduled" ||
             (status === "completed" && admin)) && (
             <button
@@ -2155,7 +2195,7 @@ function LifecycleControls({
               }
             >
               <Flag />{" "}
-              {status === "completed" ? "REOPEN COMPETITION" : "GO LIVE NOW"}
+              {paidEclectic(c)?"ACTIVATE DAILY SCHEDULE":status === "completed" ? "REOPEN COMPETITION" : "GO LIVE NOW"}
             </button>
           )}
           {status !== "cancelled" && status !== "completed" && (
@@ -2286,13 +2326,13 @@ function winterLeagueCardHandicap(c,state,playerId){
 }
 function calcCard(card,c,state){const h=winterLeagueCardHandicap(c,state,card.playerId);return scoreCard(h?{...card,playingHandicap:h.playingHandicap}:card,c,state)}
 function money2(n){return `£${(Math.round((Number(n)||0)*100)/100).toFixed(2)}`}
-function overallPrize(c,place){if(effectiveCompStatus(c)!=='completed')return 0;const entrants=(c.entries||[]).length;const pot=entrants*(+c.fee||0);const overallPct=+(c.payouts?.overall??100);const split=c.overallSplit||{first:100,second:0,third:0};const pct=place===0?+split.first||0:place===1?+split.second||0:place===2?+split.third||0:0;return pot*overallPct/100*pct/100}
-function SidePotResults({c,state,pairRows=null}){if(effectiveCompStatus(c)!=='completed'||c.holesMode!=='18'||!(+c.payouts?.front9>0||+c.payouts?.back9>0))return null;const total=(c.entries||[]).length*(+c.fee||0);const lower=!!FORMAT_RULES[c.format]?.lowerWins;const side=(start,pct,label)=>{if(!(pct>0))return null;let rows=[];if(pairRows){rows=pairRows.map(r=>({name:r.ids.map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),v:(r.holes||[]).slice(start,start+9).filter(Boolean).reduce((a,h)=>a+(+h.value||0),0)}))}else{rows=(state.cards||[]).filter(x=>x.compId===c.id).map(card=>{const r=scoreCard(card,c,state);const hs=(r.holes||[]).slice(start,start+9);let v;if(c.format==='gross-stroke')v=hs.reduce((a,h)=>a+(+h.gross||0),0);else if(['stroke','max-score','eclectic'].includes(c.format))v=hs.reduce((a,h)=>a+(+h.net||0),0);else if(c.format==='par-bogey')v=hs.reduce((a,h)=>a+(+h.bogey||0),0);else if(c.format==='modified-stableford')v=hs.reduce((a,h)=>a+(+h.modifiedPoints||0),0);else if(c.format==='waltz')v=hs.reduce((a,h)=>a+(+h.waltzPoints||0),0);else v=hs.reduce((a,h)=>a+(+h.points||0),0);return{name:r.player?.name+(r.player?.guest?' (Guest)':''),v}}).filter(x=>x.name)}if(!rows.length)return null;rows.sort(lower?(a,b)=>a.v-b.v:(a,b)=>b.v-a.v);const best=rows[0].v,winners=rows.filter(x=>x.v===best),pot=total*pct/100,share=pot/winners.length;return <div className="leaderrow"><span><b>{label}</b><small>{winners.map(x=>x.name).join(' & ')}{winners.length>1?' · tied':''}</small></span><em>{money2(pot)}{winners.length>1&&<small> · {money2(share)} each</small>}</em></div>};return <div className="card"><h3>FRONT / BACK 9 PRIZES</h3>{side(0,+c.payouts?.front9||0,'Front 9')}{side(9,+c.payouts?.back9||0,'Back 9')}</div>}
+function overallPrize(c,place){if(paidEclectic(c))return 0;if(effectiveCompStatus(c)!=='completed')return 0;const entrants=(c.entries||[]).length;const pot=entrants*(+c.fee||0);const overallPct=+(c.payouts?.overall??100);const split=c.overallSplit||{first:100,second:0,third:0};const pct=place===0?+split.first||0:place===1?+split.second||0:place===2?+split.third||0:0;return pot*overallPct/100*pct/100}
+function SidePotResults({c,state,pairRows=null}){if(paidEclectic(c))return null;if(effectiveCompStatus(c)!=='completed'||c.holesMode!=='18'||!(+c.payouts?.front9>0||+c.payouts?.back9>0))return null;const total=(c.entries||[]).length*(+c.fee||0);const lower=!!FORMAT_RULES[c.format]?.lowerWins;const side=(start,pct,label)=>{if(!(pct>0))return null;let rows=[];if(pairRows){rows=pairRows.map(r=>({name:r.ids.map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),v:(r.holes||[]).slice(start,start+9).filter(Boolean).reduce((a,h)=>a+(+h.value||0),0)}))}else{rows=(state.cards||[]).filter(x=>x.compId===c.id).map(card=>{const r=scoreCard(card,c,state);const hs=(r.holes||[]).slice(start,start+9);let v;if(c.format==='gross-stroke')v=hs.reduce((a,h)=>a+(+h.gross||0),0);else if(['stroke','max-score','eclectic'].includes(c.format))v=hs.reduce((a,h)=>a+(+h.net||0),0);else if(c.format==='par-bogey')v=hs.reduce((a,h)=>a+(+h.bogey||0),0);else if(c.format==='modified-stableford')v=hs.reduce((a,h)=>a+(+h.modifiedPoints||0),0);else if(c.format==='waltz')v=hs.reduce((a,h)=>a+(+h.waltzPoints||0),0);else v=hs.reduce((a,h)=>a+(+h.points||0),0);return{name:r.player?.name+(r.player?.guest?' (Guest)':''),v}}).filter(x=>x.name)}if(!rows.length)return null;rows.sort(lower?(a,b)=>a.v-b.v:(a,b)=>b.v-a.v);const best=rows[0].v,winners=rows.filter(x=>x.v===best),pot=total*pct/100,share=pot/winners.length;return <div className="leaderrow"><span><b>{label}</b><small>{winners.map(x=>x.name).join(' & ')}{winners.length>1?' · tied':''}</small></span><em>{money2(pot)}{winners.length>1&&<small> · {money2(share)} each</small>}</em></div>};return <div className="card"><h3>FRONT / BACK 9 PRIZES</h3>{side(0,+c.payouts?.front9||0,'Front 9')}{side(9,+c.payouts?.back9||0,'Back 9')}</div>}
 function TwosResults({c,state}){if(effectiveCompStatus(c)!=='completed'||!c.twoClub)return null;const entrantIds=new Set(c.entries||[]);const holeIdx=c.holesMode==='front9'?[0,1,2,3,4,5,6,7,8]:c.holesMode==='back9'?[9,10,11,12,13,14,15,16,17]:Array.from({length:18},(_,i)=>i);const hits=[];(state.cards||[]).filter(card=>card.compId===c.id&&entrantIds.has(card.playerId)).forEach(card=>{const p=state.players.find(x=>x.id===card.playerId);holeIdx.forEach(i=>{if(+card.gross?.[i]===2)hits.push({player:p,hole:i+1})})});const pot=(c.entries||[]).length*(+c.twoFee||0);const share=hits.length?pot/hits.length:0;const by={};hits.forEach(h=>{if(!h.player)return;const k=h.player.id;by[k]??={player:h.player,holes:[]};by[k].holes.push(h.hole)});return <div className="card"><h3>2s CLUB · {money2(pot)} POT</h3>{hits.length?Object.values(by).map(x=><div className="leaderrow" key={x.player.id}><span><b>{x.player.name}{x.player.guest?' (Guest)':''}</b><small>Gross 2: hole{x.holes.length>1?'s':''} {x.holes.join(', ')}</small></span><em>{money2(share*x.holes.length)}</em></div>):<p className="muted">No gross 2s recorded — {money2(pot)} pot unclaimed.</p>}<small>{hits.length?`${hits.length} gross 2${hits.length===1?'':'s'} · ${money2(share)} per 2`:''}</small></div>}
 
 function historicalLeagueRows(c,state){if(!c?.historicalTeamScores)return[];const league=(state.leagues||[]).find(l=>l.id===c.leagueId);if(!league)return[];return (league.teams||[]).map(t=>({id:t.id,name:t.name,players:(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),points:Number(c.historicalTeamScores[t.id]??0)})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name)).map((r,i)=>({...r,position:i+1}))}
-function Leaderboard(props){return <div className="ggcCompetitionDisplay"><LeaderboardResults {...props}/><LeaderboardPayoutSummary c={props.c} state={props.state}/></div>}
-function LeaderboardResults({c,state,setState,auth,setCloud}){if(c.historicalSwindle)return <HistoricalSwindleWeek c={c} state={state}/>;const activeEmbargo=resultsEmbargoActive(c);const completedView=effectiveCompStatus(c)==='completed'?finaliseCompetitionState(c,state,{at:c.statusChangedAt||c.ends||new Date().toISOString()}):state;const displayState=maskEmbargoedCards(c,completedView);c=maskLeaderboardCompetition(c,embargoVisibleThrough(c));if(c.format==='foursomes-match'){const m=sharedBallMatchResult(c,displayState);if(!m)return <div className="leader card"><h3>FOURSOMES MATCH</h3><p className="muted">Two pairs must start shared-ball scorecards before the match can be shown.</p></div>;return <div className="leader card"><h3>FOURSOMES MATCH</h3>{m.teams.map((team,i)=><div className="leaderrow" key={team.id}><strong>{m.winner===i?'1':'—'}</strong><span><b>{team.name||pairDisplayName(pairForPlayers(c,team.playerIds)||{ids:team.playerIds},state)}</b><small>Team handicap {m.relativeHandicaps[i]}</small></span><em>{m.diff===0?'AS':(i===0?m.diff:-m.diff)>0?m.label:`${Math.abs(m.diff)} DOWN`}</em></div>)}<p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':'Match decided'):`${m.remaining} holes remaining`}</p></div>}if(c.format==='skins'){const s=skinsResult(c,displayState);return <div className="leader card"><h3>SKINS</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.complete} holes</small></span><em>{r.skins} skin{r.skins===1?'':'s'}</em></div>):<p>No completed holes yet.</p>}{s.carry>0&&<p className="muted">{s.carry} skin{s.carry===1?'':'s'} carried to the next hole.</p>}</div>}if(c.format==='nassau'){const n=nassauResult(c,displayState);if(!n)return <div className="leader card"><h3>NASSAU</h3><p>Exactly two golfers are needed.</p></div>;const names=n.rows.map(r=>r.player.name);return <div className="leader card"><h3>NASSAU</h3>{[['Front 9',n.front],['Back 9',n.back],['Overall',n.overall]].map(([label,r])=><div className="leaderrow" key={label}><strong>•</strong><span><b>{label}</b><small>{r.winner==null?'Halved':names[r.winner]}</small></span><em>{r.label}</em></div>)}</div>}if(c.format==='quota'){const rows=(displayState.cards||[]).filter(card=>card.compId===c.id).map(card=>quotaResult(card,c,displayState)).filter(r=>r.player).sort((a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>QUOTA</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.quotaPoints} points · quota {r.quota}</small></span><em>{r.rankValue>=0?'+':''}{r.rankValue}</em></div>):<p>No scores entered yet.</p>}</div>}if(c.format==='sixes'){const s=splitSixesResult(c,displayState);return <div className="leader card"><h3>SPLIT SIXES</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{s.played} holes</small></span><em>{r.points} pts</em></div>):<p>Exactly three golfers are needed.</p>}</div>}if(isGroupFormat(c.format)){const rows=groupLeaderboard(c,displayState),target=visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)});return <div className="leader card"><h3>{activeEmbargo?'PROVISIONAL TEAM LEADERBOARD':'TEAM LEADERBOARD'}</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.groupId}><strong>{i+1}</strong><span><b>{r.name}</b><small>{r.complete}/{target} holes</small></span><em>{r.lowerWins?`${r.rankValue} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.playerIds.length))} each)</small>}</em></div>):<p>No team scores entered yet.</p>}<SidePotResults c={c} state={state} pairRows={rows.map(r=>({...r,ids:r.playerIds,holes:r.holes.map(h=>h?{value:h.points??h.net}:null)}))}/><TwosResults c={c} state={state}/></div>}const liveLeague=(state.leagues||[]).find(l=>l.id===c.leagueId&&!l.seasonRules&&(l.teams||[]).length);if(liveLeague){const week=winterLeagueTable(liveLeague,displayState).weekly.find(w=>w.comp.id===c.id);const rows=week?.rows||[];const roster=liveLeague.teams||[];if(week?.resultsHidden){const at=c.resultsEmbargo?.provisionalAt;return <div className="leader card"><h3>RESULTS SCHEDULED</h3><p className="muted">Scorecards are being accepted, but provisional results will appear {at?new Date(at).toLocaleString():'later'}.</p></div>}const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));const names=t=>(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Unknown golfer').join(' & ');return <div className="leader card"><h3>{activeEmbargo?`PROVISIONAL WINTER LEAGUE — HOLES 1–${through}`:'LIVE WINTER LEAGUE TEAM LEADERBOARD'}</h3><p className="muted">Fixed Winter League teams · playing groups do not change partners</p>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.teamId}><strong>{i+1}</strong><span><b>{r.teamName}</b><small>{names(roster.find(t=>t.id===r.teamId)||{})} · {r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:through})} holes</small></span><em>{r.points} pts</em></div>):<p>No Winter League scores entered yet.</p>}</div>}const historical=historicalLeagueRows(c,state);if(historical.length)return <div className="leader card historicalBoard"><h3>FINAL LEADERBOARD</h3>{historical.map(r=><div className="leaderrow" key={r.id}><strong>{r.position}</strong><span><b>{r.name}</b><small>{r.players}</small></span><em>{r.points} pts</em></div>)}</div>;const pairFmt=isPairCompetition(c.format);if(pairFmt&&c.format!=='blind-pairs'){const prs=competitionPairs(c);if(['4bbb-match','fourball-match'].includes(c.format)){if(prs.length!==2)return <div className="leader card"><h3>LIVE LEADERBOARD</h3><p>Pairs Matchplay needs exactly two pairs. Set the pairings in Manage Competition.</p></div>;const m=fourballMatchResult(prs[0],prs[1],c,displayState);const names=pr=>pairDisplayName(pr,state);return <div className="leader card"><h3>4BBB MATCH</h3><div className="leaderrow"><strong>1</strong><span><b>{names(prs[0])}</b></span><em>{m.up>0?m.text:m.up===0?m.text:`${Math.abs(m.up)} DOWN`}</em></div><div className="leaderrow"><strong>2</strong><span><b>{names(prs[1])}</b></span><em>{m.up<0?m.text:m.up===0?m.text:`${m.up} DOWN`}</em></div><small>{m.played} holes compared</small>{effectiveCompStatus(c)==='completed'&&overallPrize(c,0)>0&&<p><b>Winning pair prize: {money2(overallPrize(c,0))}</b> · {money2(overallPrize(c,0)/2)} each</p>}<TwosResults c={c} state={state}/></div>}const prRows=prs.map(pr=>({...pairScore(pr,c,displayState),pair:pr}));const lower=FORMAT_RULES[c.format]?.lowerWins;prRows.sort(lower?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>LIVE PAIRS LEADERBOARD</h3>{prRows.length?prRows.map((r,i)=><div className="leaderrow" key={r.pair.id||i}><strong>{i+1}</strong><span><b>{pairDisplayName(r.pair,state)}</b><small>{r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)})} holes</small></span><em>{r.noReturn?'N/R':lower?`${r.net} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.ids.length))} each)</small>}</em></div>):<p>Set pairings in Manage Competition.</p>}<SidePotResults c={c} state={state} pairRows={prRows}/><TwosResults c={c} state={state}/></div>}let rows=displayState.cards.filter(x=>x.compId===c.id).map(x=>calcCard(x,c,displayState)).filter(x=>x.player);const rule=FORMAT_RULES[c.format]||FORMAT_RULES.stableford;rows.sort((a,b)=>compareLeaderboardResults(a,b,c.format));
+function Leaderboard(props){return <div className="ggcCompetitionDisplay"><LeaderboardResults {...props}/>{paidEclectic(props.c)?<EclecticPots c={props.c} state={props.state}/>:<LeaderboardPayoutSummary c={props.c} state={props.state}/>}</div>}
+function LeaderboardResults({c,state,setState,auth,setCloud}){if(c.historicalSwindle)return <HistoricalSwindleWeek c={c} state={state}/>;const activeEmbargo=resultsEmbargoActive(c);const completedView=effectiveCompStatus(c)==='completed'?finaliseCompetitionState(c,state,{at:c.statusChangedAt||c.ends||new Date().toISOString()}):state;const displayState=maskEmbargoedCards(c,completedView);c=maskLeaderboardCompetition(c,embargoVisibleThrough(c));if(c.format==='foursomes-match'){const m=sharedBallMatchResult(c,displayState);if(!m)return <div className="leader card"><h3>FOURSOMES MATCH</h3><p className="muted">Two pairs must start shared-ball scorecards before the match can be shown.</p></div>;return <div className="leader card"><h3>FOURSOMES MATCH</h3>{m.teams.map((team,i)=><div className="leaderrow" key={team.id}><strong>{m.winner===i?'1':'—'}</strong><span><b>{team.name||pairDisplayName(pairForPlayers(c,team.playerIds)||{ids:team.playerIds},state)}</b><small>Team handicap {m.relativeHandicaps[i]}</small></span><em>{m.diff===0?'AS':(i===0?m.diff:-m.diff)>0?m.label:`${Math.abs(m.diff)} DOWN`}</em></div>)}<p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':'Match decided'):`${m.remaining} holes remaining`}</p></div>}if(c.format==='skins'){const s=skinsResult(c,displayState);return <div className="leader card"><h3>SKINS</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.complete} holes</small></span><em>{r.skins} skin{r.skins===1?'':'s'}</em></div>):<p>No completed holes yet.</p>}{s.carry>0&&<p className="muted">{s.carry} skin{s.carry===1?'':'s'} carried to the next hole.</p>}</div>}if(c.format==='nassau'){const n=nassauResult(c,displayState);if(!n)return <div className="leader card"><h3>NASSAU</h3><p>Exactly two golfers are needed.</p></div>;const names=n.rows.map(r=>r.player.name);return <div className="leader card"><h3>NASSAU</h3>{[['Front 9',n.front],['Back 9',n.back],['Overall',n.overall]].map(([label,r])=><div className="leaderrow" key={label}><strong>•</strong><span><b>{label}</b><small>{r.winner==null?'Halved':names[r.winner]}</small></span><em>{r.label}</em></div>)}</div>}if(c.format==='quota'){const rows=(displayState.cards||[]).filter(card=>card.compId===c.id).map(card=>quotaResult(card,c,displayState)).filter(r=>r.player).sort((a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>QUOTA</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{r.quotaPoints} points · quota {r.quota}</small></span><em>{r.rankValue>=0?'+':''}{r.rankValue}</em></div>):<p>No scores entered yet.</p>}</div>}if(c.format==='sixes'){const s=splitSixesResult(c,displayState);return <div className="leader card"><h3>SPLIT SIXES</h3>{s.rows.length?s.rows.map((r,i)=><div className="leaderrow" key={r.player.id}><strong>{i+1}</strong><span><b>{r.player.name}</b><small>{s.played} holes</small></span><em>{r.points} pts</em></div>):<p>Exactly three golfers are needed.</p>}</div>}if(isGroupFormat(c.format)){const rows=groupLeaderboard(c,displayState),target=visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)});return <div className="leader card"><h3>{activeEmbargo?'PROVISIONAL TEAM LEADERBOARD':'TEAM LEADERBOARD'}</h3>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.groupId}><strong>{i+1}</strong><span><b>{r.name}</b><small>{r.complete}/{target} holes</small></span><em>{r.lowerWins?`${r.rankValue} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.playerIds.length))} each)</small>}</em></div>):<p>No team scores entered yet.</p>}<SidePotResults c={c} state={state} pairRows={rows.map(r=>({...r,ids:r.playerIds,holes:r.holes.map(h=>h?{value:h.points??h.net}:null)}))}/><TwosResults c={c} state={state}/></div>}const liveLeague=(state.leagues||[]).find(l=>l.id===c.leagueId&&!l.seasonRules&&(l.teams||[]).length);if(liveLeague){const week=winterLeagueTable(liveLeague,displayState).weekly.find(w=>w.comp.id===c.id);const rows=week?.rows||[];const roster=liveLeague.teams||[];if(week?.resultsHidden){const at=c.resultsEmbargo?.provisionalAt;return <div className="leader card"><h3>RESULTS SCHEDULED</h3><p className="muted">Scorecards are being accepted, but provisional results will appear {at?new Date(at).toLocaleString():'later'}.</p></div>}const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));const names=t=>(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Unknown golfer').join(' & ');return <div className="leader card"><h3>{activeEmbargo?`PROVISIONAL WINTER LEAGUE — HOLES 1–${through}`:'LIVE WINTER LEAGUE TEAM LEADERBOARD'}</h3><p className="muted">Fixed Winter League teams · playing groups do not change partners</p>{rows.length?rows.map((r,i)=><div className="leaderrow" key={r.teamId}><strong>{i+1}</strong><span><b>{r.teamName}</b><small>{names(roster.find(t=>t.id===r.teamId)||{})} · {r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:through})} holes</small></span><em>{r.points} pts</em></div>):<p>No Winter League scores entered yet.</p>}</div>}const historical=historicalLeagueRows(c,state);if(historical.length)return <div className="leader card historicalBoard"><h3>FINAL LEADERBOARD</h3>{historical.map(r=><div className="leaderrow" key={r.id}><strong>{r.position}</strong><span><b>{r.name}</b><small>{r.players}</small></span><em>{r.points} pts</em></div>)}</div>;const pairFmt=isPairCompetition(c.format);if(pairFmt&&c.format!=='blind-pairs'){const prs=competitionPairs(c);if(['4bbb-match','fourball-match'].includes(c.format)){if(prs.length!==2)return <div className="leader card"><h3>LIVE LEADERBOARD</h3><p>Pairs Matchplay needs exactly two pairs. Set the pairings in Manage Competition.</p></div>;const m=fourballMatchResult(prs[0],prs[1],c,displayState);const names=pr=>pairDisplayName(pr,state);return <div className="leader card"><h3>4BBB MATCH</h3><div className="leaderrow"><strong>1</strong><span><b>{names(prs[0])}</b></span><em>{m.up>0?m.text:m.up===0?m.text:`${Math.abs(m.up)} DOWN`}</em></div><div className="leaderrow"><strong>2</strong><span><b>{names(prs[1])}</b></span><em>{m.up<0?m.text:m.up===0?m.text:`${m.up} DOWN`}</em></div><small>{m.played} holes compared</small>{effectiveCompStatus(c)==='completed'&&overallPrize(c,0)>0&&<p><b>Winning pair prize: {money2(overallPrize(c,0))}</b> · {money2(overallPrize(c,0)/2)} each</p>}<TwosResults c={c} state={state}/></div>}const prRows=prs.map(pr=>({...pairScore(pr,c,displayState),pair:pr}));const lower=FORMAT_RULES[c.format]?.lowerWins;prRows.sort(lower?(a,b)=>a.rankValue-b.rankValue:(a,b)=>b.rankValue-a.rankValue);return <div className="leader card"><h3>LIVE PAIRS LEADERBOARD</h3>{prRows.length?prRows.map((r,i)=><div className="leaderrow" key={r.pair.id||i}><strong>{i+1}</strong><span><b>{pairDisplayName(r.pair,state)}</b><small>{r.complete}/{visibleHoleTarget(c,{embargoActive:activeEmbargo,visibleThrough:embargoVisibleThrough(c)})} holes</small></span><em>{r.noReturn?'N/R':lower?`${r.net} net`:`${r.points} pts`}{overallPrize(c,i)>0&&<small> · {money2(overallPrize(c,i))} prize ({money2(overallPrize(c,i)/Math.max(1,r.ids.length))} each)</small>}</em></div>):<p>Set pairings in Manage Competition.</p>}<SidePotResults c={c} state={state} pairRows={prRows}/><TwosResults c={c} state={state}/></div>}let rows=displayState.cards.filter(x=>x.compId===c.id&&(!paidEclectic(c)||x.eclecticRounds?.length)).map(x=>calcCard(x,c,displayState)).filter(x=>x.player);const rule=FORMAT_RULES[c.format]||FORMAT_RULES.stableford;rows.sort((a,b)=>compareLeaderboardResults(a,b,c.format));
  if(c.format==='matchplay'){const m=matchPlayResult(c,displayState);if(!m)return <div className="leader card"><h3>SINGLES MATCH PLAY</h3><p className="muted">Exactly two golfers must enter scores before the match result can be shown.</p></div>;const a=m.rows[0].player,b=m.rows[1].player;return <div className="leader card"><h3>SINGLES MATCH PLAY</h3><div className="leaderrow"><strong>{m.diff>0?'1':'—'}</strong><span><b>{a.name}</b><small>PH {m.rows[0].playingHandicap} · plays off {m.relativeHandicaps[0]}</small></span><em>{m.diff>0?m.label:m.diff===0?'AS':''}</em></div><div className="leaderrow"><strong>{m.diff<0?'1':'—'}</strong><span><b>{b.name}</b><small>PH {m.rows[1].playingHandicap} · receives {m.relativeHandicaps[1]}</small></span><em>{m.diff<0?m.label:m.diff===0?'AS':''}</em></div><p className="muted">{m.played} holes compared · {m.complete?(m.diff===0?'Match halved':`${m.winner===0?a.name:b.name} wins ${m.label}`):`${m.remaining} holes remaining`}</p></div>}
  if(c.format==='blind-pairs'){
   const targetHoles=c.holesMode==='18'||!c.holesMode?18:9;const complete=rows.length>=2&&rows.every(r=>r.complete===targetHoles);const draw=c.blindDraw||null;
@@ -2336,6 +2376,17 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   const admin =
     !!me &&
     (society?.ownerId === me.id || (society?.admins || []).includes(me.id));
+  const paid=paidEclectic(c);
+  const [savingDay,setSavingDay]=useState(false);
+  const [,tick]=useState(0);
+  useEffect(()=>{
+    if(!paid)return;
+    const timer=setInterval(()=>tick(n=>n+1),1000);
+    return ()=>clearInterval(timer);
+  },[paid]);
+  const dayId=paid?activeEclecticDay(c)?.id:null;
+  const started=id=>state.cards.some(card=>card.compId===c.id && card.playerId===id && card.eclecticStarts?.includes(dayId));
+  const counted=id=>state.cards.some(card=>card.compId===c.id && card.playerId===id && card.eclecticRounds?.some(r=>r.scheduleId===dayId));
   const ownSavedGroup = (c.roundGroups || []).find((g) =>
     (g.playerIds || []).includes(me.id),
   );
@@ -2360,13 +2411,28 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     }
   })();
   const [groupIds, setGroupIds] = useState(
-    ownSavedGroup?.playerIds?.length
+    paid&&!started(me.id) ? [me.id] : ownSavedGroup?.playerIds?.length
       ? ownSavedGroup.playerIds.map(resolvePlayerId)
       : savedDraft?.length
         ? savedDraft.map(resolvePlayerId)
         : defaultIds,
   );
-  const [setup, setSetup] = useState(!ownSavedGroup?.startedAt);
+  const [setup, setSetup] = useState(!ownSavedGroup?.startedAt || (paid&&!started(me.id)));
+  useEffect(()=>{if(paid&&dayId&&!started(me.id)&&!admin){setGroupIds([me.id]);setSetup(true)}},[dayId]);
+  async function confirmPaidSave(next,ids){
+    if(!CLOUD)return true;
+    if(!APP_FIELD_STORE_ENABLED||!navigator.onLine||!auth?.access_token){
+      alert('Connect to GGC before starting or submitting a paid round.');return false;
+    }
+    setSavingDay(true);
+    try{
+      await saveCloud(next,setCloud,auth.access_token,{paidCards:next.cards.filter(card=>card.compId===c.id&&ids.includes(card.playerId))});
+      return true;
+    }catch{
+      alert('Save unconfirmed. Reload and check My Money and the scorecard for each golfer before retrying. Reopening the same day costs nothing.');
+      return false;
+    }finally{setSavingDay(false)}
+  }
   const [roundManager, setRoundManager] = useState(admin);
   const [showBoard, setShowBoard] = useState(false);
   useEffect(() => {
@@ -2471,6 +2537,12 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     const ids = [
       ...new Set(groupIds.filter(Boolean).map(resolvePlayerId)),
     ];
+    if(paid){
+      if(savingDay||!dayId||dayId!==activeEclecticDay(c)?.id)return;
+      if(ids.some(counted))return alert('Remove golfers who already submitted today.');
+      const newStarts=ids.filter(id=>!started(id));
+      if(newStarts.length&&!confirm('Record £3 each for '+newStarts.map(id=>state.players.find(p=>p.id===id)?.name).join(', ')+'? The fee stays due even if the round is unfinished.'))return;
+    }
     const existingGroup = (
       state.comps.find((x) => x.id === c.id)?.roundGroups || []
     ).find((g) => g.id === savedGroup?.id);
@@ -2479,7 +2551,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       (state.cards || []).some(
         (card) =>
           card.compId === c.id &&
-          (existingGroup.playerIds || []).includes(card.playerId) &&
+          (existingGroup.playerIds || []).includes(card.playerId) && (!paid||card.eclecticDayId===dayId) &&
           (card.gross || []).some(
             (v) => v !== "" && v !== null && v !== undefined,
           ),
@@ -2539,6 +2611,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         });
       }
     }
+    if(paid){
+      if(dayId!==activeEclecticDay(c)?.id)return alert('This round has closed.');
+      for(const id of ids){
+        const index=cards.findIndex(card=>card.compId===c.id && card.playerId===id);
+        cards[index]=startPaidDay(cards[index],c);
+      }
+    }
     let pairs = c.pairs || [];
     if (admin && pairFormat && !fixedLeagueTeams && !rosterPolicy.readOnly && c.pairingMode!=="preset" && ids.length >= 2) {
       const selected = new Set(ids);
@@ -2582,16 +2661,17 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
           editedById: me.id,
           editedByName: me.name,
           at: now,
-          after: { playerIds: ids },
+          after: { playerIds: ids,...(paid?{dayId,charged:ids.filter(id=>!started(id)),entryPence:300}:{}) },
         },
       ],
     };
+    if(paid&&!await confirmPaidSave(next,ids))return;
     setState(next);
     setGroupIds(ids);
     sessionStorage.removeItem(groupDraftKey);
     setSetup(false);
     if (CLOUD && auth?.access_token) {
-      await saveCloud(next, setCloud, auth.access_token);
+      if(!paid)await saveCloud(next, setCloud, auth.access_token);
       if (isNewRound)
         try {
           await publishRoundStarted(supabase, {
@@ -2632,7 +2712,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     if (!admin) return;
     setSelectedGroupId(row.synthetic ? "__orphan__" : row.id);
     setGroupIds([...(row.playerIds || [])]);
-    setSetup(!row.startedAt);
+    setSetup(!row.startedAt || (paid && row.playerIds.some(id=>!started(id))));
     setRoundManager(false);
   }
   function newAdminRound() {
@@ -2644,6 +2724,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     setRoundManager(false);
   }
   async function deleteAdminRound(row) {
+    if(paid)return alert("Paid starts and submitted scores are protected.");
     if (!admin) return;
     const names = (row.playerIds || [])
       .map(
@@ -2713,6 +2794,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     } else back();
   }
   function changeScore(id, i, fn) {
+    if(paid && (!started(id)||counted(id)||dayId!==activeEclecticDay(c)?.id||savingDay))return;
     if (effectiveCompStatus(c) !== "live" && !admin) return;
     if(scoringWindowError(c)&&(!admin||c.roundSchedule?.length))return;
     const now = new Date().toISOString();
@@ -2758,21 +2840,33 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   async function submitGroup() {
     const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const now = new Date().toISOString();
-    const ids = groupIds.filter(Boolean);
+    let ids = groupIds.filter(Boolean).filter(id=>!paid||(started(id)&&!counted(id)));
+    if(paid&&(!ids.length||savingDay||dayId!==activeEclecticDay(c)?.id))return;
     if (c.format === "eclectic") {
+      if(paid){
+        const complete=ids.filter(id=>eclecticRoundComplete(cardFor(id),holeIdx));
+        if(complete.length && complete.length!==ids.length){
+          if(!confirm("Submit only the completed cards? The other golfers can finish before closing. Their entry fees still count."))return;
+          ids=complete;
+        }
+      }
       const cards = ids.map((id) => cardFor(id)).filter(Boolean);
       const finished = cards.filter((card) => !eclecticRoundsRemaining(card, c)||c.roundSchedule?.length&&(card.eclecticRounds||[]).some(r=>r.scheduleId===activeEclecticDay(c)?.id));
       if (finished.length) return alert(`${finished.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "This golfer").join(", ")} has already completed every Eclectic round.`);
       const incomplete = cards.filter((card) => !eclecticRoundComplete(card, holeIdx));
       if (incomplete.length) return alert(`Complete every selected hole for ${incomplete.map((card) => state.players.find((p) => p.id === card.playerId)?.name || "this golfer").join(", ")} before submitting this Eclectic round. Use N/R for a hole without a returned score.`);
-      const submittedRounds = Object.fromEntries(cards.map((card) => [card.playerId, eclecticRoundNumber(card)]));
+      const submittedRounds = Object.fromEntries(cards.map((card) => [card.playerId, paid?c.roundSchedule.findIndex(d=>d.id===dayId)+1:eclecticRoundNumber(card)]));
       const next = {
         ...state,
         cards: state.cards.map((card) => card.compId === c.id && ids.includes(card.playerId) ? submitEclecticRound(card, c, holeIdx, {submittedAt: now, submittedBy: me.id}) : card),
         audit: [...(state.audit || []), {id: uid(), societyId: c.societyId, compId: c.id, action: "SUBMIT ECLECTIC ROUND", editedById: me.id, editedByName: me.name, at: now, after: {playerIds: ids, rounds: submittedRounds}}],
       };
-      setState(next);
-      if (CLOUD && auth?.access_token) await saveCloud(next, setCloud, auth.access_token);
+      if(paid&&!await confirmPaidSave(next,ids))return;
+      if(paid&&CLOUD){
+        const accepted=new Map(next.cards.filter(card=>card.compId===c.id && ids.includes(card.playerId)).map(card=>[card.id,card]));
+        setState(prev=>({...prev,cards:prev.cards.map(card=>accepted.get(card.id)||card),audit:[...(prev.audit||[]),next.audit.at(-1)]}));
+      }else setState(next);
+      if (!paid && CLOUD && auth?.access_token) await saveCloud(next, setCloud, auth.access_token);
       const remaining = Math.max(0, ...next.cards.filter((card) => card.compId === c.id && ids.includes(card.playerId)).map((card) => eclecticRoundsRemaining(card, c)));
       alert(remaining ? `Eclectic round submitted. ${remaining} round${remaining === 1 ? "" : "s"} remaining.` : "Final Eclectic round submitted. The completed best-hole card is now on the leaderboard.");
       if (admin) {setRoundManager(true);setSelectedGroupId("");setSetup(false);} else back();
@@ -2830,6 +2924,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   const currentComp = state.comps.find((x) => x.id === c.id) || c;
   const activePairs = currentComp.pairs || [];
+  if(paid&&(scoringWindowError(c)||savingDay))return <div className="app"><main><p>{savingDay?'Saving round…':scoringWindowError(c)}</p>{!savingDay&&<button onClick={back}>Back</button>}</main></div>;
   if (roundManager && admin)
     return (
       <div className="app score adminRoundManager">
@@ -2919,6 +3014,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         <main>
           <div className="card">
             <h3>WHO ARE YOU SCORING FOR?</h3>
+            {paid&&<p>{activeEclecticDay(c)?.name} · £3 per golfer starting today. Select only today’s players. Reopening is free.</p>}
             <p className="muted">
               Choose 1–4 golfers. Anyone in this group can later open the same
               live round and score for the group.
@@ -2980,9 +3076,10 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         </main>
       </div>
     );
-  const players = groupIds
+  const players = groupIds.filter(id=>!paid||(started(id)&&!counted(id)))
     .map((id) => state.players.find((p) => p.id === id))
     .filter(Boolean);
+  if(paid && !players.length)return <div className="app"><main><p>{activeEclecticDay(c)?.name} · {counted(me.id)||groupIds.every(counted)?'Round submitted':'Start today’s round to play'}</p><button onClick={back}>Back</button></main></div>;
   const cols = players.length;
   const bands = teamBandLayout(cols);
   const liveMatch =
@@ -3218,7 +3315,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
               const scored = (state.cards || []).some(
                 (card) =>
                   card.compId === c.id &&
-                  groupIds.includes(card.playerId) &&
+                  groupIds.includes(card.playerId) && (!paid||card.eclecticDayId===dayId) &&
                   (card.gross || []).some(
                     (v) => v !== "" && v !== null && v !== undefined,
                   ),
@@ -3241,7 +3338,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                 )
               )
                 return;
-              const ids = [...groupIds];
+              const ids = groupIds.filter(id=>!paid||(started(id)&&!counted(id)));
               const gid = savedGroup?.id;
               const now = new Date().toISOString();
               if (c.format === "eclectic") {

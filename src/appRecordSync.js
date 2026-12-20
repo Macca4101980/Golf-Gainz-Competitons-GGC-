@@ -1,3 +1,4 @@
+import {activeEclecticDay} from './roundSchedule.js';
 import {APP_RECORD_KINDS,toRecordSnapshot,mergeRecordSnapshotIntoAppState} from './recordModel.js';
 import {createRecordStore} from './recordStore.js';
 import {createRecordSaveCoordinator} from './recordSaveCoordinator.js';
@@ -21,8 +22,16 @@ function retainNewerLocalScoreEdits(snapshot,local,store){
  const remoteCardIds=new Set((snapshot.cards||[]).map(card=>String(card.id)));
  // A loaded version without an active row is an authoritative tombstone,
  // not an offline card awaiting its first upload.
- const recoverableCards=(local?.cards||[]).filter(card=>
-  remoteCardIds.has(String(card.id))||!store.hasBaseline('cards',String(card.id)));
+ const paid=new Map((snapshot.comps||[]).filter(c=>c.dailyEntryPence).map(c=>[c.id,c]));
+ const recoverableCards=(local?.cards||[]).filter(card=>{
+  if(paid.has(card.compId)){
+   const saved=snapshot.cards.find(row=>row.id===card.id);
+   // Only the server can acknowledge new entry charges and completed rounds.
+   if(!saved||activeEclecticDay(paid.get(card.compId))?.id!==card.eclecticDayId||
+      !same(saved.eclecticStarts,card.eclecticStarts)||!same(saved.eclecticRounds,card.eclecticRounds))return false;
+  }
+  return remoteCardIds.has(String(card.id))||!store.hasBaseline('cards',String(card.id));
+ });
  const heldCardIds=new Set((local?.syncBlockedRecords||[]).filter(record=>record.kind==='cards').map(record=>String(record.id)));
  next.cards=retainNewerLocalRows(snapshot.cards,recoverableCards,heldCardIds);
  const localComps=new Map((local?.comps||[]).map(comp=>[String(comp.id),comp]));

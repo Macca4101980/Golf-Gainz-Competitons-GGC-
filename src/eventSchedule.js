@@ -1,3 +1,4 @@
+import {mergeRoundSchedules} from './scheduleMerge.js';
 import {groupStageKnockoutPreview,knockoutRoundLabel} from './matchplayTournament.js';
 import {validateRoundSchedule,fixtureScheduleKey} from './roundSchedule.js';
 
@@ -26,7 +27,11 @@ export function saveEventSchedule(state,recordId,rows,actorId,{expected,now=new 
  const group=state.societies.find(s=>s.id===record.societyId);
  if(!actorId||!(group?.ownerId===actorId||group?.admins?.includes(actorId)))throw Error('Only group organisers can edit the schedule.');
  const current=eventScheduleRows(record,state);
- if(expected&&JSON.stringify(current)!==JSON.stringify(expected))throw Error('The schedule changed in another session. Reopen it before editing.');
+ if(expected&&JSON.stringify(current)!==JSON.stringify(expected)){
+  const result=mergeRoundSchedules(expected,rows,current,{eclectic:record.format==='eclectic'});
+  if(result.conflicts.length)throw Error('The schedule changed in another session. Reopen it before editing.');
+  rows=result.merged;
+ }
  if(rows.length!==current.length||rows.some((r,i)=>r.id!==current[i].id))throw Error('Keep the existing round IDs and order.');
  const validated=validateRoundSchedule(rows,{nonOverlapping:record.format==='eclectic'}),at=now.toISOString();
  let nextRecord={...record,updatedAt:at},edits=new Map();

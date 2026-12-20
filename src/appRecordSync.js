@@ -29,6 +29,7 @@ function retainNewerLocalScoreEdits(snapshot,local,store){
  next.comps=(snapshot.comps||[]).map(comp=>{
   const pending=localComps.get(String(comp.id));
   if(!pending)return comp;
+  if((local?.syncBlockedRecords||[]).some(r=>r.kind==='comps'&&String(r.id)===String(comp.id)))return structuredClone(pending);
   const roundGroups=retainNewerLocalRows(comp.roundGroups,pending.roundGroups);
   return {...comp,roundGroups};
  });

@@ -1,3 +1,4 @@
+import {mergeRoundSchedules} from './scheduleMerge.js';
 /** Per-field, version-aware reconciliation for live GGC editing.
  * Local dirty fields win over incoming cloud refreshes until acknowledged.
  * Unrelated remote fields are merged; concurrent edits to the same field conflict.
@@ -16,6 +17,10 @@ export function reconcileRecord({baseline={},local={},remote={},dirtyFields=[]})
  const merged=structuredClone(remote);
  const conflicts=[];
  for(const field of dirty){
+  if(field==='roundSchedule'&&Array.isArray(baseline[field])&&Array.isArray(local[field])&&Array.isArray(remote[field])){
+   const result=mergeRoundSchedules(baseline[field],local[field],remote[field],{eclectic:local.format==='eclectic'});
+   conflicts.push(...result.conflicts);if(result.merged)merged[field]=result.merged;continue;
+  }
   const remoteChanged=!recordsEqual(remote?.[field],baseline?.[field]);
   const localChanged=!recordsEqual(local?.[field],baseline?.[field]);
   if(remoteChanged&&localChanged&&!recordsEqual(remote?.[field],local?.[field]))conflicts.push(field);

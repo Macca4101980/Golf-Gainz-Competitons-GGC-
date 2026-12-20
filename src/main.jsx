@@ -1,4 +1,6 @@
 import {entryDay,checkEntryDays} from './eclecticEntrySchedule.js';
+import {buildEclecticScorecard} from './eclecticScorecard.js';
+import {EclecticBest,EclecticTotalRows} from './EclecticScorecard.jsx';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
 import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
@@ -3123,6 +3125,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     .filter(Boolean);
   if(paid && !players.length)return <div className="app"><main><p>{activeEclecticDay(c)?.name} · {counted(me.id)||groupIds.every(counted)?'Round submitted':'Start today’s round to play'}</p><button onClick={back}>Back</button></main></div>;
   const cols = players.length;
+  const eclecticPreviews = c.format === 'eclectic' ? Object.fromEntries(players.map(player =>
+    [player.id, buildEclecticScorecard(cardFor(player.id), c, hs, hcap(player.id).ph)])) : null;
   const bands = teamBandLayout(cols);
   const liveMatch =
     ["4bbb-match", "fourball-match"].includes(c.format) &&
@@ -3178,7 +3182,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
           <div className="card eclecticRoundBanner">
             <b>ECLECTIC SERIES</b>
             <span>{activeEclecticDay(c)?.name} {players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=activeEclecticDay(c)?c.roundSchedule.findIndex(d=>d.id===activeEclecticDay(c).id)+1:Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
-            <small>Enter this round normally. When submitted, GGC preserves it and updates the best score achieved on every hole.</small>
+            <small>Best shows the round and gross(net) score for each hole. Overall is a live preview including this round. Submit to update the leaderboard.</small>
           </div>
         )}
         <div className="groupCardWrap">
@@ -3308,6 +3312,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                           </>
                         )}
                       </div>
+                      {eclecticPreviews && <EclecticBest score={eclecticPreviews[p.id].best[i]}/>}
                       <div className="scoreButtons">
                         <button
                           onClick={() =>
@@ -3333,7 +3338,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                 }),
               ];
             })}
-            <IndividualTotalRows totals={roundTotals} />
+            {eclecticPreviews ? <EclecticTotalRows players={players} previews={eclecticPreviews}/> : <IndividualTotalRows totals={roundTotals} />}
           </div>
         </div>
         {!(state.leagues||[]).some(l=>l.id===c.leagueId&&isSwindle(l)) && c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}
@@ -4465,3 +4470,4 @@ function readAuth(){try{return JSON.parse(localStorage.getItem('ggc-auth'))}catc
 async function loadCloud(token){const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state?id=eq.main&select=payload`,{headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`}});if(!r.ok)throw Error(await r.text());const a=await r.json();return a[0]?.payload}async function saveCloud(s,set,token,scope){if(APP_FIELD_STORE_ENABLED){if(appFieldWritesReadyFor!==token||!appFieldPersist){set('Record sync not ready — changes retained');throw Error('GGC_RECORD_SYNC_NOT_READY')}set('Saving field changes…');try{const count=await appFieldPersist(s,scope);set(count?'Changes saved':'Cloud checked and synced');return count}catch(error){set(error?.savedCount?'Some changes saved — others retained':'Save failed — changes retained');throw error}}set('Saving…');try{const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state`,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'main',payload:s,updated_at:new Date().toISOString()})});if(!r.ok)throw Error(await r.text());set('Cloud saved')}catch(error){set('Cloud save failed');throw error}}
 function Root(){const[publicToken,setPublicToken]=useState(()=>shareTokenFromHash(location.hash));useEffect(()=>{const update=()=>setPublicToken(shareTokenFromHash(location.hash));window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[]);return publicToken!==null?<PublicLeaderboard url={SUPA_URL} apiKey={SUPA_KEY} token={publicToken}/>:<App/>}
 createRoot(document.getElementById('root')).render(<Root/>);
+

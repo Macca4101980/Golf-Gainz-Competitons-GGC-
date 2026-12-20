@@ -21,5 +21,8 @@
     "react-dom": "latest",
     "tesseract.js": "7.0.0",
     "vite": "latest"
+  },
+  "devDependencies": {
+    "jose": "6.3.1"
   }
 }

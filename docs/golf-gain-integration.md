@@ -1,7 +1,8 @@
 # Golf Gain integration: GGC-side foundation
 
-Status: test site only. No Golf Gain API is called and no stats are exported.
-Real linking, identity verification and export are pending Dan's API contract.
+Status: test site only. A read-only export Edge Function is implemented, with
+exports disabled by default. No Golf Gain API is called and no stats are
+currently exported. Real linking and partner identity configuration are pending.
 
 ## Existing GGC interfaces
 
@@ -50,15 +51,56 @@ Linked simulation choices. Its mock link never provisions a real account link.
    Golf Gain account; email alone is not proof of account ownership.
 2. The approved linking/consent flow, callback URLs for live and isolated test,
    request expiry, replay protection and unlink/revocation notifications.
-3. Partner authentication and the read-only round export contract, including
-   schema/versioning, retrieval or delivery semantics, retries and units.
+3. Confirm the partner JWT issuer, public JWKS URL and audience against the
+   proposed export contract in `golf-gain-stats-openapi.json`. Dan's backend
+   signs short-lived tokens for the authenticated Golf Gain subject; GGC uses
+   jose to verify them against the configured issuer/audience/public keys.
 
 Use an established account-linking protocol/library. GGC must bind consent to
 both verified subjects and the agreed scope before a trusted GGC adapter writes
 an active link. Never expose a Supabase service key to Golf Gain or a browser;
 partner calls must pass through a dedicated authenticated GGC integration API.
 
-## Export boundary to implement after agreement
+## Implemented read-only export (disabled pending agreement)
+
+`GET /functions/v1/ggc-golf-gain-stats` lists the caller's eligible opted-in
+rounds; `competition_id` plus `round_key` selects a round detail. No caller-
+supplied GGC user ID or email is accepted. Pagination is bounded; use
+`next_offset`, including after an empty filtered page. Reconcile full listings
+on refresh rather than assuming a stable increment-only stream.
+
+The function's own JWT authentication replaces Supabase gateway authentication
+for this external issuer: deploy **this function only** with `verify_jwt=false`.
+It remains closed unless `GGC_GOLF_GAIN_EXPORT_ENABLED=true` and all three
+`GOLF_GAIN_JWT_ISSUER`, `GOLF_GAIN_JWKS_URL`, `GOLF_GAIN_JWT_AUDIENCE` settings
+are configured. JWTs must have `typ=at+jwt`, `sub`, `iat`, `exp`, and the scope
+`round_stats:read`; ES256/RS256 and a maximum five-minute lifetime are supported.
+GGC database credentials never leave the Edge Function. Do not turn on exports
+or provision real links until the verified linking/consent flow is connected.
+
+The export rechecks the active link before responding, checks canonical player
+ownership, and returns only whitelisted round, score and stat fields. It omits
+stats for all shared-shot/matchplay formats. Provisional score and stat values
+are masked using the same visibility rule as GGC, including malformed embargo
+settings. Eclectic exports select the actual requested round, never the
+best-hole aggregate. Missing, N/R and withheld scores have separate statuses.
+No raw records, peer data or contact details are returned. Notes are untrusted
+user text. The API has no write operation, public CORS grant or response cache.
+
+Tests cover auth/consent/ownership, revoke during a read, per-round opt-out,
+format exclusions, pagination, visibility, missing/zero/N/R, Eclectic round
+selection and nine-hole numbering. The helper packaging check prevents the
+Edge Function's format/course/embargo rules drifting from the app:
+
+```sh
+node scripts/package-golf-gain-stats.mjs
+node --test test/golfGainStatsApi.test.js
+```
+
+Production rollout still needs the partner configuration, verified linking,
+cross-app tests with Dan, and an agreed per-user polling/rate-limit policy.
+The isolated endpoint is not a mock success service and returns HTTP 503 while
+disabled. This change requires no database migration or write permission.
 
 Exports must require the active link and consent on every request. **Test mode
 must never authorize external export.** Unlinking must prevent subsequent

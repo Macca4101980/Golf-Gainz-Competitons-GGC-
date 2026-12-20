@@ -8,7 +8,8 @@ export function useMyHoleStats({client,userId,playerId,competition,card}){
  const store=useMemo(()=>createHoleStatsStore({client,userId,playerId,competitionId:competition.id,roundKey,storage:localStorage,onChange:setSnapshot}),[client,userId,playerId,competition.id,roundKey]);
  useEffect(()=>{setSnapshot(store.snapshot());void store.load().then(()=>store.flush()).catch(()=>{});const retry=()=>{void store.flush().catch(()=>{});};window.addEventListener('online',retry);return()=>{window.removeEventListener('online',retry);void store.flush().catch(()=>{});store.dispose();};},[store]);
  useEffect(()=>{if(!Object.keys(snapshot.pending).length)return;const timer=setTimeout(()=>{void store.flush().catch(()=>{});},450);return()=>clearTimeout(timer);},[store,snapshot.pending]);
- return {enabled:snapshot.values[0]?.tracking===true,values:snapshot.values,error:snapshot.error,pending:Object.keys(snapshot.pending).length>0,setTracking:value=>store.patch(0,{tracking:value}),patch:(hole,change)=>store.patch(hole,change),flush:()=>store.flush()};
+ const current=snapshot.key===store.snapshot().key?snapshot:store.snapshot();
+ return {enabled:current.values[0]?.tracking===true,values:current.values,error:current.error,pending:Object.keys(current.pending).length>0,setTracking:value=>store.patch(0,{tracking:value}),patch:(hole,change)=>store.patch(hole,change),flush:()=>store.flush()};
 }
 
 export function TrackMyStats({stats,eligible=true}){
@@ -36,7 +37,7 @@ export default function MyHoleStats({stats,hole,par,score,disabled=false}){
  const clubOptions=STAT_CLUBS.map(value=>({value,label:value}));
  const distances=Array.from({length:301},(_,value)=>({value,label:`${value} ft`}));
  const wheelField=(field,label,options,suffix='')=><button type="button" className="statWheelButton" onClick={()=>setWheel({field,label,options})}><small>{label}</small><b>{data[field]!=null?`${data[field]}${suffix}`:'Not recorded'}</b><span aria-hidden="true">↕</span></button>;
- return <details className="myHoleStats" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary><b>My hole stats</b><span>Hole {hole}{data.putts!=null?` · ${data.putts} putts`:''}</span><strong aria-hidden="true">›</strong></summary>{open&&<div className="myHoleStatsBody"><div className="statsScoreLine"><span>Your score <b>{score===0?'N/R':score||'—'}</b> · Par {par}</span><small role="status">{stats.error|| (stats.pending?'Saving stats…':'Stats saved')}</small></div><fieldset disabled={disabled} className="statsFields">
+ return <details className="myHoleStats" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary><b>My hole stats</b><span>Hole {hole}{data.putts!=null?` · ${data.putts} putts`:''}</span><strong aria-hidden="true">›</strong></summary>{open&&<div className="myHoleStatsBody"><div className="statsScoreLine"><span>{score===undefined?`Hole ${hole}`:<>Your score <b>{score===0?'N/R':score||'—'}</b></>} · Par {par}</span><small role="status">{stats.error|| (stats.pending?'Saving stats…':'Stats saved')}</small></div><fieldset disabled={disabled} className="statsFields">
   {par!==3&&<Choices label="Tee shot" value={data.teeShot} options={[{value:'fairway',label:'Fairway'},{value:'left',label:'Left'},{value:'right',label:'Right'},{value:'penalty',label:'Penalty'}]} onChange={teeShot=>patch({teeShot})}/>}
   <Choices label="Green in regulation" value={data.gir} options={[{value:true,label:'Yes'},{value:false,label:'No'}]} onChange={gir=>patch({gir})}/>
   <Choices label="Putts" value={data.putts} options={[0,1,2,3,4].map(value=>({value,label:String(value)}))} onChange={putts=>patch({putts})}/>

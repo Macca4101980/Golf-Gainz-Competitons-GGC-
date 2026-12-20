@@ -31,3 +31,7 @@ test('Eclectic days and legacy rounds do not overwrite one another',()=>{
  assert.equal(statsRoundKey({format:'eclectic',roundSchedule:schedule},{},Date.parse('2026-12-21T12:00:00Z')),'day-one');
  assert.equal(statsRoundKey({format:'eclectic',roundSchedule:schedule},{},Date.parse('2026-12-22T12:00:00Z')),'day-two');
 });
+test('a thrown network failure keeps stats queued and reports the failed save',async()=>{
+ const store=createHoleStatsStore({...context,storage:memory(),client:{rpc:async()=>{throw Error('network disconnected');}}});
+ store.patch(1,{putts:1});await assert.rejects(store.flush());assert.match(store.snapshot().error,/not synced/);assert.deepEqual(store.snapshot().pending[1],{putts:1});
+});

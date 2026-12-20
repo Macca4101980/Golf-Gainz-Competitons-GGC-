@@ -28,7 +28,7 @@ export function createHoleStatsStore({client,userId,playerId,competitionId,round
  const key=`ggc-private-stats:${userId}:${competitionId}:${roundKey}`;
  let pending={},values={},error='',active=true,chain=Promise.resolve();
  try{const cached=JSON.parse(storage?.getItem(key)||'{}');pending=cached.pending||{};values=cached.values||{};}catch{}
- const snapshot=()=>({values,pending,error});
+ const snapshot=()=>({key,values,pending,error});
  function emit(){try{storage?.setItem(key,JSON.stringify({pending,values}));}catch{}if(active)onChange(snapshot());}
  function patch(hole,change){const clean=cleanStatsPatch(change,hole);if(!Object.keys(clean).length)return;values={...values,[hole]:{...values[hole],...clean}};pending={...pending,[hole]:{...pending[hole],...clean}};error='';emit();}
  function flush(){chain=chain.catch(()=>{}).then(async()=>{
@@ -40,7 +40,7 @@ export function createHoleStatsStore({client,userId,playerId,competitionId,round
    pending={...pending};if(Object.keys(remaining).length)pending[hole]=remaining;else delete pending[hole];
    values={...values,[hole]:{...(response.data||{}),...pending[hole]}};error='';emit();
   }
- });return chain;}
+ }).catch(cause=>{error='Stats not synced — saved on this device. Retry when connected.';emit();throw cause;});return chain;}
  function load(){active=true;chain=chain.catch(()=>{}).then(async()=>{
   if(!client||!userId)return;
   const response=await client.from('ggc_my_hole_stats').select('hole_number,data').eq('user_id',userId).eq('competition_id',competitionId).eq('round_key',roundKey);

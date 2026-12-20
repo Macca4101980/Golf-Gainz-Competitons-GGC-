@@ -2712,7 +2712,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       ],
     };
     if(paid&&!await confirmPaidSave(next,ids))return;
-    if(trackStatsChoice||myStats.enabled)myStats.setTracking(trackStatsChoice&&ids.includes(me.id));
+    if(ids.includes(me.id)&&(trackStatsChoice||myStats.enabled))myStats.setTracking(trackStatsChoice);
     setState(next);
     setGroupIds(ids);
     sessionStorage.removeItem(groupDraftKey);

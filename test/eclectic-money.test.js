@@ -120,3 +120,16 @@ test('changing the date updates a generated day name and preserves a custom name
  assert.equal(renamedScheduleDay({name:'Day 1 — 28 December'},0,'2026-12-21T06:00:00Z',true),'Day 1 — 21 December');
  assert.equal(renamedScheduleDay({name:'Christmas opener'},0,'2026-12-21T06:00:00Z',true),'Christmas opener');
 });
+
+import {reconcileCompetitionEdit} from '../src/competitionEdit.js';
+test('an older schedule form preserves newly refreshed money settings',()=>{
+ const baseline={...c,fee:3,eclecticMoney:config([100,100,100])};
+ const remote={...baseline,fee:5.01,dailyEntryPence:501,eclecticMoney:config([100,100,301])};
+ const draft={...baseline,roundSchedule:days.map((day,i)=>i?day:{...day,ends:'2026-12-21T17:40Z'}),updatedAt:'2026-12-20T09:00Z'};
+ const result=reconcileCompetitionEdit(baseline,draft,remote);
+ assert.deepEqual(result.conflicts,[]);assert.equal(result.merged.dailyEntryPence,501);
+ assert.deepEqual(result.merged.eclecticMoney,remote.eclecticMoney);
+ assert.equal(result.merged.roundSchedule[0].ends,draft.roundSchedule[0].ends);
+ const conflicting={...draft,fee:4,dailyEntryPence:400,eclecticMoney:config([100,100,200])};
+ assert.ok(reconcileCompetitionEdit(baseline,conflicting,remote).conflicts.includes('eclecticMoney'));
+});

@@ -1,4 +1,6 @@
 import {entryDay,checkEntryDays} from './eclecticEntrySchedule.js';
+import {reconcileCompetitionEdit} from './competitionEdit.js';
+import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
 import {eclecticMoneySettings,validateEclecticMoney} from './eclecticMoneySettings.js';
 import {paidEclectic,startPaidDay,pounds} from './eclecticMoney.js';
@@ -1142,7 +1144,7 @@ function CompModal({
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
       );
     if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Roll-up events require 18-hole Individual Stableford.");
-    const comp = {
+    let comp = {
       ...(liveExisting || {}),
       id: existing?.id || uid(),
       societyId: chosenSociety.id,
@@ -1200,6 +1202,11 @@ function CompModal({
       updatedAt: new Date().toISOString(),
     };
     if(!dailyMoney){delete comp.dailyEntryPence;delete comp.eclecticMoney;}
+    if(existing){
+      const reconciled=reconcileCompetitionEdit(existing,comp,liveExisting);
+      if(reconciled.conflicts.length)return alert('This competition changed in another session: '+reconciled.conflicts.join(', ')+'. Reopen Manage Competition to review both changes.');
+      comp=reconciled.merged;
+    }
     const holeSetChanged = !!existing && existing.holesMode !== holesMode;
     const scoringChanged =
       !!existing &&
@@ -1220,7 +1227,7 @@ function CompModal({
           (+existing.eclecticRounds !== +eclecticRounds ||
             existing.eclecticScoring !== eclecticScoring)));
     if(compCards.length && (dailyMoney || paidEclectic(existing)) && (
-      !dailyMoney || !paidEclectic(existing) || comp.dailyEntryPence!==existing.dailyEntryPence || JSON.stringify(dailyPrizes)!==JSON.stringify(eclecticMoneySettings(existing)) || scoringChanged || course!==existing.course || tee!==existing.tee ||
+      !dailyMoney || !paidEclectic(existing) || comp.dailyEntryPence!==existing.dailyEntryPence || !recordsEqual(dailyPrizes,eclecticMoneySettings(existing)) || scoringChanged || course!==existing.course || tee!==existing.tee ||
       existing.roundSchedule.some((d,i)=>d.id!==savedSchedule[i]?.id || (Date.parse(d.starts)<=Date.now() &&
         (d.starts!==savedSchedule[i].starts || d.ends!==savedSchedule[i].ends)))))
       return alert('Keep the fee, scoring, course, tee and opened rounds unchanged once play starts.');

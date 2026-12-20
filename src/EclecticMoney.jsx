@@ -1,5 +1,7 @@
 import {eclecticMoneySettings} from './eclecticMoneySettings.js';
 import React from 'react';
+import {Trophy,Wallet} from 'lucide-react';
+import CompetitionResultSection from './CompetitionResultSection.jsx';
 import {eclecticLedger,paidEclectic,pounds} from './eclecticMoney.js';
 
 function Totals({row}) {
@@ -19,19 +21,18 @@ function Totals({row}) {
 export function PersonalEclecticMoney({state,playerId}) {
  return (state.comps||[]).filter(c=>paidEclectic(c)&&!['draft','cancelled','deleted'].includes(c.status)).map(c=>{
   const row=eclecticLedger(c,state).rows.find(r=>r.playerId===playerId);
-  return row?<section key={c.id} className="myMoneyLeague"><h3>{c.name}</h3><Totals row={row}/></section>:null;
+  return row?<section key={c.id} className="myMoneyLeague eclecticMoneyPlayer ggcCompetitionDisplay"><h3>{c.name}</h3><Totals row={row}/></section>:null;
  });
 }
 
 export function EclecticPots({c,state}) {
  const ledger=eclecticLedger(c,state);
- return <section className="card"><h3>ECLECTIC PRIZES</h3>
-  <p>{ledger.starts} starts · {pounds(ledger.fund)} prize fund</p>
-  {ledger.prizes.map(p=><div key={p.label}><b>{p.label} · {pounds(p.pot)}</b>
-   {ledger.closed && <p>{p.awards.map(a=>a.name+' '+pounds(a.amount)).join(' · ')||'No qualifying score · unallocated'}</p>}
-  </div>)}
-  <small>{eclecticMoneySettings(c).allowMultiple?'A golfer can win multiple categories.':'One category per golfer, largest pot first.'} {eclecticMoneySettings(c).ties==='countback'?'Ties use countback, then share if still equal.':'Tied places share their prizes.'}</small>
- </section>;
+ return <CompetitionResultSection title="PRIZES" icon={Trophy} subtitle={`${ledger.starts} starts · ${pounds(ledger.fund)} prize fund`} className="eclecticPrizes">
+  {ledger.prizes.map(p=><div className="eclecticPrizeRow" key={p.label}><span><b>{p.label}</b>
+   {ledger.closed&&<small>{p.awards.map(a=>a.name+' '+pounds(a.amount)).join(' · ')||'No qualifying score · unallocated'}</small>}
+  </span><strong>{pounds(p.pot)}</strong></div>)}
+  <p className="muted eclecticPrizeRules">{eclecticMoneySettings(c).allowMultiple?'A golfer can win multiple categories.':'One category per golfer, largest pot first.'} {eclecticMoneySettings(c).ties==='countback'?'Ties use countback, then share if still equal.':'Tied places share their prizes.'}</p>
+ </CompetitionResultSection>;
 }
 
 export function EclecticAccounts({c,state,me,setState}) {
@@ -51,10 +52,11 @@ export function EclecticAccounts({c,state,me,setState}) {
       action:field==='days'?'ECLECTIC FEES RECEIVED':'ECLECTIC PRIZES PAID',amountPence:amount,at}]};
   });
  }
- return <details className="card"><summary>ENTRY FEES &amp; WINNINGS · {pounds(rows.reduce((n,r)=>n+r.due,0))} entry due</summary>
-  {rows.map(r=><section className="myMoneyLeague" key={r.playerId}><h3>{r.name}</h3><Totals row={r}/>
+ return <CompetitionResultSection title="ENTRY FEES & WINNINGS" icon={Wallet} subtitle={`${pounds(rows.reduce((n,r)=>n+r.due,0))} entry due`} className="eclecticAccounts">
+  {!rows.length&&<p className="muted">No daily starts recorded yet.</p>}
+  {rows.map(r=><section className="myMoneyLeague eclecticMoneyPlayer" key={r.playerId}><h4>{r.name}</h4><Totals row={r}/>
    {r.due>0&&<button className="secondary" onClick={()=>record(r,'days',r.due)}>Record {pounds(r.due)} received</button>}
    {r.won>r.paidOut&&<button className="secondary" onClick={()=>record(r,'paidOut',r.won-r.paidOut)}>Record {pounds(r.won-r.paidOut)} paid out</button>}
   </section>)}
- </details>;
+ </CompetitionResultSection>;
 }

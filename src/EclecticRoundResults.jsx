@@ -1,17 +1,26 @@
 import React from 'react';
-import {scoreCard,formatResult} from './scoring.js';
+import {Trophy} from 'lucide-react';
+import CompetitionResultSection from './CompetitionResultSection.jsx';
+import EclecticResultScorecard from './EclecticResultScorecard.jsx';
+import {scoreCard,formatResult,compareLeaderboardResults} from './scoring.js';
 import {publicVisibility} from './resultVisibility.js';
 import {eclecticSourceRounds} from './eclectic.js';
+import {eclecticDayScorecards} from './competitionRoundCards.js';
 export default function EclecticRoundResults({competition:c,state}) {
  if(c.format!=='eclectic')return null;
  const visibility=publicVisibility(c);if(visibility.visibleThrough===0)return null;
- const cards=state.cards.filter(card=>card.compId===c.id),schedule=c.roundSchedule||[];
+ const cards=state.cards.filter(card=>card.compId===c.id),schedule=c.roundSchedule||[],format=c.eclecticScoring==='gross'?'gross-stroke':'stroke';
  const rounds=schedule.length?schedule:Array.from({length:Number(c.eclecticRounds)||3},(_,i)=>({id:`round-${i+1}`,name:`Round ${i+1}`}));
- return <details className="card"><summary>DAILY SCORECARDS</summary>{rounds.map((day,index)=><details key={day.id}><summary>{day.name}</summary>{cards.map(card=>{
-  const source=eclecticSourceRounds(card).find(r=>schedule.length?r.scheduleId===day.id||card.eclecticDayId===day.id&&r.gross===card.gross:r.round===index+1);
-  if(!source)return null;
-  const gross=(source.gross||[]).map((g,i)=>i<visibility.visibleThrough?g:'');
-  const result=scoreCard({...card,gross},{...c,format:c.eclecticScoring==='gross'?'gross-stroke':'stroke'},state);
-  return <details className="card" key={card.id}><summary>{result.player?.name||'Golfer'} · {formatResult(result,c.eclecticScoring==='gross'?'gross-stroke':'stroke')}{source.autoClosed?' · Closed without submission':''}{visibility.provisional?' · Provisional':''}</summary><div className="tableScroll"><table><thead><tr><th>Hole</th>{gross.map((_,i)=>i<visibility.visibleThrough?<th key={i}>{i+1}</th>:null)}</tr></thead><tbody><tr><th>Gross</th>{gross.map((g,i)=>i<visibility.visibleThrough?<td key={i}>{g===''?'—':g===0?'N/R':g}</td>:null)}</tr></tbody></table></div></details>;
- })}</details>)}</details>;
+ return <CompetitionResultSection title="DAILY RESULTS" icon={Trophy} className="eclecticDailyResults">
+  <p className="muted">Choose a day, then tap a golfer to view their scorecard.</p>
+  {rounds.map((day,index)=>{
+   const dayCards=schedule.length?eclecticDayScorecards(c,day.id,state):cards.flatMap(card=>{
+    const source=eclecticSourceRounds(card).find(r=>r.round===index+1);return source?[{...card,gross:(source.gross||[]).map((g,i)=>i<visibility.visibleThrough?g:''),autoClosed:source.autoClosed}]:[];
+   });
+   const rows=dayCards.map(card=>({card,result:scoreCard(card,{...c,format},state)})).filter(row=>row.result.player).sort((a,b)=>compareLeaderboardResults(a.result,b.result,format));
+   return <details key={day.id} className="eclecticDayDisclosure"><summary><span className="wlWeekNo">D{index+1}</span><span><b>{day.name}</b><small>{rows.length?`${rows.length} scorecard${rows.length===1?'':'s'}`:'No scorecards yet'}</small></span><strong aria-hidden="true">›</strong></summary>
+    <div className="eclecticDayBody">{rows.length?rows.map(({card,result},i)=><EclecticResultScorecard key={card.id} result={result} position={i+1} scoreLabel={formatResult(result,format)} nett={format==='stroke'} visibleThrough={visibility.visibleThrough} subtitle={`${result.complete}/${result.holes.filter((h,n)=>h.active&&n<visibility.visibleThrough).length} holes${card.autoClosed?' · Closed without submission':''}${visibility.provisional?' · Provisional':''}`}/>):<p className="muted">No scorecards to show for this day yet.</p>}</div>
+   </details>;
+  })}
+ </CompetitionResultSection>;
 }

@@ -12,7 +12,8 @@ export function useMyHoleStats({client,userId,playerId,competition,card}){
 }
 
 export function TrackMyStats({stats,eligible=true}){
- return <label className="trackMyStats"><input type="checkbox" checked={eligible&&stats.enabled} disabled={!eligible} onChange={e=>stats.setTracking(e.target.checked)}/><span><b>Track my stats for Golf Gain</b><small>{stats.error|| (eligible?'Optional · only your own stats. Skip anything you don’t want to record.':'Select yourself in the playing group to track your stats.')}</small></span></label>;
+ const [info,setInfo]=useState(false);
+ return <div className="trackMyStats"><label><input type="checkbox" checked={eligible&&stats.enabled} disabled={!eligible} onChange={e=>stats.setTracking(e.target.checked)}/><b>Track my stats for Golf Gain</b></label><button type="button" className="statsInfoButton" aria-label="About Golf Gain stats" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>ⓘ</button>{info&&<div className="statsInfo"><p>Record your tee shots, greens in regulation, putts, clubs, penalties and first-putt distance. Everything is optional, and only you can see or edit your stats.</p><p>Your competition scorecard works exactly as normal. Untick this box to use the usual scorecard.</p><p>Golf Gain account linking will enable this in the final version. On this test site, you can try recording stats in GGC before linking is available.</p></div>}{(!eligible||stats.error)&&<small role="status">{stats.error||'Select yourself in the playing group to track your stats.'}</small>}</div>;
 }
 
 // Native touch scrolling supplies momentum; scroll snap settles the selection.

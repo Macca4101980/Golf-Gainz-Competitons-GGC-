@@ -3188,7 +3188,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         <div className="groupCardWrap">
           <p className="scoreSwipeHint">Swipe left on a score, then tap Clear to leave the hole blank.</p>
           <div
-            className={`groupGrid ${pairFormat ? "pairedGrid" : ""}`}
+            className={`groupGrid ${pairFormat ? "pairedGrid" : ""} ${eclecticPreviews ? "eclecticGrid" : ""}`}
             style={{ "--players": cols }}
           >
             {pairFormat && (

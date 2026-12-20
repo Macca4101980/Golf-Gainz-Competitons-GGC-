@@ -6,3 +6,4 @@
 .groupScore .eclecticTotalCell{padding:10px 2px;min-width:0;font-variant-numeric:tabular-nums}
 .groupScore .eclecticTotalCell strong{font-size:clamp(.8rem,3.2vw,1.2rem);white-space:nowrap}
 .groupScore .eclecticTotalCell small{font-size:clamp(.52rem,1.8vw,.7rem);line-height:1.4}
+.groupScore .groupGrid.eclecticGrid{grid-template-columns:60px repeat(var(--players),minmax(0,1fr))}

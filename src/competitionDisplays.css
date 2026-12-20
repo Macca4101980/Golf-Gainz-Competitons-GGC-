@@ -124,3 +124,37 @@
 .eclecticDayResult>summary small{display:block;color:var(--ggc-tile-muted);margin-top:4px}
 .roundMatchOptions{margin-top:14px}
 .roundMatchOptions>summary{cursor:pointer;font-size:.85rem;font-weight:700}
+/* Eclectic uses the same disclosure tiles and palette as Winter League. */
+.standaloneResultBody{display:grid;gap:var(--ggc-tile-gap);margin-top:var(--ggc-tile-gap)}
+.competitionResultSection.card{margin-bottom:var(--ggc-tile-gap)}
+.competitionResultSection>.ggcResultSectionBody{padding:0 20px 20px;background:var(--ggc-tile-bg);color:var(--ggc-tile-text)}
+.eclecticOverallResults .leader.card{margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+.eclecticOverallResults .leader>h3{display:none}
+.eclecticPrizeRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--ggc-tile-border)}
+.eclecticPrizeRow:first-child{border-top:0}
+.eclecticPrizeRow>span{min-width:0}
+.eclecticPrizeRow small{display:block;margin-top:5px;color:var(--ggc-tile-muted);font-size:.85rem;line-height:1.5}
+.eclecticPrizeRow>strong{color:var(--ggc-tile-icon);white-space:nowrap}
+.eclecticPrizeRules{font-size:.85rem;line-height:1.5;margin-bottom:0}
+.eclecticMoneyPlayer,.ggcCompetitionDisplay .eclecticMoneyPlayer{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border:1px solid var(--ggc-tile-border);border-radius:14px;padding:14px;margin-top:12px}
+.eclecticMoneyPlayer :is(p,small){color:var(--ggc-tile-muted)}
+.eclecticMoneyPlayer .myMoneyTotals>span{border-color:var(--ggc-tile-border)}
+.eclecticMoneyPlayer .myMoneyTotals b{color:var(--ggc-tile-text)}
+.eclecticMoneyPlayer .myMoneyTotals>span:last-child b{color:var(--ggc-tile-icon)}
+.eclecticDayDisclosure{border:1px solid var(--ggc-tile-border);border-radius:14px;overflow:hidden;margin-top:10px;background:var(--ggc-tile-bg)}
+.eclecticDayDisclosure>summary{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:10px;align-items:center;padding:12px;cursor:pointer;list-style:none}
+.eclecticDayDisclosure>summary::-webkit-details-marker,.eclecticResultScorecard>summary::-webkit-details-marker{display:none}
+.eclecticDayDisclosure>summary>span:nth-child(2){min-width:0}
+.eclecticDayDisclosure>summary small{display:block;margin-top:4px;font-size:.8rem;color:var(--ggc-tile-muted)}
+.eclecticDayDisclosure>summary>strong,.eclecticResultChevron{font-size:24px;transition:transform .2s}
+.eclecticDayDisclosure[open]>summary>strong,.eclecticResultScorecard[open]>summary .eclecticResultChevron{transform:rotate(90deg)}
+.eclecticDayBody{padding:0 12px 12px}
+.eclecticResultScorecard{border-top:1px solid var(--ggc-tile-border)}
+.eclecticResultScorecard>summary{display:grid;grid-template-columns:24px minmax(0,1fr) auto 16px;align-items:center;gap:10px;padding:14px 0;list-style:none;cursor:pointer}
+.eclecticResultScorecard>summary>span{min-width:0;overflow-wrap:anywhere}
+.eclecticResultScorecard>summary small{display:block;margin-top:4px;color:var(--ggc-tile-muted);font-size:.8rem}
+.eclecticResultScorecard>summary em{font-style:normal;font-weight:800;color:var(--ggc-tile-icon);white-space:nowrap}
+.eclecticResultScorecard .tableScroll{margin-bottom:14px}
+@media(max-width:420px){.competitionResultSection>.ggcResultSectionBody{padding:0 14px 14px}.eclecticResultScorecard>summary{grid-template-columns:20px minmax(0,1fr) auto 14px;gap:7px}.eclecticMoneyPlayer .myMoneyTotals{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}}
+.standaloneResultBody .competitionResultSection{margin:0}
+.standaloneResultBody>.ggcCompetitionDisplay{display:grid;gap:var(--ggc-tile-gap)}

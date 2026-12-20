@@ -3181,8 +3181,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         {c.format === "eclectic" && (
           <div className="card eclecticRoundBanner">
             <b>ECLECTIC SERIES</b>
-            <span>{activeEclecticDay(c)?.name} {players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=activeEclecticDay(c)?c.roundSchedule.findIndex(d=>d.id===activeEclecticDay(c).id)+1:Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
-            <small>Best shows the round and gross(net) score for each hole. Overall is a live preview including this round. Submit to update the leaderboard.</small>
+            <span>{activeEclecticDay(c)?.name}{activeEclecticDay(c) ? ' · ' : ''}{new Set(players.map(player=>eclecticPreviews[player.id].round)).size===1 ? `Round ${Math.min(Number(c.eclecticRounds)||3,eclecticPreviews[players[0].id].round)} of ${c.eclecticRounds||3}` : players.map(player=>`${player.name.split(' ')[0]}: RD${Math.min(Number(c.eclecticRounds)||3,eclecticPreviews[player.id].round)}`).join(' · ')}</span>
+            <small>Best = round + gross(net). Overall includes this round; submit to update results.</small>
           </div>
         )}
         <div className="groupCardWrap">

@@ -2,7 +2,7 @@ import {entryDay,checkEntryDays} from './eclecticEntrySchedule.js';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
 import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
-import {eclecticMoneySettings,validateEclecticMoney} from './eclecticMoneySettings.js';
+import {eclecticMoneySettings,validateEclecticMoney,eclecticEntryPence} from './eclecticMoneySettings.js';
 import {paidEclectic,startPaidDay,pounds} from './eclecticMoney.js';
 import {EclecticAccounts,EclecticPots} from './EclecticMoney.jsx';
 import SyncConflictReview from './SyncConflictReview.jsx';
@@ -744,7 +744,7 @@ function CompCard({c,state,me,society,enter,edit,board,share=board}){
  const f=formats.find(x=>x[0]===c.format),course=competitionCourse(c,state).course,owningSociety=state.societies.find(x=>x.id===c.societyId)||society;
  const admin=!!me&&(owningSociety?.ownerId===me.id||(owningSociety?.admins||[]).includes(me.id));const canEdit=admin;const status=effectiveCompStatus(c),live=status==='live',invited=!!me&&(c.invites||[]).includes(me.id),showLeaderboard=c.showLiveLeaderboard!==false;
  const goLive=status==='scheduled'&&c.starts?new Date(c.starts):null,goLiveText=goLive&&!Number.isNaN(goLive.getTime())?`Goes live: ${goLive.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · ${goLive.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}`:'';
- return <div className="comp card ggcCompetitionDisplay"><div className={`pill ${status}`}>{status==='completed'?'COMPLETED':status==='cancelled'?'CANCELLED':status==='scheduled'?'SCHEDULED':status==='draft'?'DRAFT':'LIVE'}</div>{goLiveText&&<small className="goLiveAt">{goLiveText}</small>}<h3>{c.name}</h3><div className="compSociety"><Building2/> {owningSociety?.name||'No group'}</div><p>{f?.[1]} · {course?.name||'Course'} · {c.tee||''}</p>{f&&<FormatRulesPanel format={c.format} rule={FORMAT_RULES[c.format]} label={f[1]} allowance={c.handicapAllowance} competition={c} details/>}<div className="meta"><span><Users/> {c.entries?.length||0}</span><span><Wallet/> £{c.fee||0}{paidEclectic(c)?' per start':''}</span><span><Flag/> {c.holesMode==='front9'?'Front 9':c.holesMode==='back9'?'Back 9':'18 holes'}</span><span>{c.days} day{c.days>1?'s':''}</span></div>{<EclecticDaySchedule c={c}/>}
+ return <div className="comp card ggcCompetitionDisplay"><div className={`pill ${status}`}>{status==='completed'?'COMPLETED':status==='cancelled'?'CANCELLED':status==='scheduled'?'SCHEDULED':status==='draft'?'DRAFT':'LIVE'}</div>{goLiveText&&<small className="goLiveAt">{goLiveText}</small>}<h3>{c.name}</h3><div className="compSociety"><Building2/> {owningSociety?.name||'No group'}</div><p>{f?.[1]} · {course?.name||'Course'} · {c.tee||''}</p>{f&&<FormatRulesPanel format={c.format} rule={FORMAT_RULES[c.format]} label={f[1]} allowance={c.handicapAllowance} competition={c} details/>}<div className="meta"><span><Users/> {c.entries?.length||0}</span><span><Wallet/> £{c.fee||0}{paidEclectic(c)?' per start':''}</span><span><Flag/> {c.holesMode==='front9'?'Front 9':c.holesMode==='back9'?'Back 9':'18 holes'}</span><span>{c.days} day{c.days>1?'s':''}</span></div><EclecticDaySchedule c={c}/>
 {(live||(admin&&status==='completed'))&&<button className="primary" onClick={enter}>{live?(invited?'ACCEPT INVITE & ENTER':'ENTER / CONTINUE ROUND'):'SCORECARD ADMIN'} <ChevronRight/></button>}{(!live||showLeaderboard)&&<div className="leaderboardActions"><button className="secondary leaderboardBtn" onClick={board}><Trophy/> {live?'LIVE LEADERBOARD':'RESULTS'}</button><button className="leaderboardShareBtn shareIconBtn" onClick={share} aria-label="Share leaderboard" title="Share leaderboard"><Share2 aria-hidden="true"/></button></div>}{canEdit&&<button className="secondary editBtn" onClick={edit}><Settings/> MANAGE COMPETITION</button>}</div>
 }
 function PlayerModal({close=()=>{},add,embedded=false,defaultName=''}){const[n,setN]=useState(defaultName);const[h,setH]=useState('');return embedded?<div className="authcard"><div className="authbrand"><div className="wordmark">GOLF <em>GAIN</em><small>COMPS</small></div><p>Your sign-in is confirmed. Create your player profile.</p></div><label>Display name<input value={n} onChange={e=>setN(e.target.value)} placeholder="Your name"/></label><label>Handicap Index<input type="number" step="0.1" value={h} onChange={e=>setH(e.target.value)} placeholder="0.0"/></label><button className="primary" disabled={!n||h===''} onClick={()=>add({name:n.trim(),hi:+h})}><Save/>CREATE PLAYER</button></div>:<Modal close={close} title="Set up player"><label>Name<input value={n} onChange={e=>setN(e.target.value)} placeholder="Your name"/></label><label>Handicap Index<input type="number" step="0.1" value={h} onChange={e=>setH(e.target.value)} placeholder="0.0"/></label><button className="primary" disabled={!n||h===''} onClick={()=>add({name:n.trim(),hi:+h})}><Save/>SAVE & REMEMBER ME</button></Modal>}
@@ -1109,7 +1109,7 @@ function CompModal({
       validateWindow({starts:starts.toISOString(),ends:ends.toISOString()});
     }catch(error){return alert(error.message)}
     if(dailyMoney){
-      try{validateEclecticMoney(Math.round(Number(dailyFee)*100),dailyPrizes)}catch(e){return alert(e.message)}
+      try{validateEclecticMoney(eclecticEntryPence(dailyFee),dailyPrizes)}catch(e){return alert(e.message)}
       if(!Number.isInteger(+eclecticRounds)||+eclecticRounds<2||+eclecticRounds>20)return alert("Choose 2–20 rounds.");
       if(CLOUD&&!APP_FIELD_STORE_ENABLED)return alert("Daily fees require field sync.");
       if(leagueId||holesMode!=='18'||!savedSchedule.length||savedSchedule.length>20)
@@ -1178,7 +1178,7 @@ function CompModal({
       splitMode,
       payouts:isSwindle(selectedLeague)?{overall:0,front9:0,back9:0}:payouts,
       overallSplit,
-      ...(dailyMoney?{dailyEntryPence:Math.round(Number(dailyFee)*100),eclecticMoney:dailyPrizes,fee:Number(dailyFee),payoutMode:'thirds',splitMode:'winner',
+      ...(dailyMoney?{dailyEntryPence:eclecticEntryPence(dailyFee),eclecticMoney:dailyPrizes,fee:eclecticEntryPence(dailyFee)/100,payoutMode:'thirds',splitMode:'winner',
         days:savedSchedule.length,separateDailyPots:false,payouts:{overall:100/3,front9:100/3,back9:100/3},
         overallSplit:{first:100,second:0,third:0}}:{}),
       starts: starts.toISOString(),

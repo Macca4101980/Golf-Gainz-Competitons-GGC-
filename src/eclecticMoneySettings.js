@@ -2,6 +2,10 @@ export const eclecticPots=[['front9','Front 9',0,9],['back9','Back 9',9,18],['ov
 export function eclecticMoneySettings(c){
  return c?.eclecticMoney||{allowMultiple:true,ties:'share',pots:Object.fromEntries(eclecticPots.map(([key])=>[key,{pence:100,places:[100,0,0]}]))};
 }
+export function eclecticEntryPence(value){
+ if(!/^\d+(?:\.\d{1,2})?$/.test(String(value)))throw Error('Enter the daily fee in pounds with at most two decimal places.');
+ return Math.round(Number(value)*100);
+}
 export function validateEclecticMoney(fee,settings){
  if(!Number.isInteger(fee)||fee<1||fee>100000)throw Error('Set a daily fee between £0.01 and £1,000.');
  if(typeof settings?.allowMultiple!=='boolean'||!['share','countback'].includes(settings?.ties))throw Error('Choose the prize overlap and tie rules.');

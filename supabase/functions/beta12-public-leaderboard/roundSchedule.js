@@ -46,3 +46,11 @@ export function standaloneResultCompetitions(state,societyId) {
  return (state.comps||[]).filter(c=>c.societyId===societyId&&!deleted.has(c.id)&&!['deleted','draft','cancelled'].includes(c.status)&&!c.leagueId&&!c.matchplaySeriesId&&!c.teamEventId&&!c.interClubSeriesId)
   .sort((a,b)=>(Date.parse(b.starts)||0)-(Date.parse(a.starts)||0));
 }
+
+// Generated labels follow edited dates; an organiser's custom label stays untouched.
+export function renamedScheduleDay(row,index,starts,uk=false){
+ if(!/^Day \d+ — \d{1,2} [A-Za-z]+$/.test(row.name||''))return row.name;
+ const date=new Date(starts);
+ if(!Number.isFinite(+date))return row.name;
+ return `Day ${index+1} — ${date.toLocaleDateString('en-GB',{day:'numeric',month:'long',...(uk?{timeZone:'Europe/London'}:{})})}`;
+}

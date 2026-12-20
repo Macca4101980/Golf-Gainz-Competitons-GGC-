@@ -121,3 +121,7 @@
 .eclecticDayRow>small>span{display:inline-block;min-width:4em}
 .competitionEditModal .eclecticMoneySettings fieldset{min-width:0;border:1px solid var(--ggc-tile-border);border-radius:12px;margin:12px 0;padding:12px}
 .competitionEditModal .eclecticMoneySettings .grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+
+/* Notes stay readable on both standalone format guides and dark competition tiles. */
+.formatInformationNote{background:#102018;color:#e8f3ea;border-left:3px solid #61e738;font-weight:500;line-height:1.5}
+.ggcCompetitionDisplay .formatInformationNote,.comp.ggcCompetitionDisplay .formatInformationNote{background:#102018;color:#e8f3ea}

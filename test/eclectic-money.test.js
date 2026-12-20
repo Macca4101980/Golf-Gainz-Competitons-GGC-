@@ -73,3 +73,50 @@ test('paid days use UK time and cannot move a started round',()=>{
  assert.throws(()=>checkEntryDays([days[0],days[0]]));
  assert.throws(()=>checkEntryDays(days.slice(1),days,end));
 });
+
+import {eclecticMoneySettings,validateEclecticMoney,splitPennies} from '../src/eclecticMoneySettings.js';
+import {renamedScheduleDay} from '../src/roundSchedule.js';
+const config=(pots,extra={})=>({...eclecticMoneySettings(c),...extra,pots:Object.fromEntries(['front9','back9','overall'].map((key,i)=>[key,{pence:pots[i],places:[100,0,0]}]))});
+test('custom fees, disabled pots, places and receipts use the configured pennies',()=>{
+ const settings=config([0,0,501]);settings.pots.overall.places=[60,30,10];
+ validateEclecticMoney(501,settings);
+ const cards=[card('a',scores(3)),card('b',scores(4)),card('c',scores(5))];
+ const result=ledger(cards,{dailyEntryPence:501,eclecticMoney:settings,dailyReceipts:{a:{days:['d0']}}});
+ assert.equal(result.fund,1503);
+ assert.equal(result.rows[0].paid,501);assert.equal(result.rows[0].due,0);
+ assert.equal(result.prizes.length,1);
+ assert.deepEqual(result.prizes[0].awards.map(a=>a.amount),[902,451,150]);
+ assert.equal(result.rows.reduce((n,r)=>n+r.won,0),1503);
+ const few=ledger(cards.slice(0,2),{dailyEntryPence:501,eclecticMoney:settings});
+ assert.deepEqual(few.prizes[0].awards.map(a=>a.amount),[668,334]);
+});
+test('tied paid places pool their prizes; ties beyond the paid places share the last prize',()=>{
+ const settings=config([0,0,300]);settings.pots.overall.places=[60,30,10];
+ const result=ledger([card('a',scores(3)),card('b',scores(3)),card('c',scores(4))],{eclecticMoney:settings});
+ assert.deepEqual(result.prizes[0].awards.map(a=>a.amount),[405,405,90]);
+ settings.pots.overall.places=[100,0,0];
+ assert.deepEqual(ledger([card('a',scores(3)),card('b',scores(3)),card('c',scores(4))],{eclecticMoney:settings}).prizes[0].awards.map(a=>a.amount),[450,450]);
+});
+test('one category per golfer pays largest pot first and passes remaining categories down',()=>{
+ const settings=config([50,50,200],{allowMultiple:false});
+ const result=ledger([card('a',scores(3)),card('b',scores(4)),card('c',scores(5))],{eclecticMoney:settings});
+ assert.deepEqual(result.prizes.map(p=>p.awards[0].name),['b','c','a']);
+ assert.equal(result.rows.reduce((n,r)=>n+r.won,0),900);
+});
+test('category countback breaks a tied aggregate; identical holes still share',()=>{
+ const settings=config([0,0,300],{ties:'countback'});
+ const result=ledger([card('a',scores(3,5)),card('b',scores(5,3)),card('c',scores(6))],{eclecticMoney:settings});
+ assert.deepEqual(result.prizes[0].awards,[{name:'b',amount:900}]);
+ assert.equal(ledger([card('a',scores(4)),card('b',scores(4))],{eclecticMoney:settings}).prizes[0].awards.length,2);
+});
+test('reject invalid fees, missing allocations, discontinuous places and percentages',()=>{
+ for(const fee of [0,-1,3.5,100001,NaN])assert.throws(()=>validateEclecticMoney(fee,config([100,100,100])));
+ assert.throws(()=>validateEclecticMoney(301,config([100,100,100])));
+ const bad=config([100,100,100]);bad.pots.overall.places=[50,0,50];assert.throws(()=>validateEclecticMoney(300,bad));
+ bad.pots.overall.places=[50,20,20];assert.throws(()=>validateEclecticMoney(300,bad));
+ assert.deepEqual(splitPennies(1,[60,30,10]),[1,0,0]);
+});
+test('changing the date updates a generated day name and preserves a custom name',()=>{
+ assert.equal(renamedScheduleDay({name:'Day 1 — 28 December'},0,'2026-12-21T06:00:00Z',true),'Day 1 — 21 December');
+ assert.equal(renamedScheduleDay({name:'Christmas opener'},0,'2026-12-21T06:00:00Z',true),'Christmas opener');
+});

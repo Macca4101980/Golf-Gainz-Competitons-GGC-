@@ -20,6 +20,7 @@ export function courseEntryErrors(course){
  if(!String(course?.name||'').trim())errors.push('Course name');
  if(!course?.tees?.length)errors.push('Add at least one tee');
  for(const [i,t] of (course?.tees||[]).entries()){
+  if(course.ratingStatus==='unrated'){const par=(t.holes||[]).filter(h=>Number(h.n)>=1&&Number(h.n)<=courseHoleCount(course)).reduce((sum,h)=>sum+(Number(h.par)||0),0);if(Number(t.slope)!==113||Number(t.rating)!==par)errors.push(`${t.name||`Tee ${i+1}`}: assumed ratings must use Slope 113 and Course Rating equal to par`);}
   if(course.distancesRequired)for(let n=1;n<=courseHoleCount(course);n++){const h=t.holes?.find(h=>Number(h.n)===n);if(!(Number(h?.yards)>0))errors.push(`${t.name||`Tee ${i+1}`}: Hole ${n}: distance (${course.distanceUnit==='metres'?'metres':'yards'})`);}
   errors.push(...teeEntryErrors(t,courseHoleCount(course)).map(e=>`${t.name||`Tee ${i+1}`}: ${e}`));
   if(course.tees.some((o,j)=>j!==i&&o.name?.trim().toLowerCase()===t.name?.trim().toLowerCase()))errors.push(`Tee ${i+1}: duplicate tee name`);

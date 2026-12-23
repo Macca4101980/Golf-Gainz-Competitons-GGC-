@@ -5,6 +5,10 @@ import {prepareEclecticDay} from './eclectic.js';
 import {publicVisibility} from './resultVisibility.js';
 
 export const paidEclectic = c => c?.format==='eclectic' && Number.isInteger(c.dailyEntryPence) && c.dailyEntryPence>0;
+// Standalone competition accounts are never part of league reconciliation.
+export const paidEclecticCompetitionsForGroup = (state,groupId) => (state.comps||[]).filter(c=>
+ !!groupId && c.societyId===groupId && !c.leagueId && paidEclectic(c) && !['draft','cancelled','deleted'].includes(c.status)
+);
 export const pounds = pence => '£'+(pence/100).toFixed(2);
 
 export function startPaidDay(card,c,now=Date.now()) {

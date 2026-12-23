@@ -52,5 +52,48 @@ await assert.rejects(save('a',{...next,eclecticRounds:[round(1),round(2)]}),/HIS
 await save('a',next);
 await save('a',{...next,eclecticRounds:[round(1),round(3)]});
 await assert.rejects(db.exec("delete from ggc_records where record_id='a'"),/PROTECTED/);
+// Reproduce a live four-day Eclectmas with a submitted card, draft, and receipt.
+const originalDays=[21,22,23,24].map((d,i)=>({id:'day-'+(i+1),name:'Day '+(i+1),starts:`2026-12-${d}T06:00Z`,ends:`2026-12-${d}T18:00Z`}));
+const appended=[29,30,31].map((d,i)=>({id:'day-'+(i+5),name:'Day '+(i+5),starts:`2026-12-${d}T06:00Z`,ends:`2026-12-${d}T18:00Z`}));
+const event={...c,name:'TEST Eclectmas extension',roundSchedule:originalDays,eclecticRounds:4,days:4,starts:originalDays[0].starts,ends:originalDays[3].ends,dailyReceipts:{p:{days:['day-1'],paidOut:0}}};
+const extended={...event,roundSchedule:[...originalDays,...appended],eclecticRounds:7,days:7,ends:appended[2].ends};
+await clock('21T07:00:00');
+await add('comps','extend',event);
+const priorCard={...card,compId:'extend',eclecticDayId:'day-1',eclecticStarts:['day-1']};
+await add('cards','ext-a',priorCard);
+const submitted={...priorCard,eclecticRounds:[{round:1,scheduleId:'day-1',gross:card.gross}]};
+await save('ext-a',submitted);
+await clock('23T07:00:00');
+await add('cards','ext-b',{...priorCard,playerId:'q',eclecticDayId:'day-3',eclecticStarts:['day-3'],gross:[4,5]});
+const read=async(id)=>(await db.query('select data from ggc_records where record_id=$1',[id])).rows[0].data;
+const originalCards=await Promise.all(['ext-a','ext-b'].map(read));
+await assert.rejects(save('extend',extended),/GGC_ENTRY_LOCKED/);
+await db.exec(readFileSync(new URL('../supabase/migrations/20261223073056_safe_eclectic_schedule_extension.sql',import.meta.url),'utf8').replaceAll('clock_timestamp()', 'private.test_clock()'));
+await save('extend',extended);
+assert.deepEqual(await read('extend'),extended);
+assert.deepEqual(await Promise.all(['ext-a','ext-b'].map(read)),originalCards);
+await assert.rejects(save('extend',event),/DAY_LOCKED/);
+await assert.rejects(save('extend',{...extended,roundSchedule:[{...originalDays[0],ends:'2026-12-21T17:00Z'},...extended.roundSchedule.slice(1)]}),/DAY_LOCKED/);
+await assert.rejects(save('extend',{...extended,roundSchedule:[{...originalDays[0],id:'new'},...extended.roundSchedule.slice(1)]}),/DAY_LOCKED/);
+await assert.rejects(save('extend',{...extended,eclecticScoring:'nett'}),/LOCKED/);
+await assert.rejects(save('extend',{...extended,tee:'Red'}),/LOCKED/);
+await clock('24T07:00:00');
+await assert.rejects(save('ext-a',{...submitted,eclecticDayId:'day-5',eclecticStarts:['day-1','day-5']}),/CLOSED/);
+let current=submitted;
+for(const [i,d] of appended.entries()){
+ await clock(d.starts.slice(8,10)+'T07:00:00');
+ current={...current,eclecticDayId:d.id,eclecticStarts:[...current.eclecticStarts,d.id]};
+ await save('ext-a',current);
+ current={...current,eclecticRounds:[...current.eclecticRounds,{round:i+5,scheduleId:d.id,gross:Array(18).fill(3)}]};
+ await save('ext-a',current);
+ await assert.rejects(save('ext-a',current),/ALREADY/);
+}
+assert.deepEqual((await read('ext-a')).eclecticRounds.map(r=>r.round),[1,5,6,7]);
+assert.deepEqual(await read('ext-b'),originalCards[1]);
+assert.deepEqual((await read('extend')).dailyReceipts,event.dailyReceipts);
+await clock('31T18:00:00');
+const late={id:'day-8',name:'Late',starts:'2027-01-01T06:00Z',ends:'2027-01-01T18:00Z'};
+await assert.rejects(save('extend',{...extended,roundSchedule:[...extended.roundSchedule,late],eclecticRounds:8,days:8,ends:late.ends}),/DAY_LOCKED/);
+console.log('Live Eclectmas extension: old guard rejects; new guard preserves cards and receipts, accepts rounds 5–7 and blocks destructive edits.');
 await db.close();
 console.log('Paid start and score protection passed');

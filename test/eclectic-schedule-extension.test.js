@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {entryDay,checkEclecticExtension,eclecticRoundCountChangesScoring,checkEntryDays} from '../src/eclecticEntrySchedule.js';
+import {reconcileCompetitionEdit} from '../src/competitionEdit.js';
+import {reconcileRecord,changedFields} from '../src/editProtection.js';
+import {eclecticLedger,startPaidDay} from '../src/eclecticMoney.js';
+import {eclecticBestGross,submitEclecticRound} from '../src/eclectic.js';
+import {competitionRoundCards} from '../src/competitionRoundCards.js';
+import {scoringWindowError} from '../src/roundSchedule.js';
+const now=Date.parse('2026-12-23T12:00Z');
+const days=[21,22,23,24,29,30,31].map((date,i)=>({...entryDay(i,'2026-12-21'),starts:`2026-12-${date}T06:00:00.000Z`,ends:`2026-12-${date}T18:00:00.000Z`,name:`Day ${i+1} — ${date} December`}));
+const holes=Array.from({length:18},(_,i)=>({si:i+1,n:i+1,par:4}));
+const base={id:'test-extension',format:'eclectic',status:'scheduled',dailyEntryPence:300,fee:3,days:4,eclecticRounds:4,eclecticScoring:'gross',roundSchedule:days.slice(0,4),starts:days[0].starts,ends:days[3].ends,course:'course',tee:'Test',holesMode:'18',dailyReceipts:{a:{days:['day-1'],paidOut:0}}};
+const draft={...base,days:7,eclecticRounds:7,roundSchedule:days,ends:days[6].ends};
+const reconcile=(b,l,r)=>reconcileRecord({baseline:b,local:l,remote:r,dirtyFields:changedFields(b,l)});
+test('append 29–31 December without any remote schedule edit or scoring reset',()=>{
+ const result=reconcileCompetitionEdit(base,draft,structuredClone(base));
+ assert.deepEqual(result.conflicts,[]);
+ assert.deepEqual(result.merged.roundSchedule,days);
+ assert.equal(result.merged.eclecticRounds,7);
+ assert.equal(result.merged.days,7);
+ assert.equal(result.merged.ends,days[6].ends);
+ assert.equal(eclecticRoundCountChangesScoring(base,result.merged,now),false);
+ assert.deepEqual(competitionRoundCards(result.merged).map(r=>r.roundId),days.map(d=>d.id));
+ assert.equal(scoringWindowError(result.merged,'2026-12-28T12:00Z'),'No Eclectic day is open for scoring. Check the daily schedule.');
+});
+test('independent concurrent day rename and fee receipt merge with extension; duplicate/conflicting extensions do not',()=>{
+ const remote=structuredClone(base);remote.roundSchedule[1].name='Tuesday';remote.dailyReceipts.b={days:['day-2']};
+ const result=reconcile(base,draft,remote);
+ assert.deepEqual(result.conflicts,[]);
+ assert.equal(result.merged.roundSchedule[1].name,'Tuesday');
+ assert.deepEqual(result.merged.dailyReceipts,remote.dailyReceipts);
+ assert.deepEqual(reconcile(base,draft,draft).conflicts,[]);
+ const conflicting=structuredClone(draft);conflicting.roundSchedule[4].name='Other';
+ assert.ok(reconcile(base,draft,conflicting).conflicts.length);
+ assert.ok(reconcile(base,{...draft,roundSchedule:[...days].reverse()},base).conflicts.length);
+ assert.ok(reconcile(base,{...base,roundSchedule:days.slice(0,3)},base).conflicts.length);
+ const overlap=structuredClone(draft);overlap.roundSchedule[4].starts=days[3].starts;
+ assert.ok(reconcile(base,overlap,base).conflicts.length);
+});
+test('past/closed extensions, opened round edits and malformed counts remain blocked',()=>{
+ assert.throws(()=>checkEclecticExtension({...base,status:'completed'},draft,now),/closing/);
+ assert.throws(()=>checkEclecticExtension(base,draft,Date.parse('2026-12-25')),/closing/);
+ const past=structuredClone(draft);past.roundSchedule[4].starts=days[1].starts;
+ assert.throws(()=>checkEclecticExtension(base,past,now));
+ assert.throws(()=>checkEclecticExtension(base,{...draft,eclecticRounds:6},now));
+ const moved=structuredClone(draft);moved.roundSchedule[0].ends='2026-12-21T17:00:00.000Z';
+ assert.throws(()=>checkEntryDays(moved.roundSchedule,base.roundSchedule,now));
+});
+for(const mode of ['gross','nett'])test(`live paid ${mode} extension retains completed scores, draft and receipts; only new starts add money`,t=>{
+ t.mock.timers.enable({apis:['Date'],now});
+ const competition={...base,eclecticScoring:mode};
+ const extended={...draft,eclecticScoring:mode};
+ const a={id:'a',compId:base.id,playerId:'a',playingHandicap:9,eclecticStarts:['day-1','day-2'],eclecticDayId:'day-2',gross:Array(18).fill(''),eclecticRounds:[{round:1,scheduleId:'day-1',gross:Array(18).fill(5)},{round:2,scheduleId:'day-2',gross:Array(18).fill(4)}]};
+ const b={id:'b',compId:base.id,playerId:'b',playingHandicap:12,eclecticStarts:['day-3'],eclecticDayId:'day-3',gross:[4,5,...Array(16).fill('')],eclecticRounds:[]};
+ const state={cards:[a,b],players:[{id:'a',name:'A'},{id:'b',name:'B'}],courses:[{id:'course',tees:[{name:'Test',rating:72,slope:113,holes}]}]};
+ const copy=structuredClone(state.cards),before=eclecticLedger(competition,state,now);
+ assert.deepEqual(eclecticLedger(extended,state,now),before);
+ assert.deepEqual(state.cards,copy);
+ assert.deepEqual(eclecticBestGross(a,18),Array(18).fill(4));
+ let played=a;
+ for(const day of days.slice(4)){
+  t.mock.timers.setTime(Date.parse(day.starts));
+  played=startPaidDay(played,extended);
+  assert.deepEqual(startPaidDay(played,extended),played);
+  played=submitEclecticRound({...played,gross:Array(18).fill(3)},extended,holes.map((_,i)=>i));
+ }
+ assert.deepEqual(played.eclecticRounds.slice(0,2),a.eclecticRounds);
+ assert.deepEqual(played.eclecticRounds.slice(2).map(r=>r.round),[5,6,7]);
+ assert.deepEqual(eclecticBestGross(played,18),Array(18).fill(3));
+ const after=eclecticLedger(extended,{...state,cards:[played,b]},Date.parse(extended.ends));
+ assert.equal(after.fund,1800);assert.equal(after.rows[0].paid,300);
+ assert.equal(after.rows[0].due,1200);assert.equal(after.rows.reduce((n,r)=>n+r.won,0),1800);
+});

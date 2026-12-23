@@ -1,4 +1,4 @@
-import {entryDay,checkEntryDays} from './eclecticEntrySchedule.js';
+import {entryDay,checkEntryDays,eclecticRoundCountChangesScoring} from './eclecticEntrySchedule.js';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
 import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
@@ -1233,6 +1233,13 @@ function CompModal({
       if(reconciled.conflicts.length)return alert('This competition changed in another session: '+reconciled.conflicts.join(', ')+'. Reopen Manage Competition to review both changes.');
       comp=reconciled.merged;
     }
+    let eclecticCountChanged=false;
+    try {
+      if(existing&&comp.format==='eclectic'){
+        eclecticCountChanged=eclecticRoundCountChangesScoring(liveExisting,comp);
+        if(paidEclectic(comp))checkEntryDays(comp.roundSchedule,liveExisting?.roundSchedule||[]);
+      }
+    }catch(error){return alert(error.message)}
     const holeSetChanged = !!existing && existing.holesMode !== holesMode;
     const scoringChanged =
       !!existing &&
@@ -1250,12 +1257,12 @@ function CompModal({
           JSON.stringify(existing.modifiedPoints || {}) !==
             JSON.stringify(modifiedPoints)) ||
         (format === "eclectic" &&
-          (+existing.eclecticRounds !== +eclecticRounds ||
+          (eclecticCountChanged ||
             existing.eclecticScoring !== eclecticScoring)));
     if(compCards.length && (dailyMoney || paidEclectic(existing)) && (
       !dailyMoney || !paidEclectic(existing) || comp.dailyEntryPence!==existing.dailyEntryPence || !recordsEqual(dailyPrizes,eclecticMoneySettings(existing)) || scoringChanged || course!==existing.course || tee!==existing.tee ||
-      existing.roundSchedule.some((d,i)=>d.id!==savedSchedule[i]?.id || (Date.parse(d.starts)<=Date.now() &&
-        (d.starts!==savedSchedule[i].starts || d.ends!==savedSchedule[i].ends)))))
+      liveExisting.roundSchedule.some((d,i)=>d.id!==comp.roundSchedule[i]?.id || (Date.parse(d.starts)<=Date.now() &&
+        (d.starts!==comp.roundSchedule[i].starts || d.ends!==comp.roundSchedule[i].ends)))))
       return alert('Keep the fee, scoring, course, tee and opened rounds unchanged once play starts.');
     if (
       scoringChanged &&

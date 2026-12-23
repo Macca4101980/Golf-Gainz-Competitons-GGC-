@@ -2762,7 +2762,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   function openAdminRound(row) {
     if (!admin) return;
     if(paid&&row.playerIds.some(id=>compCards.some(card=>card.playerId===id&&card.eclecticRounds?.length))&&
-      (!dayId||row.playerIds.every(id=>counted(id)||!started(id)))){
+      (!dayId||row.playerIds.every(id=>counted(id)))){
       setCorrectionIds(row.playerIds);return;
     }
     setCorrectionIds(null);

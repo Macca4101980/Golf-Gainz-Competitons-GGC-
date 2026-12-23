@@ -1,3 +1,4 @@
+import EclecticAdminCorrection from './EclecticAdminCorrection.jsx';
 import {entryDay,checkEntryDays,eclecticRoundCountChangesScoring} from './eclecticEntrySchedule.js';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
 import {recordsEqual} from './editProtection.js';
@@ -2483,6 +2484,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     }finally{setSavingDay(false)}
   }
   const [roundManager, setRoundManager] = useState(admin);
+  const [correctionIds,setCorrectionIds]=useState(null);
   const [showBoard, setShowBoard] = useState(false);
   useEffect(() => {
     if (setup) sessionStorage.setItem(groupDraftKey, JSON.stringify(groupIds));
@@ -2759,6 +2761,11 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   function openAdminRound(row) {
     if (!admin) return;
+    if(paid&&row.playerIds.some(id=>compCards.some(card=>card.playerId===id&&card.eclecticRounds?.length))&&
+      (!dayId||row.playerIds.every(id=>counted(id)||!started(id)))){
+      setCorrectionIds(row.playerIds);return;
+    }
+    setCorrectionIds(null);
     setSelectedGroupId(row.synthetic ? "__orphan__" : row.id);
     setGroupIds([...(row.playerIds || [])]);
     setSetup(!row.startedAt || (paid && row.playerIds.some(id=>!started(id))));
@@ -2973,7 +2980,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   const currentComp = state.comps.find((x) => x.id === c.id) || c;
   const activePairs = currentComp.pairs || [];
-  if(paid&&(scoringWindowError(c)||savingDay))return <div className="app"><main><p>{savingDay?'Saving round…':scoringWindowError(c)}</p>{!savingDay&&<button onClick={back}>Back</button>}</main></div>;
+  if(paid&&(savingDay||(scoringWindowError(c)&&!(roundManager&&admin))))return <div className="app"><main><p>{savingDay?'Saving round…':scoringWindowError(c)}</p>{!savingDay&&<button onClick={back}>Back</button>}</main></div>;
   if (roundManager && admin)
     return (
       <div className="app score adminRoundManager">
@@ -2993,6 +3000,9 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
               Open a scorecard to enter or correct scores, or remove a card
               created in error. Every admin action is recorded.
             </p>
+            {correctionIds&&paid?<EclecticAdminCorrection cards={compCards} competition={c} players={state.players} playerIds={correctionIds}
+             client={supabase} onBeforeSave={async()=>{if(CLOUD&&auth?.access_token)await saveCloud(state,setCloud,auth.access_token)}}
+             onSaved={()=>location.reload()} onClose={()=>setCorrectionIds(null)}/>:null}
             {roundRows.length ? (
               roundRows.map((row) => (
                 <div className="adminRoundRow" key={row.id}>
@@ -3027,6 +3037,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                     >
                       OPEN
                     </button>
+                    {paid&&row.playerIds.some(id=>compCards.some(card=>card.playerId===id&&card.eclecticRounds?.length))&&
+                     <button className="mini secondary" onClick={()=>setCorrectionIds(row.playerIds)}>EDIT SUBMITTED</button>}
                     <button
                       className="mini danger"
                       onClick={() => deleteAdminRound(row)}

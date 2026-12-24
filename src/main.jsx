@@ -1422,12 +1422,6 @@ function CompModal({
       close={closeDraft}
       title={existing ? "Edit competition" : "Create competition"}
     >
-      {liveExisting?.leagueId&&(liveExisting.resultsEmbargo?.enabled||state.leagues.some(l=>l.id===liveExisting.leagueId&&(l.builderTemplateId==='winter-league-farthingstone'||l.handicapSettings?.mode==='team-performance')))&&!['cancelled','deleted'].includes(liveExisting.status)&&<FullResultsReleaseEditor comp={liveExisting} onSave={async(value,expected)=>{
-        const next=updateFullResultsRelease(state,liveExisting.id,me?.id,value,expected);
-        setState(next);
-        if(CLOUD&&auth?.access_token)await saveCloud(next,setCloud,auth.access_token,{releaseCompId:liveExisting.id});
-        close();
-      }}/>}
       <label>
         Group
         <select
@@ -1802,6 +1796,12 @@ function CompModal({
         </>}
       </>:<label>Scoring closes<input type="datetime-local" value={explicitEnd?toLocalDateTime(explicitEnd):''} onChange={e=>setExplicitEnd(e.target.value)}/><small>Set an exact closing time, or leave blank to use the duration.</small></label>}
       {!dailyMoney&&existing&&!['draft','scheduled'].includes(effectiveCompStatus(existing))&&<label>Scoring opens<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)}/></label>}
+      {liveExisting?.leagueId&&(liveExisting.resultsEmbargo?.enabled||state.leagues.some(l=>l.id===liveExisting.leagueId&&(l.builderTemplateId==='winter-league-farthingstone'||l.handicapSettings?.mode==='team-performance')))&&!['cancelled','deleted'].includes(liveExisting.status)&&<FullResultsReleaseEditor comp={liveExisting} onSave={async(value,expected)=>{
+        const next=updateFullResultsRelease(state,liveExisting.id,me?.id,value,expected);
+        setState(next);
+        if(CLOUD&&auth?.access_token)await saveCloud(next,setCloud,auth.access_token,{releaseCompId:liveExisting.id});
+        close();
+      }}/>}
       {(!existing ||
         ["draft", "scheduled"].includes(effectiveCompStatus(existing))) && (
         <>

@@ -8,11 +8,9 @@ export default function FullResultsReleaseEditor({comp,onSave}){
   setBusy(true);setError('');
   try{await onSave(value,expected);setExpected(value)}catch(e){setError(e.message||'Could not save release time. Please retry.')}finally{setBusy(false)}
  }
- return <div className="card">
-  <h3>FULL SCORES RELEASE</h3>
-  <label>Release date &amp; time (UK)<input type="datetime-local" aria-label="Full scores release date and time" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}/></label>
-  <small>Only changes when provisional results become full results. Scoring opens and closes at the existing times.</small>
+ return <>
+  <label>Full scores release (UK time)<input type="datetime-local" aria-label="Full scores release date and time" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}/><small>When provisional results become full results. Scoring times stay unchanged.</small></label>
   {error&&<p role="alert">{error}</p>}
-  <button type="button" className="primary" disabled={busy||!value||value===expected} onClick={save}>{busy?'SAVING…':'SAVE RELEASE TIME'}</button>
- </div>
+  {(value!==expected||busy||error)&&<button type="button" className="primary" disabled={busy||!value||value===expected} onClick={save}>{busy?'SAVING…':'SAVE RELEASE TIME'}</button>}
+ </>
 }

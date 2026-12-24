@@ -38,6 +38,9 @@ test('release input and save action are present in the two management routes',()
  const editor=readFileSync(new URL('../src/FullResultsReleaseEditor.jsx',import.meta.url),'utf8');
  const league=readFileSync(new URL('../src/CompetitionGroups.jsx',import.meta.url),'utf8');
  assert.match(main,/<FullResultsReleaseEditor comp=\{liveExisting\}/);
+ const schedule=main.indexOf('<h3>ROUND SCHEDULE</h3>'),opening=main.indexOf('Scoring opens<input',schedule),release=main.indexOf('<FullResultsReleaseEditor comp={liveExisting}'),launch=main.indexOf('<h3>COMPETITION LAUNCH</h3>',schedule);
+ assert(schedule>=0&&opening>schedule&&release>opening&&release<launch,'Release input belongs in the round schedule next to the scoring dates.');
+ assert.doesNotMatch(editor,/className="card"|<h3>/);
  assert.match(main,/updateFullResultsRelease\(state,liveExisting.id,me\?\.id,value,expected\)/);
  assert.match(editor,/type="datetime-local"/);
  assert.match(editor,/SAVE RELEASE TIME/);

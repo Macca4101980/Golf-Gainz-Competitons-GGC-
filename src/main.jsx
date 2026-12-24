@@ -1,3 +1,4 @@
+import SideMatches from './SideMatches.jsx';
 import EclecticAdminCorrection from './EclecticAdminCorrection.jsx';
 import {entryDay,checkEntryDays,eclecticRoundCountChangesScoring} from './eclecticEntrySchedule.js';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
@@ -3173,6 +3174,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         </div>
       </header>
       <main>
+        <SideMatches c={c} state={state} me={me} client={supabase} position="top"/>
         <button className="secondary" onClick={() => setShowBoard((v) => !v)}>
           <Trophy /> {showBoard ? "HIDE" : "VIEW"} LIVE LEADERBOARD
         </button>
@@ -3465,6 +3467,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
             <CheckCircle2 /> {c.format === "eclectic" ? "SUBMIT ECLECTIC ROUND" : "SUBMIT ROUND"}
           </button>
         </div>
+        <SideMatches c={c} state={state} me={me} client={supabase}/>
       </main>
     </div>
   );

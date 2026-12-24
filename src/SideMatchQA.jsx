@@ -1,0 +1,22 @@
+import React from 'react';
+import SideMatches from './SideMatches.jsx';
+const ids=['anthony','dan','alan','fatty'],names=['Anthony McCormack','Dan Prescott','Alan Burnett','Fatty'];
+const players=ids.map((id,i)=>({id,name:names[i],authUserId:'user-'+id,hi:[7.8,7.1,14.2,12.2][i]}));
+const society={id:'group',name:'Winter League',ownerId:ids[0],members:ids};
+const holes=Array.from({length:18},(_,i)=>({n:i+1,par:[4,4,3,5,4,4,3,4,5][i%9],si:i+1}));
+const tee={name:'Green',slope:113,rating:72,holes};
+const snapshot={id:'course',name:'Northampton GC',tee};
+const current={id:'week9',name:'Winter League – Week 9',societyId:'group',format:'4bbb-stableford',entries:ids.slice(0,2),course:'course',courseSnapshot:snapshot,tee:'Green',holesMode:'18',starts:new Date(Date.now()-86400000).toISOString(),ends:new Date(Date.now()+86400000).toISOString()};
+const days=[{id:'day3',name:'Day 3 · 23 December',starts:new Date(Date.now()-86400000).toISOString(),ends:new Date(Date.now()+86400000).toISOString()}];
+const eclectic={...current,id:'eclectic',name:'Eclectmas',format:'eclectic',roundSchedule:days,entries:ids.slice(2)};
+const state={players,societies:[society],comps:[current,eclectic],cards:ids.map((id,i)=>({id:'card-'+id,compId:i<2?'week9':'eclectic',playerId:id,handicapIndexUsed:players[i].hi,gross:holes.map((h,j)=>h.par+((i+j)%4===0?0:1)),...(i>=2?{eclecticDayId:'day3'}:{})})),courses:[]};
+const golfers=ids.map((id,i)=>({playerId:id,name:names[i],userId:players[i].authUserId,compId:i<2?'week9':'eclectic',dayId:i<2?null:'day3'}));
+const match={id:'match1',creator:'user-anthony',society_id:'group',mode:'stableford',method:'betterball',allowance:100,golfers};
+const replies=golfers.slice(1).map(g=>({match_id:match.id,user_id:g.userId,decision:'accepted',comp_id:g.compId,day_id:g.dayId}));
+const params=new URLSearchParams(location.search),screen=params.get('screen')||'results';
+const invite=screen==='invite',create=screen==='create',me=invite?players[2]:players[0],c=invite?eclectic:current;
+const demo={matches:create?[]:[match],replies:invite?replies.filter(r=>r.user_id!==me.authUserId):replies,creating:create,expanded:!invite,golfers:ids,sources:Object.fromEntries(golfers.map(g=>[g.playerId,JSON.stringify([g.compId,g.dayId])]))};
+export default function SideMatchQA(){return <div className="app score groupScore" style={{maxWidth:430,margin:'0 auto',minHeight:'100vh',background:'#0c170f',color:'#f1f6ef',padding:0}}><header style={{position:'static',display:'flex',gap:12,padding:'17px 14px',borderBottom:'1px solid #34533b'}}><span>‹</span><div><b>{c.name}</b><small>Northampton GC · Green</small></div></header><main style={{padding:'10px 12px',display:'block'}}><div style={{color:'#b8d0bc',fontSize:12,marginBottom:8}}>SIDE MATCH QA · SAMPLE SCORES ONLY</div>
+{invite?<><SideMatches c={c} me={me} state={state} position="top" demo={demo}/><div className="card" style={{padding:13,background:'#182d1e'}}><b>ECLECTIC SCORECARD</b><p>Day 3 · 23 December</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',textAlign:'center',gap:12}}><b>HOLE</b><b>ALAN</b><b>FATTY</b>{[1,2,3,4,5,6].map(n=><React.Fragment key={n}><span>{n}</span><span>5</span><span>4</span></React.Fragment>)}</div></div></>:<>{!create&&<><div className="card" style={{padding:14,margin:'0 0 12px',background:'#17291b'}}><b>TEAM TOTALS</b><p>Very Little Helps</p><small>Dan Prescott & Anthony McCormack</small><div style={{display:'flex',gap:12,marginTop:9}}>{[29,36].map((points,i)=><div key={i} style={{flex:1,background:'#203b27',padding:12,borderRadius:12}}><small>{i?'THROUGH 18':'PROVISIONAL · 1–15'}</small><h2 style={{margin:'5px 0'}}>{points} pts</h2><small>{i?'18/18':'15/15'} holes entered</small></div>)}</div></div><div style={{borderRadius:14,padding:14,background:'#f2f6f0',color:'#102015',marginBottom:12}}><b>LIVE GROUP ROUND</b><p style={{margin:'4px 0'}}><b>Anthony McCormack · Dan Prescott</b></p><small>Scores save to each golfer’s own card.</small></div><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,margin:'8px 0'}}>{['SCORECARD LIST','CHANGE GROUP','RESTART ROUND','SUBMIT ROUND'].map((t,i)=><button key={t} style={{minHeight:44,borderRadius:10,border:'1px solid #435747',background:i===3?'#79e747':i===2?'#542222':'#14251a',color:i===3?'#10220e':'#eef6ec',fontWeight:800,fontSize:13}}>{t}</button>)}</div></>}<SideMatches c={c} me={me} state={state} demo={demo}/></>}
+</main></div>}
+

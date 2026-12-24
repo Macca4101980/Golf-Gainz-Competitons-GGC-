@@ -1926,3 +1926,6 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .card.ggcMembership .ggcMembershipPlans .secondary:disabled{background:#23382a!important;color:#c7d8ca!important;border-color:#49634e!important;opacity:.75!important}
 .card.ggcMembership .ggcMembershipPlans button{-webkit-tap-highlight-color:rgba(97,233,67,.18)}
 .card.ggcMembership p.ggcMembershipCheckoutError{color:#ffd4ca;background:#3b2020;border:1px solid #8f5148;border-radius:10px;padding:10px;margin-top:8px}
+
+/* Show a real input rather than an invisible overlay for full results release. */
+.leagueTimelineRelease .leagueReleasePicker{grid-column:2/-1;width:100%;min-width:0;min-height:44px;margin:0;opacity:1;color:#142019;background:#f4f7f5;box-sizing:border-box}

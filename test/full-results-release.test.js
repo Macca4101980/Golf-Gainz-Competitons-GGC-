@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {updateFullResultsRelease} from '../src/fullResultsRelease.js';
+import {publicVisibility} from '../src/resultVisibility.js';
+import {readFileSync} from 'node:fs';
+
+const fixture=()=>({societies:[{id:'group',ownerId:'owner',admins:['admin']}],leagues:[{id:'league',societyId:'group'}],comps:[{
+ id:'week',leagueId:'league',societyId:'group',status:'completed',starts:'2026-12-18T06:00:00Z',ends:'2026-12-24T18:00:00Z',
+ resultsEmbargo:{enabled:true,provisionalAt:'2026-12-18T06:00:00Z',releaseAt:'2026-12-24T18:00:00.000Z',visibleThroughHole:15,withholdOom:true},
+ fee:5,courseSnapshot:{id:'course'},entries:['golfer']
+},{id:'other-week',leagueId:'league'}],cards:[{id:'card',compId:'week',gross:Array(18).fill(4),submitted:true}],payments:[{id:'payment'}]});
+
+test('organiser can delay or bring forward the release without changing other data',()=>{
+ const state=fixture(),before=structuredClone(state);
+ const changed=updateFullResultsRelease(state,'week','admin','2026-12-26T19:00','2026-12-24T18:00');
+ assert.deepEqual(state,before);
+ const c=changed.comps[0];
+ assert.deepEqual(c.resultsEmbargo,{...state.comps[0].resultsEmbargo,releaseAt:'2026-12-26T19:00:00.000Z'});
+ assert.deepEqual({...c,resultsEmbargo:state.comps[0].resultsEmbargo,updatedAt:undefined},{...state.comps[0],updatedAt:undefined});
+ for(const key of ['cards','payments','leagues','societies'])assert.equal(changed[key],state[key]);
+ assert.equal(changed.comps[1],state.comps[1]);
+ assert.deepEqual(publicVisibility(c,Date.parse('2026-12-24T18:00Z')),{provisional:true,visibleThrough:15});
+ assert.deepEqual(publicVisibility(c,Date.parse('2026-12-26T19:00Z')),{provisional:false,visibleThrough:18});
+ const early=updateFullResultsRelease(changed,'week','owner','2026-12-25T09:00','2026-12-26T19:00');
+ assert.equal(early.comps[0].resultsEmbargo.releaseAt,'2026-12-25T09:00:00.000Z');
+ assert.deepEqual(publicVisibility(early.comps[0],Date.parse('2026-12-25T09:00Z')),{provisional:false,visibleThrough:18});
+ assert.equal(JSON.parse(JSON.stringify(early)).comps[0].ends,state.comps[0].ends);
+});
+test('invalid, non-admin and concurrent edits are rejected',()=>{
+ const state=fixture();
+ for(const value of ['', '2026-12-17T18:00','2026-12-18T06:00'])assert.throws(()=>updateFullResultsRelease(state,'week','admin',value,'2026-12-24T18:00'));
+ assert.throws(()=>updateFullResultsRelease(state,'week','golfer','2026-12-26T19:00','2026-12-24T18:00'),/organisers/);
+ const changed=updateFullResultsRelease(state,'week','admin','2026-12-26T19:00','2026-12-24T18:00');
+ assert.throws(()=>updateFullResultsRelease(changed,'week','owner','2026-12-27T19:00','2026-12-24T18:00'),/another session/);
+});
+test('release input and save action are present in the two management routes',()=>{
+ const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ const editor=readFileSync(new URL('../src/FullResultsReleaseEditor.jsx',import.meta.url),'utf8');
+ const league=readFileSync(new URL('../src/CompetitionGroups.jsx',import.meta.url),'utf8');
+ assert.match(main,/<FullResultsReleaseEditor comp=\{liveExisting\}/);
+ assert.match(main,/updateFullResultsRelease\(state,liveExisting.id,me\?\.id,value,expected\)/);
+ assert.match(editor,/type="datetime-local"/);
+ assert.match(editor,/SAVE RELEASE TIME/);
+ assert.match(league,/className="leagueReleasePicker" aria-label="Full scores release"/);
+});

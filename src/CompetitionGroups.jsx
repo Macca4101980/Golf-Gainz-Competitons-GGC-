@@ -63,7 +63,8 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
  const changeDuration=value=>{const days=Math.max(1,Math.min(31,Number(value)||1));setDraft(current=>({...current,durationDays:days,ends:endFromDuration(current.starts,days)}))};
  const closeEditor=()=>{setDraft(makeDraft(comp));setEditing(false)};
  const save=()=>{
-  const starts=toIso(draft.starts),ends=toIso(draft.ends),provisionalAt=toIso(draft.provisionalAt),releaseAt=toIso(draft.releaseAt);
+  const unchanged=(value,original)=>value===toLocalDateTime(original)?original||null:toIso(value);
+  const starts=unchanged(draft.starts,comp.starts),ends=unchanged(draft.ends,comp.ends),provisionalAt=unchanged(draft.provisionalAt,comp.resultsEmbargo?.provisionalAt),releaseAt=unchanged(draft.releaseAt,comp.resultsEmbargo?.releaseAt);
   if(!draft.name.trim())return alert('Enter a competition name.');
   if(!starts||!ends)return alert('Choose the opening and closing times.');
   if(Date.parse(ends)<=Date.parse(starts))return alert('Closing time must be after opening time.');
@@ -169,9 +170,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
 <strong>Full scores live</strong>
 <small>Final scores published</small>
 </span>
-        <span className="leagueTimelineValue">{displayDateTime(draft.releaseAt)}</span>
-<b className="leagueTimelineChevron" aria-hidden="true">›</b>
-        <input className="leagueTimelinePicker" aria-label="Full scores release" type="datetime-local" value={draft.releaseAt} disabled={!editable} onChange={e=>change('releaseAt',e.target.value)}/>
+        {editable?<input className="leagueReleasePicker" aria-label="Full scores release" type="datetime-local" value={draft.releaseAt} onChange={e=>change('releaseAt',e.target.value)}/>:<span className="leagueTimelineValue">{displayDateTime(draft.releaseAt)}</span>}
        </label>
       </div>
      </div>

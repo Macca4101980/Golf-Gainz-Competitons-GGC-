@@ -1,3 +1,4 @@
+import {recordsEqual} from './editProtection.js';
 import {savedUkTime,ukTime} from './eclecticEntrySchedule.js';
 
 // Updating the publication date never changes the scoring deadline or card data.
@@ -21,4 +22,11 @@ export function updateFullResultsRelease(state,compId,actorId,value,expected,now
  const resultsEmbargo=releaseDatePatch(comp,value);
  if(comp.resultsEmbargo?.enabled&&comp.resultsEmbargo.releaseAt===resultsEmbargo.releaseAt)return state;
  return {...state,comps:state.comps.map(c=>c.id===compId?{...c,resultsEmbargo,updatedAt:now.toISOString()}:c)};
+}
+
+// A partial sync can save the release even while an unrelated card is retained.
+export function releaseChangeAcknowledged(coordinator,snapshot,id){
+ const desired=snapshot.comps?.find(c=>c.id===id);
+ const accepted=coordinator.getBaseline()?.comps?.find(c=>c.id===id);
+ return !!desired?.resultsEmbargo&&!!accepted?.resultsEmbargo&&recordsEqual(accepted.resultsEmbargo,desired.resultsEmbargo);
 }

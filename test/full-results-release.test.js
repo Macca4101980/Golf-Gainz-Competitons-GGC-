@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {updateFullResultsRelease} from '../src/fullResultsRelease.js';
+import {updateFullResultsRelease,releaseChangeAcknowledged} from '../src/fullResultsRelease.js';
 import {publicVisibility} from '../src/resultVisibility.js';
 import {readFileSync} from 'node:fs';
 
@@ -42,4 +42,11 @@ test('release input and save action are present in the two management routes',()
  assert.match(editor,/type="datetime-local"/);
  assert.match(editor,/SAVE RELEASE TIME/);
  assert.match(league,/className="leagueReleasePicker" aria-label="Full scores release"/);
+});
+
+test('only confirms a release when the specific competition embargo is acknowledged',()=>{
+ const state=fixture(),next=updateFullResultsRelease(state,'week','admin','2026-12-26T19:00','2026-12-24T18:00');
+ assert.equal(releaseChangeAcknowledged({getBaseline:()=>state},next,'week'),false);
+ assert.equal(releaseChangeAcknowledged({getBaseline:()=>next},next,'week'),true);
+ assert.equal(releaseChangeAcknowledged({getBaseline:()=>null},next,'week'),false);
 });

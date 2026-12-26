@@ -6,6 +6,8 @@ import {paidEclectic} from './eclecticMoney.js';
 function Totals({row}){
  return <>
   <p>{pounds(row.fees)} entry incl. any 2s fee · {pounds(row.paid)} paid in</p>
+  {row.costPence>0&&<small>Includes {pounds(row.costPence)} running costs</small>}
+  {row.fees>0&&row.due===0&&<b>ENTRY FEE PAID · {pounds(row.paid)}</b>}
   <div className="myMoneyTotals">
    <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
    <span><small>WON</small><b>{pounds(row.won)}</b></span>
@@ -29,6 +31,7 @@ export function StandaloneAccounts({c,state,me,setState}){
  }
  return <>
   <p className="muted">{rows.filter(r=>r.fees>0).length} entrants · {pounds(ledger.entryPence)} per golfer{ledger.twoPence>0?` + ${pounds(ledger.twoPence)} 2s`:''}</p>
+  {ledger.costPence>0&&<p>{pounds(ledger.costPence)} running costs per golfer · {pounds(ledger.prizeEntryPence)} to prizes</p>}
   {prizes.map(p=><div className="eclecticPrizeRow" key={p.label}><span><b>{p.label}</b>{ledger.closed&&<small>{p.awards.map(a=>`${a.name} ${pounds(a.amount)}`).join(' · ')||'No qualifying result · unallocated'}</small>}</span><strong>{pounds(p.pot)}</strong></div>)}
   {!ledger.closed&&<p className="muted">Winnings are allocated when the competition is complete and full results are released.</p>}
   <h4>COMPETITION RECONCILIATION</h4>
@@ -37,6 +40,7 @@ export function StandaloneAccounts({c,state,me,setState}){
    <span><small>PAID IN</small><b>{pounds(ledger.paidIn)}</b></span>
    <span><small>PAID OUT</small><b>{pounds(ledger.paidOut)}</b></span>
   </div>
+  {ledger.runningCosts>0&&<p>{pounds(ledger.runningCosts)} total running costs reserved (not prize money)</p>}
   <p>{pounds(ledger.due)} entry fees outstanding · {pounds(ledger.paidIn-ledger.paidOut)} recorded balance</p>
   {ledger.closed&&<p>{pounds(ledger.unallocated)} unallocated prize fund</p>}
   <h4>ENTRY FEES &amp; WINNINGS</h4>

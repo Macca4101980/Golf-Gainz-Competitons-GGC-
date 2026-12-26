@@ -1,3 +1,4 @@
+import {competitionEntryPence,competitionPrizeEntryPence,validateRunningCosts,runningCostPence} from './competitionFees.js';
 import FullResultsReleaseEditor from './FullResultsReleaseEditor.jsx';
 import {updateFullResultsRelease,releaseChangeAcknowledged} from './fullResultsRelease.js';
 import SideMatches from './SideMatches.jsx';
@@ -6,7 +7,7 @@ import {entryDay,checkEntryDays,eclecticRoundCountChangesScoring} from './eclect
 import {reconcileCompetitionEdit} from './competitionEdit.js';
 import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
-import {eclecticMoneySettings,validateEclecticMoney,eclecticEntryPence} from './eclecticMoneySettings.js';
+import {eclecticMoneySettings,validateEclecticMoney} from './eclecticMoneySettings.js';
 import {paidEclectic,startPaidDay,pounds} from './eclecticMoney.js';
 import {EclecticCompetitionMoney,EclecticPots} from './EclecticMoney.jsx';
 import SyncConflictReview from './SyncConflictReview.jsx';
@@ -847,10 +848,11 @@ function CompModal({
   const tee = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.tee || "" : singleTee;
   const [chargeStarts,setChargeStarts]=useState(paidEclectic(existing));
   const dailyMoney=chargeStarts && format==='eclectic' && !batchMode;
-  const [dailyFee,setDailyFee]=useState((existing?.dailyEntryPence??300)/100);
+  const [dailyFee,setDailyFee]=useState(existing?.dailyEntryPence?competitionEntryPence(existing)/100:3);
   const [dailyPrizes,setDailyPrizes]=useState(()=>eclecticMoneySettings(existing));
   const moneyLocked=!!existing&&(state.cards||[]).some(card=>card.compId===existing.id);
   const [fee, setFee] = useState(existing?.fee ?? 0);
+  const [runningCosts,setRunningCosts]=useState(runningCostPence(existing||preset)/100);
   const [days, setDays] = useState(existing?.days || 1);
   const [durationChoice, setDurationChoice] = useState(
     [1, 2, 3, 7].includes(+(existing?.days || 1))
@@ -945,7 +947,7 @@ function CompModal({
       setTee(d.tee ?? tee);
       setBatchRoundCourses(d.batchRoundCourses ?? batchRoundCourses);
       setChargeStarts(d.chargeStarts??false);setDailyFee(d.dailyFee??3);setDailyPrizes(d.dailyPrizes??eclecticMoneySettings(existing));
-      setFee(d.fee ?? fee);
+      setFee(d.fee ?? fee);setRunningCosts(d.runningCosts??0);
       setDurationChoice(d.durationChoice ?? durationChoice);
       setCustomDays(d.customDays ?? customDays);
       setStartMode(d.startMode ?? startMode);
@@ -980,7 +982,7 @@ function CompModal({
       minimumDrivesPerPlayer,scrambleRanking,
       course,
       tee,
-      fee,
+      fee,runningCosts,
       durationChoice,
       customDays,
       startMode,
@@ -1009,7 +1011,7 @@ function CompModal({
     minimumDrivesPerPlayer,scrambleRanking,
     course,
     tee,
-    fee,
+    fee,runningCosts,
     durationChoice,
     customDays,
     startMode,
@@ -1139,8 +1141,10 @@ function CompModal({
       }
       validateWindow({starts:starts.toISOString(),ends:ends.toISOString()});
     }catch(error){return alert(error.message)}
+    let feeBreakdown;
+    try{feeBreakdown=validateRunningCosts(dailyMoney?dailyFee:fee,(isSwindle(selectedLeague)||leagueId)?0:runningCosts)}catch(e){return alert(e.message)}
     if(dailyMoney){
-      try{validateEclecticMoney(eclecticEntryPence(dailyFee),dailyPrizes)}catch(e){return alert(e.message)}
+      try{validateEclecticMoney(feeBreakdown.prize,dailyPrizes)}catch(e){return alert(e.message)}
       if(!Number.isInteger(+eclecticRounds)||+eclecticRounds<2||+eclecticRounds>20)return alert("Choose 2–20 rounds.");
       if(CLOUD&&!APP_FIELD_STORE_ENABLED)return alert("Daily fees require field sync.");
       if(leagueId||holesMode!=='18'||!savedSchedule.length||savedSchedule.length>20)
@@ -1201,7 +1205,8 @@ function CompModal({
       course,
       tee,
       courseSnapshot,
-      fee: isSwindle(selectedLeague)?swindleRules(selectedLeague).entryPence/100:+fee,
+      fee: isSwindle(selectedLeague)?swindleRules(selectedLeague).entryPence/100:feeBreakdown.total/100,
+      ...(feeBreakdown.deduction||existing?.runningCostPence?{runningCostPence:feeBreakdown.deduction}:{}),
       days: duration,
       holesMode,
       separateDailyPots: separate,
@@ -1209,7 +1214,7 @@ function CompModal({
       splitMode,
       payouts:isSwindle(selectedLeague)?{overall:0,front9:0,back9:0}:payouts,
       overallSplit,
-      ...(dailyMoney?{dailyEntryPence:eclecticEntryPence(dailyFee),eclecticMoney:dailyPrizes,fee:eclecticEntryPence(dailyFee)/100,payoutMode:'thirds',splitMode:'winner',
+      ...(dailyMoney?{dailyEntryPence:feeBreakdown.prize,eclecticMoney:dailyPrizes,fee:feeBreakdown.total/100,payoutMode:'thirds',splitMode:'winner',
         days:savedSchedule.length,separateDailyPots:false,payouts:{overall:100/3,front9:100/3,back9:100/3},
         overallSplit:{first:100,second:0,third:0}}:{}),
       starts: starts.toISOString(),
@@ -1265,7 +1270,7 @@ function CompModal({
           (eclecticCountChanged ||
             existing.eclecticScoring !== eclecticScoring)));
     if(compCards.length && (dailyMoney || paidEclectic(existing)) && (
-      !dailyMoney || !paidEclectic(existing) || comp.dailyEntryPence!==existing.dailyEntryPence || !recordsEqual(dailyPrizes,eclecticMoneySettings(existing)) || scoringChanged || course!==existing.course || tee!==existing.tee ||
+      !dailyMoney || !paidEclectic(existing) || comp.dailyEntryPence!==existing.dailyEntryPence || runningCostPence(comp)!==runningCostPence(existing) || !recordsEqual(dailyPrizes,eclecticMoneySettings(existing)) || scoringChanged || course!==existing.course || tee!==existing.tee ||
       liveExisting.roundSchedule.some((d,i)=>d.id!==comp.roundSchedule[i]?.id || (Date.parse(d.starts)<=Date.now() &&
         (d.starts!==comp.roundSchedule[i].starts || d.ends!==comp.roundSchedule[i].ends)))))
       return alert('Keep the fee, scoring, course, tee and opened rounds unchanged once play starts.');
@@ -1711,17 +1716,18 @@ function CompModal({
           <input type="checkbox" checked={chargeStarts} disabled={moneyLocked&&paidEclectic(existing)} onChange={e=>setChargeStarts(e.target.checked)}/>
           Charge per golfer per day started
         </label>}
-        {dailyMoney&&<div style={{gridColumn:'1 / -1'}}><EclecticMoneySettings fee={dailyFee} onFee={setDailyFee} settings={dailyPrizes} onChange={setDailyPrizes} locked={moneyLocked}/></div>}
+        {dailyMoney&&<div style={{gridColumn:'1 / -1'}}><EclecticMoneySettings fee={dailyFee} onFee={setDailyFee} settings={dailyPrizes} onChange={setDailyPrizes} locked={moneyLocked} runningCosts={runningCosts} onRunningCosts={setRunningCosts}/></div>}
         {!dailyMoney&&!isSwindle(selectedLeague)&&<label>
-          £ per player
+          Entry fee per player (£)
           <input
             type="number"
             min="0"
-            step="0.5"
+            step="0.01"
             value={fee}
             onChange={(e) => setFee(e.target.value)}
           />
         </label>}
+        {!dailyMoney&&!isSwindle(selectedLeague)&&!leagueId&&<label>Running costs per player (£)<input type="number" min="0" max={fee||0} step="0.01" value={runningCosts} onChange={e=>setRunningCosts(e.target.value)}/><small>Prize contribution: {pounds(Math.max(0,Math.round((Number(fee||0)-Number(runningCosts||0))*100)))} per golfer. Running costs are included in the full entry fee.</small></label>}
         {!dailyMoney&&<label>
           Duration
           <select
@@ -2386,8 +2392,8 @@ function winterLeagueCardHandicap(c,state,playerId){
 }
 function calcCard(card,c,state){const h=winterLeagueCardHandicap(c,state,card.playerId);return scoreCard(h?{...card,playingHandicap:h.playingHandicap}:card,c,state)}
 function money2(n){return `£${(Math.round((Number(n)||0)*100)/100).toFixed(2)}`}
-function overallPrize(c,place){if(paidEclectic(c))return 0;if(effectiveCompStatus(c)!=='completed')return 0;const entrants=(c.entries||[]).length;const pot=entrants*(+c.fee||0);const overallPct=+(c.payouts?.overall??100);const split=c.overallSplit||{first:100,second:0,third:0};const pct=place===0?+split.first||0:place===1?+split.second||0:place===2?+split.third||0:0;return pot*overallPct/100*pct/100}
-function SidePotResults({c,state,pairRows=null}){if(paidEclectic(c))return null;if(effectiveCompStatus(c)!=='completed'||c.holesMode!=='18'||!(+c.payouts?.front9>0||+c.payouts?.back9>0))return null;const total=(c.entries||[]).length*(+c.fee||0);const lower=!!FORMAT_RULES[c.format]?.lowerWins;const side=(start,pct,label)=>{if(!(pct>0))return null;let rows=[];if(pairRows){rows=pairRows.map(r=>({name:r.ids.map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),v:(r.holes||[]).slice(start,start+9).filter(Boolean).reduce((a,h)=>a+(+h.value||0),0)}))}else{rows=(state.cards||[]).filter(x=>x.compId===c.id).map(card=>{const r=scoreCard(card,c,state);const hs=(r.holes||[]).slice(start,start+9);let v;if(c.format==='gross-stroke')v=hs.reduce((a,h)=>a+(+h.gross||0),0);else if(['stroke','max-score','eclectic'].includes(c.format))v=hs.reduce((a,h)=>a+(+h.net||0),0);else if(c.format==='par-bogey')v=hs.reduce((a,h)=>a+(+h.bogey||0),0);else if(c.format==='modified-stableford')v=hs.reduce((a,h)=>a+(+h.modifiedPoints||0),0);else if(c.format==='waltz')v=hs.reduce((a,h)=>a+(+h.waltzPoints||0),0);else v=hs.reduce((a,h)=>a+(+h.points||0),0);return{name:r.player?.name+(r.player?.guest?' (Guest)':''),v}}).filter(x=>x.name)}if(!rows.length)return null;rows.sort(lower?(a,b)=>a.v-b.v:(a,b)=>b.v-a.v);const best=rows[0].v,winners=rows.filter(x=>x.v===best),pot=total*pct/100,share=pot/winners.length;return <div className="leaderrow"><span><b>{label}</b><small>{winners.map(x=>x.name).join(' & ')}{winners.length>1?' · tied':''}</small></span><em>{money2(pot)}{winners.length>1&&<small> · {money2(share)} each</small>}</em></div>};return <div className="card"><h3>FRONT / BACK 9 PRIZES</h3>{side(0,+c.payouts?.front9||0,'Front 9')}{side(9,+c.payouts?.back9||0,'Back 9')}</div>}
+function overallPrize(c,place){if(paidEclectic(c))return 0;if(effectiveCompStatus(c)!=='completed')return 0;const entrants=(c.entries||[]).length;const pot=entrants*competitionPrizeEntryPence(c)/100;const overallPct=+(c.payouts?.overall??100);const split=c.overallSplit||{first:100,second:0,third:0};const pct=place===0?+split.first||0:place===1?+split.second||0:place===2?+split.third||0:0;return pot*overallPct/100*pct/100}
+function SidePotResults({c,state,pairRows=null}){if(paidEclectic(c))return null;if(effectiveCompStatus(c)!=='completed'||c.holesMode!=='18'||!(+c.payouts?.front9>0||+c.payouts?.back9>0))return null;const total=(c.entries||[]).length*competitionPrizeEntryPence(c)/100;const lower=!!FORMAT_RULES[c.format]?.lowerWins;const side=(start,pct,label)=>{if(!(pct>0))return null;let rows=[];if(pairRows){rows=pairRows.map(r=>({name:r.ids.map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),v:(r.holes||[]).slice(start,start+9).filter(Boolean).reduce((a,h)=>a+(+h.value||0),0)}))}else{rows=(state.cards||[]).filter(x=>x.compId===c.id).map(card=>{const r=scoreCard(card,c,state);const hs=(r.holes||[]).slice(start,start+9);let v;if(c.format==='gross-stroke')v=hs.reduce((a,h)=>a+(+h.gross||0),0);else if(['stroke','max-score','eclectic'].includes(c.format))v=hs.reduce((a,h)=>a+(+h.net||0),0);else if(c.format==='par-bogey')v=hs.reduce((a,h)=>a+(+h.bogey||0),0);else if(c.format==='modified-stableford')v=hs.reduce((a,h)=>a+(+h.modifiedPoints||0),0);else if(c.format==='waltz')v=hs.reduce((a,h)=>a+(+h.waltzPoints||0),0);else v=hs.reduce((a,h)=>a+(+h.points||0),0);return{name:r.player?.name+(r.player?.guest?' (Guest)':''),v}}).filter(x=>x.name)}if(!rows.length)return null;rows.sort(lower?(a,b)=>a.v-b.v:(a,b)=>b.v-a.v);const best=rows[0].v,winners=rows.filter(x=>x.v===best),pot=total*pct/100,share=pot/winners.length;return <div className="leaderrow"><span><b>{label}</b><small>{winners.map(x=>x.name).join(' & ')}{winners.length>1?' · tied':''}</small></span><em>{money2(pot)}{winners.length>1&&<small> · {money2(share)} each</small>}</em></div>};return <div className="card"><h3>FRONT / BACK 9 PRIZES</h3>{side(0,+c.payouts?.front9||0,'Front 9')}{side(9,+c.payouts?.back9||0,'Back 9')}</div>}
 function TwosResults({c,state}){if(effectiveCompStatus(c)!=='completed'||!c.twoClub)return null;const entrantIds=new Set(c.entries||[]);const holeIdx=c.holesMode==='front9'?[0,1,2,3,4,5,6,7,8]:c.holesMode==='back9'?[9,10,11,12,13,14,15,16,17]:Array.from({length:18},(_,i)=>i);const hits=[];(state.cards||[]).filter(card=>card.compId===c.id&&entrantIds.has(card.playerId)).forEach(card=>{const p=state.players.find(x=>x.id===card.playerId);holeIdx.forEach(i=>{if(+card.gross?.[i]===2)hits.push({player:p,hole:i+1})})});const pot=(c.entries||[]).length*(+c.twoFee||0);const share=hits.length?pot/hits.length:0;const by={};hits.forEach(h=>{if(!h.player)return;const k=h.player.id;by[k]??={player:h.player,holes:[]};by[k].holes.push(h.hole)});return <div className="card"><h3>2s CLUB · {money2(pot)} POT</h3>{hits.length?Object.values(by).map(x=><div className="leaderrow" key={x.player.id}><span><b>{x.player.name}{x.player.guest?' (Guest)':''}</b><small>Gross 2: hole{x.holes.length>1?'s':''} {x.holes.join(', ')}</small></span><em>{money2(share*x.holes.length)}</em></div>):<p className="muted">No gross 2s recorded — {money2(pot)} pot unclaimed.</p>}<small>{hits.length?`${hits.length} gross 2${hits.length===1?'':'s'} · ${money2(share)} per 2`:''}</small></div>}
 
 function historicalLeagueRows(c,state){if(!c?.historicalTeamScores)return[];const league=(state.leagues||[]).find(l=>l.id===c.leagueId);if(!league)return[];return (league.teams||[]).map(t=>({id:t.id,name:t.name,players:(t.memberIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'?').join(' & '),points:Number(c.historicalTeamScores[t.id]??0)})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name)).map((r,i)=>({...r,position:i+1}))}
@@ -2602,7 +2608,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       if(savingDay||!dayId||dayId!==activeEclecticDay(c)?.id)return;
       if(ids.some(counted))return alert('Remove golfers who already submitted today.');
       const newStarts=ids.filter(id=>!started(id));
-      if(newStarts.length&&!confirm('Record '+pounds(c.dailyEntryPence)+' each for '+newStarts.map(id=>state.players.find(p=>p.id===id)?.name).join(', ')+'? The fee stays due even if the round is unfinished.'))return;
+      if(newStarts.length&&!confirm('Record '+pounds(competitionEntryPence(c))+' each for '+newStarts.map(id=>state.players.find(p=>p.id===id)?.name).join(', ')+'? The fee stays due even if the round is unfinished.'))return;
     }
     const existingGroup = (
       state.comps.find((x) => x.id === c.id)?.roundGroups || []
@@ -3085,7 +3091,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         <main>
           <div className="card">
             <h3>WHO ARE YOU SCORING FOR?</h3>
-            {paid&&<p>{activeEclecticDay(c)?.name} · {pounds(c.dailyEntryPence)} per golfer starting today. Select only today’s players. Reopening is free.</p>}
+            {paid&&<p>{activeEclecticDay(c)?.name} · {pounds(competitionEntryPence(c))} per golfer starting today. Select only today’s players. Reopening is free.</p>}
             <p className="muted">
               Choose 1–4 golfers. Anyone in this group can later open the same
               live round and score for the group.
@@ -3502,6 +3508,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
   if(league.seasonRules)return <><label>Season<select value={leagueId} onChange={e=>setLeagueId(e.target.value)}>{leagues.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label><SeasonMoneyManager state={state} setState={setState} league={league} me={me}/></>;
   const cfg = {
       entryFee: 12,
+      runningCostPerPlayer: 0,
       twosFee: 8,
       weeklyPrizePerPlayer: 10,
       finalFirst: 60,
@@ -3658,6 +3665,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
     } = leaguePrizeForecast({
       memberCount: members.length,
       entryFeePerPlayer: cfg.entryFee,
+      runningCostPerPlayer: cfg.runningCostPerPlayer,
       twosFeePerPlayer: cfg.twosFee,
       scheduledWeeks: scheduledWeekCount,
       weeklyPrizePerPlayer: cfg.weeklyPrizePerPlayer,
@@ -3812,11 +3820,13 @@ function LeagueMoneyManager({ state, setState, me, society }) {
         l.id === league.id ? update(l) : l,
       ),
     }));
-  const setCfg = (key, value) =>
+  const setCfg = (key, value) => {
+    if(key==='runningCostPerPlayer'&&(+value<0||+value>+cfg.entryFee)||key==='entryFee'&&+value<+(cfg.runningCostPerPlayer||0))return alert('Running costs cannot exceed the entry fee.');
     updateLeague((l) => ({
       ...l,
       moneySettings: { ...cfg, ...l.moneySettings, [key]: value },
     }));
+  };
   const toggleIn = (id) =>
     updateLeague((l) => ({
       ...l,
@@ -3882,7 +3892,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
         </label>
         <div className="grid">
           <label>
-            League pot per player £
+            League entry fee per player £
             <input
               type="number"
               min="0"
@@ -3891,6 +3901,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
               onChange={(e) => setCfg("entryFee", +e.target.value || 0)}
             />
           </label>
+          <label>Running costs per season entrant (£)<input type="number" min="0" max={cfg.entryFee} step="0.01" value={cfg.runningCostPerPlayer||0} onChange={e=>setCfg("runningCostPerPlayer",+e.target.value||0)}/><small>Excluded from league prizes; included in the full entry fee.</small></label>
           <label>
             2s contribution per player £
             <input
@@ -4087,6 +4098,7 @@ function LeagueMoneyManager({ state, setState, me, society }) {
       </div>
       <div className="card">
         <h3>RECONCILIATION</h3>
+        {cfg.runningCostPerPlayer>0&&<p>Running costs reserved: {money2(members.length*cfg.runningCostPerPlayer)}. {weeklyCommitted>leaguePot&&<strong>Weekly prize commitments exceed the remaining prize fund; review the weekly prize setting.</strong>}</p>}
         <div className="leaderrow">
           <span>
             <b>Expected when everyone has paid</b>
@@ -4117,8 +4129,8 @@ function LeagueMoneyManager({ state, setState, me, society }) {
         </div>
         <div className="leaderrow">
           <span>
-            <b>Total prize fund</b>
-            <small>Received minus payouts entered</small>
+            <b>{cfg.runningCostPerPlayer>0?'Recorded bank balance':'Total prize fund'}</b>
+            <small>Received minus payouts entered; includes any running costs.</small>
           </span>
           <em>{money2(bankExpected)}</em>
         </div>

@@ -11,6 +11,8 @@ function Totals({row}) {
  return <>
   <p>{row.days.length} × {pounds(row.entryPence)} = {pounds(row.fees)} · {pounds(row.paid)} paid in</p>
   <small>{row.days.map(d=>d.name).join(' · ')}</small>
+  {row.costPence>0&&<small>Includes {pounds(row.costPence)} running costs</small>}
+  {row.fees>0&&row.due===0&&<b>ENTRY FEE PAID · {pounds(row.paid)}</b>}
   <div className="myMoneyTotals">
    <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
    <span><small>WON</small><b>{pounds(row.won)}</b></span>
@@ -31,6 +33,7 @@ export function PersonalEclecticMoney({state,playerId}) {
 export function EclecticPots({c,state,embedded=false}) {
  const ledger=eclecticLedger(c,state);
  const content=<>
+  {ledger.runningCosts>0&&<p className="muted">{pounds(ledger.runningCosts)} running costs excluded from the prize fund.</p>}
   {ledger.prizes.map(p=><div className="eclecticPrizeRow" key={p.label}><span><b>{p.label}</b>
    {ledger.closed&&<small>{p.awards.map(a=>a.name+' '+pounds(a.amount)).join(' · ')||'No qualifying score · unallocated'}</small>}
   </span><strong>{pounds(p.pot)}</strong></div>)}
@@ -48,7 +51,7 @@ export function EclecticAccounts({c,state,me,setState,embedded=false}) {
   setState(prev=>{
    const current=prev.comps.find(x=>x.id===c.id);
    if(!current||current.dailyReceipts!==c.dailyReceipts)return prev;
-   const receipt={...c.dailyReceipts?.[row.playerId],[field]:field==='days'?row.days.map(d=>d.id):row.won};
+   const receipt={...c.dailyReceipts?.[row.playerId],[field]:field==='days'?row.days.map(d=>d.id):row.won,[field+'At']:new Date().toISOString()};
    const dailyReceipts={...c.dailyReceipts,[row.playerId]:receipt};
    const at=new Date().toISOString();
    return {...prev,comps:prev.comps.map(x=>x.id===c.id?{...x,dailyReceipts,updatedAt:at}:x),

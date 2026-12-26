@@ -5,7 +5,7 @@ import {scoreCard} from './scoring.js';
 const cents=n=>Math.max(0,Math.round((Number(n)||0)*100));
 export function splitPence(amount,ids){const sorted=[...new Set(ids)].sort();return sorted.map((id,i)=>({playerId:id,amountPence:Math.floor(amount/sorted.length)+(i<amount%sorted.length?1:0)}))}
 export function seasonMoneyLedger(state,league,now=Date.now()){
- const cfg={entryFee:0,twosFee:0,weeklyPrizePerPlayer:0,finalFirst:60,...league.moneySettings};
+ const cfg={entryFee:0,runningCostPerPlayer:0,twosFee:0,weeklyPrizePerPlayer:0,finalFirst:60,...league.moneySettings};
  const members=(league.memberIds||[]).map(id=>state.players.find(p=>p.id===id)).filter(Boolean),payouts=[],twosLedger=[];
  const scheduled=state.comps.filter(c=>c.leagueId===league.id&&!['cancelled','deleted'].includes(c.status)).sort((a,b)=>(Date.parse(a.starts)||0)-(Date.parse(b.starts)||0)||a.id.localeCompare(b.id));
  const excluded=new Set(league.oomSettings?.excludedCompIds||[]);
@@ -13,7 +13,8 @@ export function seasonMoneyLedger(state,league,now=Date.now()){
  const slots=Math.max(scheduled.length,(league.targetCompetitions||0)-state.comps.filter(c=>c.leagueId===league.id&&c.status==='cancelled').length,1);
  const winners=scheduled.map((c,i)=>seasonEventRows(league,c,state,i,scheduled.length,now).filter(r=>r.position===1));
  const teamSize=Math.max(1,...[...(league.batchPairs||[]),...(league.teams||[]),...(league.roundGroups||[])].map(t=>(t.ids||t.memberIds||t.playerIds||[]).length));
- const entryFund=cents(cfg.entryFee)*members.length,twosFund=cents(cfg.twosFee)*members.length;
+ const runningCosts=Math.min(cents(cfg.entryFee),cents(cfg.runningCostPerPlayer))*members.length;
+ const entryFund=cents(cfg.entryFee)*members.length-runningCosts,twosFund=cents(cfg.twosFee)*members.length;
  const eventPot=cents(cfg.weeklyPrizePerPlayer)*teamSize;
  const weeklyCommitted=Math.min(entryFund,eventPot*slots),eventBudget=Math.min(eventPot,Math.floor(entryFund/slots));
  const add=(key,reason,amount,ids,compId)=>{for(const share of splitPence(amount,ids)){const p=state.players.find(p=>p.id===share.playerId);if(p&&share.amountPence)payouts.push({key:`${key}-${p.id}`,playerId:p.id,name:p.name,reason,amount:share.amountPence/100,compId})}};
@@ -51,5 +52,5 @@ export function seasonMoneyLedger(state,league,now=Date.now()){
  for(const payment of Object.values(league.moneyPaymentsById||{})){const row=balances.get(payment.playerId);if(row){row.paidPence+=cents(payment.amountPence/100);row.history.push(payment)}}
  for(const row of balances.values()){let paid=row.paidPence;row.prizes=row.prizes.map(prize=>{const allocated=Math.min(prize.amountPence,paid);paid-=allocated;return {...prize,displayPaidPence:allocated,owedPence:prize.amountPence-allocated}});row.owedPence=Math.max(0,row.earnedPence-row.paidPence);row.overpaidPence=Math.max(0,row.paidPence-row.earnedPence)}
  const received=members.filter(p=>league.moneyPaidIn?.[p.id]).length*(cents(cfg.entryFee)+cents(cfg.twosFee));
- return {cfg,members,payouts,balances,entryPaid:league.moneyPaidIn||{},entryDuePence:cents(cfg.entryFee)+cents(cfg.twosFee),forecast:{entryFund:entryFund/100,twosFund:twosFund/100,weeklyPrizeFund:weeklyCommitted/100,seasonEndingFund:finalPot/100},pots:{leaguePot:finalPot/100},twosLedger,complete,receivedPence:received,bankPence:received-[...balances.values()].reduce((n,r)=>n+r.paidPence,0),unallocatedPence:entryFund-payouts.filter(p=>!p.key.startsWith('twos-')).reduce((n,p)=>n+cents(p.amount),0),overBudget:eventPot*slots>entryFund};
+ return {cfg,members,payouts,balances,entryPaid:league.moneyPaidIn||{},entryDuePence:cents(cfg.entryFee)+cents(cfg.twosFee),forecast:{entryFund:entryFund/100,...(runningCosts?{runningCosts:runningCosts/100}:{}),twosFund:twosFund/100,weeklyPrizeFund:weeklyCommitted/100,seasonEndingFund:finalPot/100},pots:{leaguePot:finalPot/100},twosLedger,complete,receivedPence:received,bankPence:received-[...balances.values()].reduce((n,r)=>n+r.paidPence,0),unallocatedPence:entryFund-payouts.filter(p=>!p.key.startsWith('twos-')).reduce((n,p)=>n+cents(p.amount),0),overBudget:eventPot*slots>entryFund};
 }

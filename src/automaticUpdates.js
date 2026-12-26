@@ -1,3 +1,5 @@
+import {paidEclectic,eclecticLedger,pounds} from './eclecticMoney.js';
+import {standaloneLedger} from './competitionMoney.js';
 import{leaderboardPayoutLines}from'./leaderboardPayouts.js';
 import{winterLeagueTable}from'./winterLeague.js';
 import{leagueMoneyLedger}from'./leagueMoneyLedger.js';
@@ -29,6 +31,18 @@ export function automaticUpdateEvents(state,adminGroupIds,now=Date.now()){
    }catch{}
    events.push({groupId:c.societyId,eventKey:`results-released:${c.id}:${c.resultsEmbargo?.releaseAt||c.ends}`,title:`${c.name} · official results released`,body:body||'The official results are now available in Results.',audience:'group'});
    if(league)try{const ledger=leagueMoneyLedger(state,league,now);for(const prize of ledger.payouts.filter(item=>item.compId===c.id)){const balance=ledger.balances.get(prize.playerId);events.push({groupId:c.societyId,eventKey:`money-earned:${league.id}:${prize.key}`,title:'Your prize fund has increased',body:`${prize.reason}: £${Number(prize.amount).toFixed(2)}. GGC now shows £${((balance?.owedPence||0)/100).toFixed(2)} owed to you.`,audience:'member',targetPlayerId:prize.playerId});}}catch{}
+  }
+  // Private notifications use the recorded gross entry amount, never the
+  // reduced prize contribution. Stable keys prevent duplicate notifications.
+  const receipts=paidEclectic(c)?c.dailyReceipts:c.competitionReceipts;
+  let ledger=null;
+  if(Object.values(receipts||{}).some(r=>recent(at(r.paidAt||r.daysAt),now)||recent(at(r.paidOutAt),now)))try{ledger=paidEclectic(c)?eclecticLedger(c,state,now):standaloneLedger(c,state,now);}catch{}
+  for(const row of ledger?.rows||[]){
+   const receipt=paidEclectic(c)?c.dailyReceipts?.[row.playerId]:c.competitionReceipts?.[row.playerId];
+   const feeAt=receipt?.paidAt||receipt?.daysAt;
+   if(row.paid>0&&recent(at(feeAt),now))events.push({groupId:c.societyId,eventKey:`comp-entry-paid:${c.id}:${row.playerId}:${row.paid}:${feeAt}`,title:`${c.name} · entry fee ${row.due===0?'paid':'payment recorded'}`,body:`${pounds(row.paid)} recorded as received. ${row.due===0?'Your entry fee is paid.':pounds(row.due)+' still due.'} See My Money.`,audience:'member',targetPlayerId:row.playerId});
+   const payoutAt=receipt?.paidOutAt;
+   if(row.paidOut>0&&recent(at(payoutAt),now))events.push({groupId:c.societyId,eventKey:`comp-prize-paid:${c.id}:${row.playerId}:${row.paidOut}:${payoutAt}`,title:`${c.name} · prize payment recorded`,body:`${pounds(row.paidOut)} recorded as paid to you. See My Money.`,audience:'member',targetPlayerId:row.playerId});
   }
   for(const playerId of c.invites||[])events.push({groupId:c.societyId,eventKey:`comp-invite:${c.id}:${playerId}`,title:`You were invited to ${c.name}`,body:'Open Competitions to accept or decline the invitation.',audience:'member',targetPlayerId:playerId});
  }

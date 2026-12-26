@@ -1,3 +1,4 @@
+import {competitionPrizeEntryPence} from './competitionFees.js';
 import {isSwindle} from './swindleRules.js';
 import {FORMAT_RULES, scoreCard, pairScore, fourballMatchResult, normaliseBlindPairIds} from './scoring.js';
 import {groupLeaderboard, isGroupFormat} from './groupScoring.js';
@@ -68,7 +69,7 @@ export function leaderboardPayoutLines(c, state, now = Date.now()) {
   if (c.format !== '4bbb-match') rows = rows.filter(r=>!r.noReturn && (c.format === 'flag' ? !!r.flagResult?.hole || r.flagResult?.completed18 : r.complete === undefined || r.complete === indexes(c).length));
   if (c.format !== '4bbb-match') rows.sort((a,b)=>FORMAT_RULES[c.format]?.lowerWins?a.rankValue-b.rankValue:b.rankValue-a.rankValue);
   const split = c.overallSplit || {first:100,second:0,third:0};
-  const pot = (c.entries || []).length * (+c.fee || 0) * (+(c.payouts?.overall ?? 100))/100;
+  const pot = (c.entries || []).length * competitionPrizeEntryPence(c)/100 * (+(c.payouts?.overall ?? 100))/100;
   [split.first,split.second,split.third].forEach((pct,i)=>{
    const row=rows[i], prize=pot*(+pct||0)/100;
    if (winnersReady && row?.ids?.length && prize>0) lines.push(`${i===0?'Comp Winners':i===1?'Comp 2nd':'Comp 3rd'} ${amount(prize/row.ids.length)} each = ${names(row.ids,state)}`);

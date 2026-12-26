@@ -1,5 +1,5 @@
 import {swindleRules,validateSwindleRules} from './swindleRules.js';
-export const SWINDLE_MONEY_FIELDS=['entryPence','firstEntryPence','seasonPence','holeInOnePence','joiningPence','charityPence','blobPence','overallPercent','frontPercent','backPercent'];
+export const SWINDLE_MONEY_FIELDS=['entryPence','firstEntryPence','runningCostPence','seasonPence','holeInOnePence','joiningPence','charityPence','blobPence','overallPercent','frontPercent','backPercent'];
 export function swindleFinancialRules(league,c={}){
  const r={...swindleRules(league),...league.swindleMoneyDefaults,...c.swindleMoneyRules};
  return Object.fromEntries(SWINDLE_MONEY_FIELDS.map(key=>[key,r[key]]));

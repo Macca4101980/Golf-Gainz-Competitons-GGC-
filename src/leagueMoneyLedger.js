@@ -25,7 +25,7 @@ export function leagueMoneyLedger(state,league,now=Date.now()){
   for(const allocation of allocations){const player=(state.players||[]).find(p=>p.id===allocation.playerId);if(player)payouts.push({key:`twos-${w.comp.id}-${allocation.playerId}`,compId:w.comp.id,name:player.name,...allocation});}carry=0;
  }
  const scheduled=Math.max(weeks.length,Number(league?.targetCompetitions)||0),winnerRecipients=(league?.teams||[]).length?Math.max(1,...league.teams.map(t=>Math.max(1,(t.memberIds||[]).length))):1;
- const forecast=leaguePrizeForecast({memberCount:members.length,entryFeePerPlayer:cfg.entryFee,twosFeePerPlayer:cfg.twosFee,scheduledWeeks:scheduled,weeklyPrizePerPlayer:cfg.weeklyPrizePerPlayer,weeklyWinnerRecipients:winnerRecipients});
+ const forecast=leaguePrizeForecast({memberCount:members.length,entryFeePerPlayer:cfg.entryFee,runningCostPerPlayer:cfg.runningCostPerPlayer,twosFeePerPlayer:cfg.twosFee,scheduledWeeks:scheduled,weeklyPrizePerPlayer:cfg.weeklyPrizePerPlayer,weeklyWinnerRecipients:winnerRecipients});
  const playoff=linkedPrizePlayoffs(state,league.id).find(r=>r.id===cfg.playoffSeriesId)||linkedPrizePlayoffs(state,league.id)[0]||null,destination=playoff?(cfg.seasonPrizeDestination||'playoff'):'league-table';
  const pots=seasonPrizePots({remainingLeaguePot:forecast.seasonEndingFund,destination,playoffPercent:cfg.playoffPotPercent??50,separatePlayoffPot:cfg.separatePlayoffPot,leagueChampionBonus:cfg.leagueChampionBonus,playoffCancelled:playoff?.status==='cancelled'||playoff?.matchplay?.status==='cancelled',cancellationFallback:cfg.playoffCancellationFallback});
  const complete=weeks.length>0&&weeks.every(finalWeek);

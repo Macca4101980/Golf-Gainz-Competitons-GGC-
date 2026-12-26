@@ -52,3 +52,18 @@ test('9-hole scorecard, scheduled legacy record and 2s only competition',()=>{
 test('decided early singles match uses the match winner, not stroke total',()=>{
  const {c,state}=fixture('matchplay');c.entries=c.entries.slice(0,2);c.overallSplit={first:100};state.cards=c.entries.map((id,i)=>({id,compId:c.id,playerId:id,gross:[...Array(10).fill(4+i),...Array(8).fill('')],playingHandicap:0}));assert.equal(standaloneLedger(c,state,now).rows[0].won,1600);
 });
+test('£20 gross fee less £12 breakfast leaves £8 in prizes and £20 entry payment',async()=>{
+ const {c,state}=fixture();c.fee=20;c.runningCostPence=1200;const ledger=standaloneLedger(c,state,now);assert.equal(ledger.fund,19200);assert.equal(ledger.runningCosts,28800);assert.equal(ledger.due,48000);assert.equal(ledger.rows[0].won,3360);assert.equal(ledger.rows[0].fees,2000);
+ const next=recordCompetitionPayment(state,{compId:c.id,playerId:'p0',adminId:'admin',field:'paid',amount:2000,at:new Date(now).toISOString(),id:'gross-payment'},now);
+ const {automaticUpdateEvents}=await import('../src/automaticUpdates.js');const events=automaticUpdateEvents(next,new Set(['ngc']),now).filter(e=>e.eventKey.startsWith('comp-entry-paid:'));assert.equal(events.length,1);assert.equal(events[0].targetPlayerId,'p0');assert.equal(events[0].audience,'member');assert.match(events[0].body,/£20.00 recorded as received/);
+ const {leaderboardPayoutLines}=await import('../src/leaderboardPayouts.js');assert.match(leaderboardPayoutLines(c,state,now)[0],/£33.60 each/);
+});
+test('running costs cannot exceed total entry and zero deduction preserves existing amounts',async()=>{
+ const {validateRunningCosts,competitionPrizeEntryPence}=await import('../src/competitionFees.js');assert.deepEqual(validateRunningCosts(20,12),{total:2000,deduction:1200,prize:800});assert.throws(()=>validateRunningCosts(8,12));assert.throws(()=>validateRunningCosts(20,-1));assert.equal(competitionPrizeEntryPence({fee:8}),800);assert.equal(competitionPrizeEntryPence({fee:20,runningCostPence:2000}),0);
+});
+test('league running costs reduce forecast prize fund without reducing gross collection',async()=>{
+ const {leaguePrizeForecast}=await import('../src/leagueMoneyModel.js');const l=leaguePrizeForecast({memberCount:24,entryFeePerPlayer:20,runningCostPerPlayer:12});assert.equal(l.totalCollected,480);assert.equal(l.runningCosts,288);assert.equal(l.entryFund,192);assert.equal(l.seasonEndingFund,192);
+});
+test('roll-up cost is a configured non-prize contribution with legacy default zero',async()=>{
+ const {validateSwindleRules,ROLLUP_DEFAULTS}=await import('../src/swindleRules.js');const {swindleFinancialRules}=await import('../src/swindleFinancialRules.js');const l={swindleRules:{...ROLLUP_DEFAULTS,entryPence:2000,firstEntryPence:2000,runningCostPence:1200}};assert.equal(validateSwindleRules(l.swindleRules).runningCostPence,1200);assert.equal(swindleFinancialRules(l).runningCostPence,1200);assert.throws(()=>validateSwindleRules({...l.swindleRules,runningCostPence:2100}));assert.equal(swindleFinancialRules({}).runningCostPence,0);
+});

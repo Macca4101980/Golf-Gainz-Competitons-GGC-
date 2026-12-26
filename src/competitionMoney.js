@@ -1,3 +1,4 @@
+import {competitionEntryPence,competitionPrizeEntryPence,runningCostPence,moneyPence as pence} from './competitionFees.js';
 import {paidEclectic} from './eclecticMoney.js';
 import {splitPennies} from './eclecticMoneySettings.js';
 import {FORMAT_RULES,scoreCard,pairScore,compareLeaderboardResults,fourballMatchResult,normaliseBlindPairIds} from './scoring.js';
@@ -8,7 +9,6 @@ import {competitionCourse} from './competitionCourse.js';
 import {activeHoleIndexes,finaliseCompetitionState,cardHasPlayerActivity} from './competitionFinalisation.js';
 import {publicVisibility} from './resultVisibility.js';
 
-const pence=value=>Math.max(0,Math.round((Number(value)||0)*100));
 const receiptPence=value=>Number.isSafeInteger(value)&&value>=0?value:0;
 const ids=values=>[...new Set((values||[]).filter(Boolean))];
 export const standaloneCompetition = c=>!!c&&!c.leagueId&&!c.matchplaySeriesId&&!c.teamEventId&&!c.interClubSeriesId;
@@ -55,13 +55,13 @@ function sideScore(r,c,start){
 
 export function standaloneLedger(c,state,now=Date.now()){
  if(!paidStandaloneCompetition(c)||paidEclectic(c))return null;
- const entrants=ids(c.entries),entryPence=pence(c.fee),twoPence=c.twoClub?pence(c.twoFee):0;
+ const entrants=ids(c.entries),entryPence=competitionEntryPence(c),costPence=runningCostPence(c),prizeEntryPence=competitionPrizeEntryPence(c),twoPence=c.twoClub?pence(c.twoFee):0;
  const rows=ids([...entrants,...Object.keys(c.competitionReceipts||{})]).map(playerId=>{
   const receipt=c.competitionReceipts?.[playerId];const fees=entrants.includes(playerId)?entryPence+twoPence:0;
   const paid=receiptPence(receipt?.paid),paidOut=receiptPence(receipt?.paidOut);
-  return {playerId,name:state.players.find(p=>p.id===playerId)?.name||'Unknown golfer',fees,paid,paidOut,due:Math.max(0,fees-paid),won:0,prizes:[]};
+  return {playerId,name:state.players.find(p=>p.id===playerId)?.name||'Unknown golfer',fees,costPence:entrants.includes(playerId)?costPence:0,paid,paidOut,due:Math.max(0,fees-paid),won:0,prizes:[]};
  });
- const rowById=new Map(rows.map(r=>[r.playerId,r])),closed=isClosed(c,now),fund=entrants.length*entryPence,twosFund=entrants.length*twoPence;
+ const rowById=new Map(rows.map(r=>[r.playerId,r])),closed=isClosed(c,now),fund=entrants.length*prizeEntryPence,twosFund=entrants.length*twoPence;
  const holeCount=competitionCourse(c,state).holes.length;
  const indexes=activeHoleIndexes(c,holeCount).filter(i=>i<holeCount);
  const scoring=closed?finaliseCompetitionState(c,{...state,cards:(state.cards||[]).filter(card=>!card.mergedIntoCardId)},{at:c.statusChangedAt||c.ends||new Date(now).toISOString()}):state;
@@ -91,7 +91,7 @@ export function standaloneLedger(c,state,now=Date.now()){
   const members=[...hits.keys()].sort();award('2s Club',twosFund,members,members.map(id=>hits.get(id)));}
  for(const row of rows){row.balance=row.won-row.paidOut-row.fees+row.paid;}
  const sum=key=>rows.reduce((n,r)=>n+r[key],0);
- return {closed,rows,prizes,fund,twosFund,entryPence,twoPence,paidIn:sum('paid'),paidOut:sum('paidOut'),due:sum('due'),won:sum('won'),unallocated:fund+twosFund-sum('won')};
+ return {closed,rows,prizes,fund,twosFund,entryPence,costPence,prizeEntryPence,runningCosts:entrants.length*costPence,twoPence,paidIn:sum('paid'),paidOut:sum('paidOut'),due:sum('due'),won:sum('won'),unallocated:fund+twosFund-sum('won')};
 }
 
 // Recompute against current state before recording; stale or changed balances
@@ -102,6 +102,6 @@ export function recordCompetitionPayment(state,{compId,playerId,adminId,field,am
  const ledger=standaloneLedger(c,state,now),row=ledger?.rows.find(r=>r.playerId===playerId);
  if(!row||amount!==(field==='paid'?row.due:row.won-row.paidOut))return state;
  const current=c.competitionReceipts?.[playerId]||{};
- const receipt={...current,[field]:receiptPence(current[field])+amount};
+ const receipt={...current,[field]:receiptPence(current[field])+amount,[field+'At']:at};
  return {...state,comps:state.comps.map(x=>x.id===compId?{...x,competitionReceipts:{...x.competitionReceipts,[playerId]:receipt},updatedAt:at}:x),audit:[...(state.audit||[]),{id,societyId:c.societyId,compId,playerId,editedById:adminId,action:field==='paid'?'COMPETITION FEES RECEIVED':'COMPETITION PRIZES PAID',amountPence:amount,at}]};
 }

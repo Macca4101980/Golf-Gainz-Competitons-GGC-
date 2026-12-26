@@ -1,3 +1,4 @@
+import {competitionEntryPence,runningCostPence} from './competitionFees.js';
 import {eclecticPots,eclecticMoneySettings,splitPennies} from './eclecticMoneySettings.js';
 import {scoreCard} from './scoring.js';
 import {activeEclecticDay,scoringWindowError} from './roundSchedule.js';
@@ -34,9 +35,9 @@ export function eclecticLedger(c,state,now=Date.now()) {
   const playerId=card.playerId;
   const name=state.players.find(p=>p.id===playerId)?.name||'Golfer';
   const receipt=c.dailyReceipts?.[playerId];
-  const fees=days.length*c.dailyEntryPence;
-  const paid=days.filter(d=>receipt?.days?.includes(d.id)).length*c.dailyEntryPence;
-  const row={playerId,name,days,fees,paid,due:fees-paid,entryPence:c.dailyEntryPence,won:0,prizes:[],scores:[],scoreHoles:[]};
+  const entryPence=competitionEntryPence(c),fees=days.length*entryPence;
+  const paid=days.filter(d=>receipt?.days?.includes(d.id)).length*entryPence;
+  const row={playerId,name,days,fees,paid,due:fees-paid,entryPence,costPence:days.length*runningCostPence(c),won:0,prizes:[],scores:[],scoreHoles:[]};
   if(closed && card.eclecticRounds?.length){
    const result=scoreCard(card,c,state);
    row.scores=categories.map(([,label,from,to],index)=>{
@@ -88,5 +89,5 @@ export function eclecticLedger(c,state,now=Date.now()) {
   row.paidOut=Math.min(row.won,c.dailyReceipts?.[row.playerId]?.paidOut||0);
   row.balance=row.won-row.paidOut-row.due;
  }
- return {closed,starts,fund:starts*c.dailyEntryPence,prizes,rows};
+ return {closed,starts,fund:starts*c.dailyEntryPence,runningCosts:starts*runningCostPence(c),prizes,rows};
 }

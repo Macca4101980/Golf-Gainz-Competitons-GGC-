@@ -28,21 +28,25 @@ export function linkedPrizePlayoffs(state, leagueId) {
 export function leaguePrizeForecast({
   memberCount = 0,
   entryFeePerPlayer = 0,
+  runningCostPerPlayer = 0,
   twosFeePerPlayer = 0,
   scheduledWeeks = 0,
   weeklyPrizePerPlayer = 0,
   weeklyWinnerRecipients = 1,
 } = {}) {
   const players = Math.max(0, Number(memberCount) || 0),
-    entryFund = players * Math.max(0, Number(entryFeePerPlayer) || 0),
+    grossEntryFund = players * Math.max(0, Number(entryFeePerPlayer) || 0),
+    runningCosts = players * Math.min(Math.max(0,Number(entryFeePerPlayer)||0),Math.max(0,Number(runningCostPerPlayer)||0)),
+    entryFund = grossEntryFund - runningCosts,
     twosFund = players * Math.max(0, Number(twosFeePerPlayer) || 0),
-    totalCollected = entryFund + twosFund,
+    totalCollected = grossEntryFund + twosFund,
     weeklyPrizeFund =
       Math.max(0, Number(scheduledWeeks) || 0) *
       Math.max(0, Number(weeklyPrizePerPlayer) || 0) *
       Math.max(1, Number(weeklyWinnerRecipients) || 1);
   return {
     totalCollected,
+    ...(runningCosts?{runningCosts}:{}),
     twosFund,
     entryFund,
     weeklyPrizeFund,

@@ -133,3 +133,7 @@ test('an older schedule form preserves newly refreshed money settings',()=>{
  const conflicting={...draft,fee:4,dailyEntryPence:400,eclecticMoney:config([100,100,200])};
  assert.ok(reconcileCompetitionEdit(baseline,conflicting,remote).conflicts.includes('eclecticMoney'));
 });
+test('paid daily Eclectic running costs are included in gross receipts but not prize pots',()=>{
+ const a=card('a',scores(4));const result=ledger([a],{fee:15,dailyEntryPence:300,runningCostPence:1200,dailyReceipts:{a:{days:['d0']}}});
+ assert.equal(result.rows[0].entryPence,1500);assert.equal(result.rows[0].paid,1500);assert.equal(result.rows[0].due,0);assert.equal(result.fund,300);assert.equal(result.runningCosts,1200);assert.equal(result.rows[0].won,300);
+});

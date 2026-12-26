@@ -111,7 +111,7 @@ export function swindleHistory(league,state,now=Date.now()){
   let fieldValid=true;try{assertSwindleField(league,attendance,[...guests]);}catch{fieldValid=false}
   const ready=closed(c)&&!publicVisibility(c,now).provisional&&fieldValid;
   const moneyRules=swindleFinancialRules(league,c);
-  const potPence=attendance.length*(moneyRules.entryPence-moneyRules.seasonPence-moneyRules.holeInOnePence);
+  const potPence=attendance.length*(Math.max(0,moneyRules.entryPence-moneyRules.seasonPence-moneyRules.holeInOnePence-(moneyRules.runningCostPence||0)));
   const result=ready?swindleDailyAwards(rows,{...r,...moneyRules},potPence,c.swindleDecisions):{awards:[],pending:[],lowestIds:[],unawardedPence:potPence};
   const cutResult=ready?rollupCutAwards(rows,r,c.swindleDecisions):null;
   if(cutResult)result.pending.push(...cutResult.pending);
@@ -168,13 +168,13 @@ export function swindleDraw(league,c,state,ids,guests=[],random=Math.random){
 }
 export function swindleMoneyLedger(league,state,now=Date.now()){
  const history=swindleHistory(league,state,now),r=history.rules,visits=new Set(),charges=[],prizes=[];
- const funds={seasonPence:0,holeInOnePence:0,joiningPence:0,charityPence:0,blobPence:0};
+ const funds={runningCostPence:0,seasonPence:0,holeInOnePence:0,joiningPence:0,charityPence:0,blobPence:0};
  for(const event of history.events.filter(e=>e.active)){
   const c=event.competition,fees=event.moneyRules;
   for(const id of event.attendance){
    const first=!visits.has(id);visits.add(id);const blobs=event.rows.find(row=>row.playerId===id)?.blobs||0;
    charges.push({key:`${c.id}:${id}`,competitionId:c.id,playerId:id,first,blobs,amountPence:(first?fees.firstEntryPence:fees.entryPence)+blobs*fees.blobPence});
-   for(const key of ['seasonPence','holeInOnePence'])funds[key]+=fees[key];
+   for(const key of ['seasonPence','holeInOnePence','runningCostPence'])funds[key]+=fees[key];
    if(first)for(const key of ['joiningPence','charityPence'])funds[key]+=fees[key];
    funds.blobPence+=blobs*fees.blobPence;
   }

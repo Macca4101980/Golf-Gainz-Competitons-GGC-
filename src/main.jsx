@@ -14,6 +14,7 @@ import SyncConflictReview from './SyncConflictReview.jsx';
 import EclecticRoundResults from './EclecticRoundResults.jsx';
 import CompetitionResultSection from './CompetitionResultSection.jsx';
 import EclecticResultScorecard from './EclecticResultScorecard.jsx';
+import MyHoleStats,{TrackMyStats,useMyHoleStats} from './MyHoleStats.jsx';
 import EclecticDayLeaderboard from './EclecticDayLeaderboard.jsx';
 import {competitionRoundCards} from './competitionRoundCards.js';
 import RoundScheduleFields from './RoundScheduleFields.jsx';
@@ -2416,6 +2417,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         me={me}
         back={back}
         notificationClient={supabase}
+        statsUserId={auth?.user?.id}
         onPersist={async (next) => {
           if (CLOUD && auth?.access_token)
             await saveCloud(next, setCloud, auth.access_token);
@@ -2443,6 +2445,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     !!me &&
     (society?.ownerId === me.id || (society?.admins || []).includes(me.id));
   const paid=paidEclectic(c);
+  const [trackStatsChoice,setTrackStatsChoice]=useState(false);
+  const myStats=useMyHoleStats({client:supabase,userId:auth?.user?.id,playerId:me.id,competition:c,card:state.cards.find(card=>card.compId===c.id&&card.playerId===me.id)});
   const [savingDay,setSavingDay]=useState(false);
   const [,tick]=useState(0);
   useEffect(()=>{
@@ -2733,6 +2737,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
       ],
     };
     if(paid&&!await confirmPaidSave(next,ids))return;
+    if(ids.includes(me.id)&&(trackStatsChoice||myStats.enabled))myStats.setTracking(trackStatsChoice);
     setState(next);
     setGroupIds(ids);
     sessionStorage.removeItem(groupDraftKey);
@@ -3146,6 +3151,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                 )}
               </div>
             )}
+            <TrackMyStats stats={{...myStats,enabled:trackStatsChoice,setTracking:setTrackStatsChoice}} eligible={groupIds.includes(me.id)}/>
             <button className="primary" onClick={startGroup}>
               START GROUP SCORECARD
             </button>
@@ -3367,6 +3373,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                     </SwipeScore>
                   );
                 }),
+                ...(players.some(p=>p.id===me.id)&&myStats.enabled?[<MyHoleStats key={`stats-${i}`} stats={myStats} hole={i+1} par={h.par} score={cardFor(me.id)?.gross?.[i]}/>]:[]),
               ];
             })}
             <IndividualTotalRows totals={roundTotals} />

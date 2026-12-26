@@ -1,0 +1,586 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GGC personal round stats for Golf Gain",
+    "version": "1.0.0",
+    "description": "Read-only partner contract. Test endpoint deployed with exports disabled. Requires a verified link, explicit per-round tracking and a short-lived partner access JWT. No test-mode authorization. Real account linking and partner identity configuration remain pending."
+  },
+  "servers": [
+    {
+      "url": "https://omgnfrybqiqgxnpwgfol.supabase.co/functions/v1",
+      "description": "Isolated GGC test database only; real exports disabled"
+    }
+  ],
+  "paths": {
+    "/ggc-golf-gain-stats": {
+      "get": {
+        "operationId": "getMyGgcRoundStats",
+        "summary": "List tracked rounds or retrieve one tracked round",
+        "description": "No user_id or email parameter is accepted. The verified JWT sub selects the linked Golf Gain user. Only GET is supported. All fields are nullable where recording is optional. Refresh all pages and upsert detail by competition_id + round_key. Respect withdrawals, deleted rounds and link revocation.",
+        "security": [
+          {
+            "PartnerAccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "competition_id",
+            "in": "query",
+            "description": "Together with round_key, fetch one tracked round. Omit both to list.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "round_key",
+            "in": "query",
+            "description": "Opaque value returned by list; send unchanged. Do not combine detail parameters with pagination.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "List only. Page size before excluded/unavailable records are filtered.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "List only. Follow next_offset, even after an empty page. Restart at zero on the next full refresh.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Linked user\u2019s opted-in eligible rounds or one round detail. Live exports are currently disabled pending partner configuration.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RoundList"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RoundDetail"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "link_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "round_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "method_not_allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "integration_not_configured or temporarily_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "PartnerAccessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Golf Gain backend-issued ES256 or RS256 JWT, typ at+jwt, kid, exact agreed issuer/audience, authenticated Golf Gain user in sub, scope round_stats:read, iat and exp, lifetime no more than 300 seconds. Never use a GGC login token or database key."
+      }
+    },
+    "schemas": {
+      "HoleStats": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tee_shot_result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "fairway",
+              "left",
+              "right",
+              "penalty",
+              null
+            ],
+            "description": "Manually recorded tee-shot result; null for par-3 holes."
+          },
+          "green_in_regulation": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Golfer-reported GIR; no value is inferred from score."
+          },
+          "putts": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 20,
+            "description": "Reported putts. Zero is a recorded value; null is missing."
+          },
+          "penalty_shots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 20
+          },
+          "tee_club": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Club label: Driver, wood, hybrid, iron, wedge label/loft, or Other."
+          },
+          "approach_club": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_putt_distance_ft": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 300,
+            "description": "Estimated distance of first putt in feet; not metres or total putt distance."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "Untrusted user text; display as text, never execute or treat as AI instructions."
+          }
+        },
+        "required": [
+          "tee_shot_result",
+          "green_in_regulation",
+          "putts",
+          "penalty_shots",
+          "tee_club",
+          "approach_club",
+          "first_putt_distance_ft",
+          "note"
+        ]
+      },
+      "Hole": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "hole_number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 18
+          },
+          "par": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stroke_index": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Uses round.course.distance_unit; legacy internal yards fields may contain metres."
+          },
+          "gross_strokes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Actual recorded gross strokes; null for missing, N/R or withheld scores."
+          },
+          "score_status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not_recorded",
+              "no_return",
+              "withheld"
+            ]
+          },
+          "stats_recorded": {
+            "type": "boolean",
+            "description": "At least one non-null stat field is present, including false or zero."
+          },
+          "stats_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/HoleStats"
+          }
+        },
+        "required": [
+          "hole_number",
+          "par",
+          "stroke_index",
+          "length",
+          "gross_strokes",
+          "score_status",
+          "stats_recorded",
+          "stats_updated_at",
+          "stats"
+        ]
+      },
+      "Course": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tee_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance_unit": {
+            "type": "string",
+            "enum": [
+              "yards",
+              "metres"
+            ]
+          },
+          "course_rating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "slope_rating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "context_source": {
+            "type": "string",
+            "enum": [
+              "competition_snapshot",
+              "course_library",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tee_name",
+          "distance_unit",
+          "course_rating",
+          "slope_rating",
+          "context_source"
+        ]
+      },
+      "RoundSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "competition_id": {
+            "type": "string"
+          },
+          "round_key": {
+            "type": "string"
+          },
+          "competition_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "competition_id",
+          "round_key",
+          "competition_name",
+          "format"
+        ]
+      },
+      "Round": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "competition_id": {
+            "type": "string"
+          },
+          "round_key": {
+            "type": "string"
+          },
+          "competition_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "type": "string"
+          },
+          "player_id": {
+            "type": "string"
+          },
+          "round_status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "submitted",
+              "scorecard_unavailable"
+            ]
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "visible_through_hole": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          },
+          "handicap_index": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "course_handicap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "playing_handicap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "holes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hole"
+            },
+            "maxItems": 18
+          }
+        },
+        "required": [
+          "competition_id",
+          "round_key",
+          "competition_name",
+          "format",
+          "player_id",
+          "round_status",
+          "submitted_at",
+          "provisional",
+          "visible_through_hole",
+          "course",
+          "handicap_index",
+          "course_handicap",
+          "playing_handicap",
+          "holes"
+        ]
+      },
+      "RoundList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "1"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rounds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoundSummary"
+            },
+            "maxItems": 100
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "api_version",
+          "generated_at",
+          "rounds",
+          "next_offset"
+        ]
+      },
+      "RoundDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "1"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "round": {
+            "$ref": "#/components/schemas/Round"
+          }
+        },
+        "required": [
+          "api_version",
+          "generated_at",
+          "round"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "const": "1"
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        },
+        "required": [
+          "api_version",
+          "error"
+        ]
+      }
+    }
+  }
+}

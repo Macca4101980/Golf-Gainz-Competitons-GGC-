@@ -138,6 +138,10 @@
 .eclecticPrizeRules{font-size:.85rem;line-height:1.5;margin-bottom:0}
 .eclecticMoneyPlayer,.ggcCompetitionDisplay .eclecticMoneyPlayer{background:var(--ggc-tile-bg);color:var(--ggc-tile-text);border:1px solid var(--ggc-tile-border);border-radius:14px;padding:14px;margin-top:12px}
 .eclecticMoneyPlayer :is(p,small){color:var(--ggc-tile-muted)}
+.eclecticMoneyPlayer .competitionMoneyDetail{display:block;margin:6px 0;line-height:1.45}
+.eclecticMoneyPlayer .competitionMoneyPaid{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;box-sizing:border-box;margin:10px 0 0;padding:7px 11px;border:1px solid #305b36;border-radius:10px;background:#14291b;color:#79e566;font-size:.85rem;line-height:1.3}
+.eclecticMoneyPlayer .competitionMoneyPaid>span{flex:none;font-weight:900}
+.eclecticMoneyPlayer .competitionMoneyPaid>strong{min-width:0;overflow-wrap:anywhere}
 .eclecticMoneyPlayer .myMoneyTotals>span{border-color:var(--ggc-tile-border)}
 .eclecticMoneyPlayer .myMoneyTotals b{color:var(--ggc-tile-text)}
 .eclecticMoneyPlayer .myMoneyTotals>span:last-child b{color:var(--ggc-tile-icon)}

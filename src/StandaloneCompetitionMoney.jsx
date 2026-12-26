@@ -6,8 +6,8 @@ import {paidEclectic} from './eclecticMoney.js';
 function Totals({row}){
  return <>
   <p>{pounds(row.fees)} entry incl. any 2s fee · {pounds(row.paid)} paid in</p>
-  {row.costPence>0&&<small>Includes {pounds(row.costPence)} running costs</small>}
-  {row.fees>0&&row.due===0&&<b>ENTRY FEE PAID · {pounds(row.paid)}</b>}
+  {row.costPence>0&&<small className="competitionMoneyDetail">Includes {pounds(row.costPence)} running costs</small>}
+  {row.fees>0&&row.due===0&&<div className="competitionMoneyPaid"><span aria-hidden="true">✓</span><strong>Entry fee paid · {pounds(row.paid)}</strong></div>}
   <div className="myMoneyTotals">
    <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
    <span><small>WON</small><b>{pounds(row.won)}</b></span>

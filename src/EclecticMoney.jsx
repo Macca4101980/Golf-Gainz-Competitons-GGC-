@@ -10,9 +10,9 @@ import {StandaloneAccounts} from './StandaloneCompetitionMoney.jsx';
 function Totals({row}) {
  return <>
   <p>{row.days.length} × {pounds(row.entryPence)} = {pounds(row.fees)} · {pounds(row.paid)} paid in</p>
-  <small>{row.days.map(d=>d.name).join(' · ')}</small>
-  {row.costPence>0&&<small>Includes {pounds(row.costPence)} running costs</small>}
-  {row.fees>0&&row.due===0&&<b>ENTRY FEE PAID · {pounds(row.paid)}</b>}
+  <small className="competitionMoneyDetail">{row.days.map(d=>d.name).join(' · ')}</small>
+  {row.costPence>0&&<small className="competitionMoneyDetail">Includes {pounds(row.costPence)} running costs</small>}
+  {row.fees>0&&row.due===0&&<div className="competitionMoneyPaid"><span aria-hidden="true">✓</span><strong>Entry fee paid · {pounds(row.paid)}</strong></div>}
   <div className="myMoneyTotals">
    <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
    <span><small>WON</small><b>{pounds(row.won)}</b></span>

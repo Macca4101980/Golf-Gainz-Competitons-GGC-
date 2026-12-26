@@ -2,7 +2,10 @@ import {eclecticMoneySettings} from './eclecticMoneySettings.js';
 import React, {useState} from 'react';
 import {Trophy,Wallet} from 'lucide-react';
 import CompetitionResultSection from './CompetitionResultSection.jsx';
-import {eclecticLedger,paidEclectic,paidEclecticCompetitionsForGroup,pounds} from './eclecticMoney.js';
+import {eclecticLedger,paidEclectic,pounds} from './eclecticMoney.js';
+
+import {competitionMoneyForGroup} from './competitionMoney.js';
+import {StandaloneAccounts} from './StandaloneCompetitionMoney.jsx';
 
 function Totals({row}) {
  return <>
@@ -66,15 +69,17 @@ export function EclecticAccounts({c,state,me,setState,embedded=false}) {
 
 export function EclecticCompetitionMoney({state,society,me,setState}) {
  const [selectedId,setSelectedId]=useState('');
- const competitions=paidEclecticCompetitionsForGroup(state,society?.id);
+ const competitions=competitionMoneyForGroup(state,society?.id);
  const selected=competitions.find(c=>c.id===selectedId)||competitions[0];
  if(!me||!(society?.ownerId===me.id||society?.admins?.includes(me.id)))return null;
  return <div className="card settingsPanel ggcCompetitionDisplay">
   <h3>COMPETITION MONEY</h3>
-  {!selected?<p className="muted">No paid standalone Eclectic competitions in this group.</p>:<>
+  {!selected?<p className="muted">No paid standalone competitions in this group.</p>:<>
    <label>Competition<select value={selected.id} onChange={e=>setSelectedId(e.target.value)}>{competitions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-   <EclecticPots c={selected} state={state} embedded/>
-   <EclecticAccounts c={selected} state={state} me={me} setState={setState} embedded/>
+   {paidEclectic(selected)?<>
+    <EclecticPots c={selected} state={state} embedded/>
+    <EclecticAccounts c={selected} state={state} me={me} setState={setState} embedded/>
+   </>:<StandaloneAccounts c={selected} state={state} me={me} setState={setState}/>}
   </>}
  </div>;
 }

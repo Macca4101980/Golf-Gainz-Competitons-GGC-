@@ -79,3 +79,27 @@ test('a current group member can scan, including a linked golfer identity',async
   }
  }finally{globalThis.fetch=fetchOld;for(const n of names)if(old[n]===undefined)delete process.env[n];else process.env[n]=old[n];}
 });
+test('deployed scans use the request-scoped OIDC token and prefer a dedicated key',async()=>{
+ const {default:handler}=await import('../api/scan-scorecard.js');
+ const names=['GGC_SCAN_ENABLED','GGC_SCAN_MODEL','AI_GATEWAY_API_KEY','VERCEL_OIDC_TOKEN','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY'];
+ const old=Object.fromEntries(names.map(n=>[n,process.env[n]])),fetchOld=globalThis.fetch;
+ const response=()=>({code:0,body:null,setHeader(){},status(n){this.code=n;return this},json(b){this.body=b;return this}});
+ try{
+  Object.assign(process.env,{GGC_SCAN_ENABLED:'true',GGC_SCAN_MODEL:'example/model',VITE_SUPABASE_URL:'https://example.invalid',VITE_SUPABASE_ANON_KEY:'test'});
+  delete process.env.AI_GATEWAY_API_KEY;delete process.env.VERCEL_OIDC_TOKEN;
+  let tokens=[];
+  globalThis.fetch=async (input,init)=>{
+   if(input.includes('/auth/v1/user'))return {ok:true,json:async()=>({id:'member'})};
+   tokens.push(init.headers.Authorization);
+   return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"name":"Test course"}'}}]})};
+  };
+  const req={method:'POST',headers:{authorization:'Bearer signed-in'},body:{mode:'course',image:'data:image/jpeg;base64,AAAA'}};
+  let out=response();await handler(req,out);assert.equal(out.code,503);assert.equal(tokens.length,0);
+  for(const token of ['oidc-1','oidc-2']){
+   out=response();await handler({...req,headers:{...req.headers,'x-vercel-oidc-token':token}},out);assert.equal(out.code,200);
+  }
+  process.env.AI_GATEWAY_API_KEY='dedicated';
+  out=response();await handler({...req,headers:{...req.headers,'x-vercel-oidc-token':'oidc-3'}},out);assert.equal(out.code,200);
+  assert.deepEqual(tokens,['Bearer oidc-1','Bearer oidc-2','Bearer dedicated']);
+ }finally{globalThis.fetch=fetchOld;for(const n of names)if(old[n]===undefined)delete process.env[n];else process.env[n]=old[n];}
+});

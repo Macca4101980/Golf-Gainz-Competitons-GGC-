@@ -1,0 +1,17 @@
+.aiCardPhoto{margin:14px 0;padding:14px;border:1px solid #426947;border-radius:14px;background:#102018;color:#eef4ef;min-width:0}
+.aiCardPhoto :is(h3,label,summary,b){color:#eef4ef!important}
+.aiCardPhoto :is(small,.muted){color:#b8c9ba!important}
+.aiCardPhoto button{width:100%;margin:8px 0}
+.aiPhotoActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.aiPhotoButton{position:relative;display:flex!important;align-items:center;justify-content:center;min-height:48px;gap:6px;font-size:12px;text-align:center;border:1px solid #426947;border-radius:10px;background:#182c20;padding:8px;cursor:pointer}
+.aiPhotoButton input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.aiScanImage{max-width:100%;max-height:360px;object-fit:contain;display:block;margin:10px auto;border-radius:8px}
+.aiReviewColumn{border:1px solid #426947;border-radius:10px;padding:10px;margin:10px 0}
+.aiReviewColumn summary{font-weight:700;cursor:pointer;padding:6px 0}
+.aiScoreGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aiScoreGrid input{width:100%;min-width:0;text-align:center}
+.aiScoreGrid input.aiMissing{border:2px solid #f5bf63}
+.aiComputedTotals{background:#182c20;border-radius:8px;padding:10px;margin-top:12px}
+.aiComputedTotals p{font-size:13px;margin:4px 0}
+.aiCheck{display:flex!important;align-items:flex-start;gap:10px;margin:12px 0}
+.aiCheck input{flex:0 0 22px;width:22px!important}

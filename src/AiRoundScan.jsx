@@ -1,0 +1,18 @@
+import React,{useState} from 'react';
+import AiCardPhoto from './AiCardPhoto.jsx';
+import {rowsFromScan,checkedScores,scoreValue} from './aiCardScan.js';
+export default function AiRoundScan({token,competitionId,players,indexes,holesLength,calculate,onConfirm,onClose}){
+ const [rows,setRows]=useState(null),[image,setImage]=useState(''),[checked,setChecked]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const ids=players.map(p=>p.id);
+ const change=(i,patch)=>{setRows(old=>old.map((r,j)=>j===i?{...r,...patch}:r));setChecked(false);setError('')};
+ if(!rows)return <AiCardPhoto mode="scores" token={token} competitionId={competitionId} onClose={onClose} onResult={(data,photo)=>{const result=rowsFromScan(data,indexes);if(result.length!==players.length)throw Error('Found '+result.length+' score columns; select the matching golfers or retake the photo.');setRows(result.map(r=>({...r,playerId:''})));setImage(photo)}}/>;
+ async function open(){setError('');setBusy(true);try{await onConfirm(checkedScores(rows,ids,indexes,holesLength));}catch(e){setError(e.message||'Could not open the card.')}finally{setBusy(false)}}
+ return <section className="aiCardPhoto"><h3>REVIEW SCANNED SCORES</h3><details><summary>View original scorecard photo</summary><img className="aiScanImage" src={image} alt="Original photographed scorecard"/></details><p>Match each handwritten column to a golfer. Correct all blank or incorrect holes. Gross strokes only; GGC calculates the result.</p>
+ {rows.map((r,i)=>{const p=players.find(p=>p.id===r.playerId);const complete=r.scores.every(v=>scoreValue(v)!=='');const total=p&&complete?calculate(p.id,r.scores):null;return <details open key={i} className="aiReviewColumn"><summary>{r.label} · {p?.name||'Assign golfer'}</summary><label>Golfer<select value={r.playerId} onChange={e=>change(i,{playerId:e.target.value})}><option value="">Choose golfer</option>{players.map(p=><option key={p.id} value={p.id} disabled={rows.some((other,j)=>j!==i&&other.playerId===p.id)}>{p.name}</option>)}</select></label>
+ <div className="aiScoreGrid">{indexes.map((index,j)=><label key={index}>Hole {index+1}<input aria-label={r.label+' hole '+(index+1)} className={r.scores[j]===''?'aiMissing':''} inputMode="numeric" value={r.scores[j]===0?'0':r.scores[j]} placeholder="?" onChange={e=>{const value=e.target.value;change(i,{scores:r.scores.map((s,k)=>j===k?(value===''?'':scoreValue(Number(value))):s)})}}/></label>)}</div><small>Enter 0 only for a confirmed N/R. Missing scores are never filled automatically.</small>
+ {total&&<div className="aiComputedTotals"><b>GGC calculated: {total.display}</b>{['gross','net','points'].filter(k=>r.printed[k]!=='').map(k=><p key={k}>{k.toUpperCase()} written: {r.printed[k]} · {total[k]==null?'not comparable':total[k]===r.printed[k]?'matches':'check — differs from '+total[k]}</p>)}</div>}</details>})}
+ <label className="aiCheck"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> I have checked every hole, golfer and any written total against the original card.</label>
+ {error&&<p role="alert" className="autherror">{error}</p>}
+ <button className="primary" disabled={!checked||busy} onClick={open}>{busy?'OPENING…':'OPEN CHECKED SCORECARD'}</button><small>Opens an unsubmitted scorecard. Use the normal GGC submit action to finalise it. Existing scores will not be overwritten.</small>
+ <button className="secondary" disabled={busy} onClick={()=>{setRows(null);setChecked(false)}}>RETAKE PHOTO</button><button className="secondary" disabled={busy} onClick={onClose}>CANCEL</button></section>
+}

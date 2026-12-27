@@ -8,9 +8,7 @@
     "build": "vite build && cp sw.js dist/sw.js && mkdir -p dist/icons && cp icons/icon-192.png icons/icon-512.png dist/icons/",
     "test": "node --test test/*.test.js",
     "preview": "vite preview",
-    "package:public-leaderboard": "node scripts/package-public-leaderboard.mjs",
-    "prebuild": "node scripts/prepare-course-ocr.mjs",
-    "predev": "node scripts/prepare-course-ocr.mjs"
+    "package:public-leaderboard": "node scripts/package-public-leaderboard.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.0",

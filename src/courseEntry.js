@@ -16,6 +16,7 @@ export function teeEntryErrors(tee,count=18) {
 }
 export function courseEntryErrors(course){
  const errors=[];
+ if(course?.distanceUnit===''&&course?.tees?.some(t=>t.holes?.some(h=>Number(h.yards)>0)))errors.push('Select the printed distance units');
  if(course?.ocrReviewRequired)errors.push('Review scanned values against the original scorecard');
  if(!String(course?.name||'').trim())errors.push('Course name');
  if(!course?.tees?.length)errors.push('Add at least one tee');

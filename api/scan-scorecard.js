@@ -27,13 +27,17 @@ export default async function handler(req,res){
     return (await r.json())[0]||null;
    };
    const comp=await record('comps',competitionId),group=comp?.data?.societyId&&await record('societies',comp.data.societyId);
-   const ids=[group?.data?.ownerId,...(Array.isArray(group?.data?.admins)?group.data.admins:[])].filter(Boolean);
+   const ids=[group?.data?.ownerId,...(Array.isArray(group?.data?.admins)?group.data.admins:[]),...(Array.isArray(group?.data?.members)?group.data.members:[])].filter(Boolean);
    let allowed=ids.includes(user.id);
-   if(!allowed)for(const id of ids){const player=await record('players',id);if(player?.data?.authUserId===user.id){allowed=true;break;}}
-   if(!allowed)return res.status(403).json({error:'Only this competition’s group admins may scan completed cards.'});
+   if(!allowed&&ids.length){
+    const q=new URLSearchParams({kind:'eq.players',deleted:'eq.false',select:'record_id,data','data->>authUserId':'eq.'+user.id});
+    const r=await fetch(url+'/rest/v1/ggc_records?'+q,{headers,signal:AbortSignal.timeout(8000)});
+    if(r.ok)allowed=(await r.json()).some(player=>ids.includes(player.record_id)||ids.includes(player.data?.id));
+   }
+   if(!allowed)return res.status(403).json({error:'Only members of this competition’s group may scan completed cards.'});
   }
   const r=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:0,max_tokens:5000,response_format:{type:'json_object'},messages:[{role:'user',content:[{type:'text',text:mode==='course'?coursePrompt:scoresPrompt},{type:'image_url',image_url:{url:image}}]}]}),signal:AbortSignal.timeout(45000)});
-  if(!r.ok)return res.status(r.status===429?429:502).json({error:'AI scanning is unavailable. Try again or use manual entry.'});
+  if(!r.ok)return res.status(r.status===429?429:r.status===402?402:502).json({error:r.status===402?'AI scanning is temporarily unavailable because the credit or spending allowance has been reached. Use manual entry.':'AI scanning is unavailable. Try again or use manual entry.'});
   const result=await r.json();
   if(result.choices?.[0]?.finish_reason==='length')throw Error('Incomplete result');
   const data=JSON.parse(result.choices?.[0]?.message?.content||'');

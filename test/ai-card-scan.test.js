@@ -38,7 +38,7 @@ test('individual scoring accepts the scanned gross card and uses GGC normal hand
  assert.equal(result.gross,90);assert.equal(result.net,72);assert.equal(result.points,36);
  assert(!scanFormats.has('scramble'));assert(!scanFormats.has('matchplay'));
 });
-test('API refuses unconfigured AI, and denies members before sending an image',async()=>{
+test('API refuses unconfigured AI, and denies nonmembers before sending an image',async()=>{
  const {default:handler}=await import('../api/scan-scorecard.js');
  const names=['GGC_SCAN_ENABLED','GGC_SCAN_MODEL','AI_GATEWAY_API_KEY','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY'];
  const old=Object.fromEntries(names.map(n=>[n,process.env[n]])),fetchOld=globalThis.fetch;
@@ -51,10 +51,31 @@ test('API refuses unconfigured AI, and denies members before sending an image',a
    if(input.includes('/auth/v1/user'))return {ok:true,json:async()=>({id:'member'})};
    if(input.includes('kind=eq.comps'))return {ok:true,json:async()=>[{data:{societyId:'group'}}]};
    if(input.includes('kind=eq.societies'))return {ok:true,json:async()=>[{data:{ownerId:'admin',admins:[]}}]};
-   if(input.includes('kind=eq.players'))return {ok:true,json:async()=>[{data:{authUserId:'admin'}}]};
+   if(input.includes('kind=eq.players'))return {ok:true,json:async()=>[]};
    aiCalls++;throw Error('AI must not be called');
   };
   out=response();await handler({method:'POST',headers:{authorization:'Bearer test'},body:{mode:'scores',image:'data:image/jpeg;base64,AAAA',competitionId:'comp'}},out);
   assert.equal(out.code,403);assert.equal(aiCalls,0);
+ }finally{globalThis.fetch=fetchOld;for(const n of names)if(old[n]===undefined)delete process.env[n];else process.env[n]=old[n];}
+});
+test('a current group member can scan, including a linked golfer identity',async()=>{
+ const {default:handler}=await import('../api/scan-scorecard.js');
+ const names=['GGC_SCAN_ENABLED','GGC_SCAN_MODEL','AI_GATEWAY_API_KEY','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY'];
+ const old=Object.fromEntries(names.map(n=>[n,process.env[n]])),fetchOld=globalThis.fetch;
+ const response=()=>({code:0,body:null,setHeader(){},status(n){this.code=n;return this},json(b){this.body=b;return this}});
+ try{
+  Object.assign(process.env,{GGC_SCAN_ENABLED:'true',GGC_SCAN_MODEL:'example/model',AI_GATEWAY_API_KEY:'test',VITE_SUPABASE_URL:'https://example.invalid',VITE_SUPABASE_ANON_KEY:'test'});
+  for(const linked of [false,true]){
+   let aiCalls=0;
+   globalThis.fetch=async input=>{
+    if(input.includes('/auth/v1/user'))return {ok:true,json:async()=>({id:'member'})};
+    if(input.includes('kind=eq.comps'))return {ok:true,json:async()=>[{data:{societyId:'group'}}]};
+    if(input.includes('kind=eq.societies'))return {ok:true,json:async()=>[{data:{ownerId:'admin',admins:[],members:[linked?'golfer-id':'member']}}]};
+    if(input.includes('kind=eq.players'))return {ok:true,json:async()=>[{record_id:'golfer-id',data:{id:'golfer-id',authUserId:'member'}}]};
+    aiCalls++;return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"columns":[{"label":"A","holes":[{"n":1,"gross":4}]}]}'}}]})};
+   };
+   const out=response();await handler({method:'POST',headers:{authorization:'Bearer test'},body:{mode:'scores',image:'data:image/jpeg;base64,AAAA',competitionId:'comp'}},out);
+   assert.equal(out.code,200);assert.equal(aiCalls,1);assert.equal(out.body.data.columns[0].holes[0].gross,4);
+  }
  }finally{globalThis.fetch=fetchOld;for(const n of names)if(old[n]===undefined)delete process.env[n];else process.env[n]=old[n];}
 });

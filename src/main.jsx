@@ -2605,12 +2605,13 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
   }
   async function startGroup(scanned=null) {
     if(scanned instanceof Object && typeof scanned.preventDefault==='function')scanned=null;
-    if(scanned&&(!admin||!scanFormats.has(c.format)))throw Error("AI scanning is not available for this format.");
+    if(scanned&&!scanFormats.has(c.format))throw Error("AI scanning is not available for this format.");
     const timingError=scoringWindowError(c);if(timingError&&(!admin||c.roundSchedule?.length))return alert(timingError);
     const ids = [
       ...new Set(groupIds.filter(Boolean).map(resolvePlayerId)),
     ];
     if(scanned){
+      if(!admin&&!ids.includes(resolvePlayerId(me.id)))throw Error("Include yourself in the playing group before scanning.");
       if(!ids.length||ids.length!==Object.keys(scanned).length||ids.some(id=>!Array.isArray(scanned[id])||scanned[id].length!==hs.length||holeIdx.some(i=>scoreValue(scanned[id][i])==='')))throw Error("Review every selected golfer and hole again.");
       for(const id of ids){
         const old=cardFor(id);
@@ -2746,7 +2747,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
           id: uid(),
           societyId: c.societyId,
           compId: c.id,
-          action: scanned?"ADMIN SCAN GROUP SCORECARD":"START GROUP ROUND",
+          action: scanned?(admin?"ADMIN SCAN GROUP SCORECARD":"PLAYER SCAN GROUP SCORECARD"):"START GROUP ROUND",
           editedById: me.id,
           editedByName: me.name,
           at: now,
@@ -3173,7 +3174,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
             <button className="primary" onClick={()=>startGroup()}>
               START GROUP SCORECARD
             </button>
-            {admin&&scanFormats.has(c.format)&&<><button className="secondary" disabled={!groupIds.length||scanOpen} onClick={()=>setScanOpen(true)}>SCAN COMPLETED SCORECARD WITH AI</button>
+            {scanFormats.has(c.format)&&<><button className="secondary" disabled={!groupIds.length||scanOpen||(!admin&&!groupIds.includes(resolvePlayerId(me.id)))} onClick={()=>setScanOpen(true)}>SCAN COMPLETED SCORECARD WITH AI</button>
             {scanOpen&&<AiRoundScan key={groupIds.join('|')} token={auth?.access_token} competitionId={c.id} players={groupIds.map(id=>state.players.find(p=>p.id===id)).filter(Boolean)} indexes={holeIdx} holesLength={hs.length} onClose={()=>setScanOpen(false)} onConfirm={startGroup} calculate={(id,scores)=>{
               const gross=Array(hs.length).fill('');holeIdx.forEach((index,i)=>{gross[index]=scores[i]});
               const format=c.format==='eclectic'?'stroke':['4bbb-stroke','aggregate-stroke'].includes(c.format)?'stroke':c.format;

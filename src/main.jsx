@@ -2,6 +2,7 @@ import {competitionEntryPence,competitionPrizeEntryPence,validateRunningCosts,ru
 import FullResultsReleaseEditor from './FullResultsReleaseEditor.jsx';
 import {updateFullResultsRelease,releaseChangeAcknowledged} from './fullResultsRelease.js';
 import SideMatches from './SideMatches.jsx';
+import {EclecticLiveTotals} from './EclecticLiveTotals.jsx';
 import EclecticAdminCorrection from './EclecticAdminCorrection.jsx';
 import {entryDay,checkEntryDays,eclecticRoundCountChangesScoring} from './eclecticEntrySchedule.js';
 import {reconcileCompetitionEdit} from './competitionEdit.js';
@@ -108,7 +109,7 @@ import{maskLeaderboardCard,maskLeaderboardCompetition}from'./leaderboardVisibili
 import{buildRecordConflictMessage}from'./recordConflictNotice.js';
 import{createRecordSyncDiagnostics}from'./recordSyncDiagnostics.js';
 import FormatRulesPanel from'./FormatRulesPanel.jsx';
-import{prepareEclecticDay,eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
+import{eclecticBestHole,prepareEclecticDay,eclecticCompletedRounds,eclecticRoundComplete,eclecticRoundNumber,eclecticRoundsRemaining,submitEclecticRound}from'./eclectic.js';
 import{activePairField,canAutomaticallyFinalise,cardHasPlayerActivity,finaliseCompetitionState,finaliseScorecard,missingActiveHoleIndexes,visibleHoleTarget}from'./competitionFinalisation.js';
 import{APP_VERSION_LABEL}from'./version.js';
 import{pendingGroupInvitations,mapServerGroupInvitation}from'./groupInvitations.js';
@@ -3170,7 +3171,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     : liveMatch.up === 0
       ? liveMatch.text
       : `${pairName(activePairs[liveMatch.up > 0 ? 0 : 1])} ${liveMatch.decided ? "won " : ""}${liveMatch.text}`;
-  const roundTotals = buildRoundTotals(
+  const roundTotals = c.format === "eclectic" ? null : buildRoundTotals(
     currentComp,
     state,
     players.map((p) => p.id),
@@ -3214,7 +3215,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
           <div className="card eclecticRoundBanner">
             <b>ECLECTIC SERIES</b>
             <span>{activeEclecticDay(c)?.name} {players.map((player) => {const card=cardFor(player.id),completed=eclecticCompletedRounds(card).length,nextRound=activeEclecticDay(c)?c.roundSchedule.findIndex(d=>d.id===activeEclecticDay(c).id)+1:Math.min(Number(c.eclecticRounds)||3,completed+1);return `${player.name}: Round ${nextRound} of ${c.eclecticRounds||3}`;}).join(" · ")}</span>
-            <small>Enter this round normally. When submitted, GGC preserves it and updates the best score achieved on every hole.</small>
+            <small>Previous bests show the round achieved. Overall totals preview today’s improvements; the official leaderboard updates on submission.</small>
+            <details className="eclecticCardHistory"><summary>VIEW PREVIOUS SCORECARDS</summary><EclecticRoundResults competition={currentComp} state={state}/></details>
           </div>
         )}
         <div className="groupCardWrap">
@@ -3280,6 +3282,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                 ...players.map((p, pi) => {
                   const card = cardFor(p.id),
                     v = card?.gross?.[i] ?? "",
+                    previousBest = c.format === "eclectic" ? eclecticBestHole(card,i) : null,
                     sh = shots(p.id, h.si),
                     entered = v !== "" && v !== null && v !== undefined,
                     nr = isNoReturnScore(v),
@@ -3344,6 +3347,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                           </>
                         )}
                       </div>
+                      {c.format === "eclectic" && <div className="eclecticPreviousBest" aria-label={previousBest?`Previous best round ${previousBest.round}: ${previousBest.gross} gross, ${previousBest.gross-sh} nett`:"No previous score"}>{previousBest?`RD${previousBest.round}: ${previousBest.gross} (${previousBest.gross-sh})`:"Best —"}</div>}
                       <div className="scoreButtons">
                         <button
                           onClick={() =>
@@ -3369,7 +3373,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
                 }),
               ];
             })}
-            <IndividualTotalRows totals={roundTotals} />
+            {c.format === "eclectic" ? <EclecticLiveTotals competition={currentComp} state={state} cards={players.map(p=>cardFor(p.id))} /> : <IndividualTotalRows totals={roundTotals} />}
           </div>
         </div>
         {!(state.leagues||[]).some(l=>l.id===c.leagueId&&isSwindle(l)) && c.format !== "eclectic" && <TeamRoundTotals totals={roundTotals} />}

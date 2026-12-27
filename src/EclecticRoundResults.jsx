@@ -19,7 +19,7 @@ export default function EclecticRoundResults({competition:c,state}) {
    });
    const rows=dayCards.map(card=>({card,result:scoreCard(card,{...c,format},state)})).filter(row=>row.result.player).sort((a,b)=>compareLeaderboardResults(a.result,b.result,format));
    return <details key={day.id} className="eclecticDayDisclosure"><summary><span className="wlWeekNo">D{index+1}</span><span><b>{day.name}</b><small>{rows.length?`${rows.length} scorecard${rows.length===1?'':'s'}`:'No scorecards yet'}</small></span><strong aria-hidden="true">›</strong></summary>
-    <div className="eclecticDayBody">{rows.length?rows.map(({card,result},i)=><EclecticResultScorecard key={card.id} result={result} position={i+1} scoreLabel={formatResult(result,format)} nett={format==='stroke'} visibleThrough={visibility.visibleThrough} subtitle={`${result.complete}/${result.holes.filter((h,n)=>h.active&&n<visibility.visibleThrough).length} holes${card.autoClosed?' · Closed without submission':''}${visibility.provisional?' · Provisional':''}`}/>):<p className="muted">No scorecards to show for this day yet.</p>}</div>
+    <div className="eclecticDayBody">{rows.length?rows.map(({card,result},i)=><EclecticResultScorecard key={card.id} result={result} position={i+1} scoreLabel={formatResult(result,format)} nett={format==='stroke'} visibleThrough={visibility.visibleThrough} subtitle={`${result.complete}/${result.holes.filter((h,n)=>h.active&&n<visibility.visibleThrough).length} holes${card.autoClosed?' · Unsubmitted · saved draft':''}${visibility.provisional?' · Provisional':''}`}/>):<p className="muted">No scorecards to show for this day yet.</p>}</div>
    </details>;
   })}
  </CompetitionResultSection>;

@@ -28,7 +28,7 @@ function retainNewerLocalScoreEdits(snapshot,local,store){
    const saved=snapshot.cards.find(row=>row.id===card.id);
    // Only the server can acknowledge new entry charges and completed rounds.
    if(!saved||activeEclecticDay(paid.get(card.compId))?.id!==card.eclecticDayId||
-      !same(saved.eclecticStarts,card.eclecticStarts)||!same(saved.eclecticRounds,card.eclecticRounds))return false;
+      !same(saved.eclecticStarts,card.eclecticStarts)||!same(saved.eclecticRounds,card.eclecticRounds)||!same(saved.eclecticDrafts||[],card.eclecticDrafts||[]))return false;
   }
   return remoteCardIds.has(String(card.id))||!store.hasBaseline('cards',String(card.id));
  });

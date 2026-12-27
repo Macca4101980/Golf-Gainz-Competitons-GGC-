@@ -5,6 +5,28 @@ export function eclecticCompletedRounds(card) {
   return Array.isArray(card?.eclecticRounds) ? card.eclecticRounds : [];
 }
 
+// Archived drafts are deliberately not submitted rounds and cannot affect prizes.
+export function eclecticArchivedDrafts(card) {
+  return Array.isArray(card?.eclecticDrafts) ? card.eclecticDrafts : [];
+}
+
+// Keep the source round of the lowest returned gross score (first on a tie).
+export function eclecticBestHole(card,index) {
+  return eclecticCompletedRounds(card).reduce((best,round)=>{
+    const gross=Number(round.gross?.[index]);
+    return gross>0&&(!best||gross<best.gross)?{gross,round:round.round,scheduleId:round.scheduleId}:best;
+  },null);
+}
+
+export function eclecticPreviewGross(card,holeCount) {
+  return Array.from({length:holeCount},(_,i)=>{
+    const historical=eclecticBestHole(card,i)?.gross;
+    const current=card?.gross?.[i];
+    const positive=[historical,current].map(Number).filter(n=>n>0);
+    return positive.length?Math.min(...positive):isEnteredHoleScore(current)||eclecticCompletedRounds(card).some(r=>isEnteredHoleScore(r.gross?.[i]))?0:'';
+  });
+}
+
 export function eclecticRoundNumber(card) {
   return eclecticCompletedRounds(card).length + 1;
 }
@@ -45,7 +67,14 @@ export function prepareEclecticDay(card,competition,now=Date.now()) {
  const oldDay=competition.roundSchedule.find(d=>d.id===card.eclecticDayId);
  const rounds=eclecticCompletedRounds(card);
  const archive=!competition.dailyEntryPence && (card.gross||[]).some(isEnteredHoleScore)?[{round:oldDay?competition.roundSchedule.indexOf(oldDay)+1:rounds.length+1,scheduleId:oldDay?.id||'legacy-draft',gross:[...card.gross],autoClosed:true,submittedAt:oldDay?.ends||new Date(now).toISOString()}]:[];
- return {...card,eclecticRounds:[...rounds,...archive],eclecticDayId:day.id,gross:Array(card.gross?.length||18).fill(''),submitted:false,submittedAt:null};
+ const preserveDraft=competition.dailyEntryPence&&oldDay&&card.eclecticStarts?.includes(oldDay.id)&&!rounds.some(r=>r.scheduleId===oldDay.id)&&(card.gross||[]).some(isEnteredHoleScore);
+ const drafts=eclecticArchivedDrafts(card);
+ const savedDrafts=preserveDraft?[...drafts.filter(r=>r.scheduleId!==oldDay.id),{
+  round:competition.roundSchedule.indexOf(oldDay)+1,scheduleId:oldDay.id,name:oldDay.name,
+  gross:[...card.gross],playingHandicap:card.playingHandicap,courseHandicap:card.courseHandicap,
+  handicapIndexUsed:card.handicapIndexUsed,closedAt:oldDay.ends,autoClosed:true
+ }]:drafts;
+ return {...card,...(preserveDraft?{eclecticDrafts:savedDrafts}:{}),eclecticRounds:[...rounds,...archive],eclecticDayId:day.id,gross:Array(card.gross?.length||18).fill(''),submitted:false,submittedAt:null};
 }
 export function submitEclecticRound(card, competition, selectedIndexes, details = {}) {
  if(competition.dailyEntryPence && (!card.eclecticStarts?.includes(card.eclecticDayId)||card.eclecticDayId!==activeEclecticDay(competition)?.id))

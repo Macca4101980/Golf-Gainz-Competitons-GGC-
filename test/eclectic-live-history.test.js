@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {eclecticBestGross,eclecticBestHole,eclecticPreviewGross} from '../src/eclectic.js';
+import {eclecticLedger,startPaidDay} from '../src/eclecticMoney.js';
+import {eclecticDayScorecards} from '../src/competitionRoundCards.js';
+import {eclecticPreviewTotals} from '../src/eclecticLiveTotals.js';
+const days=[23,26,27].map((d,i)=>({id:'d'+i,name:'Day '+(i+1),starts:'2026-12-'+d+'T06:00:00Z',ends:'2026-12-'+d+'T18:00:00Z'}));
+const holes=Array.from({length:18},(_,i)=>({n:i+1,si:i+1,par:4}));
+const c={id:'event',format:'eclectic',status:'scheduled',dailyEntryPence:300,roundSchedule:days,eclecticRounds:3,eclecticScoring:'nett',course:'course',tee:'Test',holesMode:'18',starts:days[0].starts,ends:days[2].ends};
+const state={courses:[{id:'course',tees:[{name:'Test',rating:72,slope:113,holes}]}],players:[{id:'a',name:'A',hi:5}]};
+const at=i=>Date.parse(days[i].starts)+1000;
+const archived={scheduleId:'d0',round:1,gross:Array(18).fill(4),playingHandicap:5};
+const card={id:'a',playerId:'a',compId:'event',playingHandicap:5,eclecticStarts:['d0','d1'],eclecticDayId:'d1',eclecticRounds:[archived],gross:[3,5,0,...Array(15).fill('')]};
+test('starting a new date preserves the exact incomplete draft separately, does not alter submitted history or fees',()=>{
+ const original=structuredClone(card),next=startPaidDay(card,c,at(2));
+ assert.deepEqual(card,original);
+ assert.deepEqual(next.eclecticRounds,[archived]);
+ assert.deepEqual(next.eclecticDrafts[0].gross,card.gross);
+ assert.deepEqual(next.gross,Array(18).fill(''));
+ assert.equal(next.eclecticDrafts[0].scheduleId,'d1');
+ assert.equal(eclecticDayScorecards(c,'d1',{...state,cards:[next]},at(2))[0].submitted,false);
+ assert.equal(eclecticDayScorecards(c,'d1',{...state,cards:[next]},at(2))[0].autoClosed,true);
+ assert.deepEqual(eclecticDayScorecards(c,'d1',{...state,cards:[next]},at(2))[0].gross,card.gross);
+ assert.deepEqual(eclecticBestGross(next,18),archived.gross);
+ assert.equal(eclecticLedger(c,{...state,cards:[next]},Date.parse(c.ends)).fund,900);
+ assert.deepEqual(startPaidDay(next,c,at(2)),next);
+});
+test('previous best keeps source round; live preview updates daily and composite totals without publishing draft scores',()=>{
+ const next=startPaidDay(card,c,at(2));const current={...next,gross:[2,6,...Array(16).fill('')]};
+ assert.deepEqual(eclecticBestHole(current,0),{gross:4,round:1,scheduleId:'d0'});
+ assert.deepEqual(eclecticPreviewGross(current,18),[2,...Array(17).fill(4)]);
+ const totals=eclecticPreviewTotals(current,c,state);
+ assert.equal(totals.daily.gross,8);assert.equal(totals.daily.net,6);assert.equal(totals.daily.complete,2);
+ assert.equal(totals.overall.gross,70);assert.equal(totals.overall.net,65);assert.equal(totals.overall.complete,18);
+ assert.deepEqual(eclecticBestGross(current,18),archived.gross);
+ assert.equal(eclecticPreviewTotals({...current,gross:[0,...Array(17).fill('')]},c,state).daily.noReturn,true);
+ assert.equal(eclecticPreviewTotals({...current,gross:[0,...Array(17).fill('')]},c,state).overall.noReturn,false);
+});

@@ -1929,3 +1929,8 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 
 /* Show a real input rather than an invisible overlay for full results release. */
 .leagueTimelineRelease .leagueReleasePicker{grid-column:2/-1;width:100%;min-width:0;min-height:44px;margin:0;opacity:1;color:#142019;background:#f4f7f5;box-sizing:border-box}
+
+.groupScore .eclecticPreviousBest{font-size:9px;line-height:1.2;color:#a6e3af;font-weight:700;text-align:center;white-space:nowrap;min-height:11px;margin:2px 0}
+.groupScore .eclecticLiveTotal strong{font-size:clamp(.65rem,2.8vw,1rem);white-space:nowrap}
+.groupScore .eclecticLiveTotal small{font-size:.55rem}
+.eclecticCardHistory>summary{cursor:pointer;color:#a6e3af;font-size:.77rem;font-weight:700;margin-top:8px}

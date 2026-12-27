@@ -11,10 +11,11 @@ export function eclecticDayScorecards(c,dayId,state,now=Date.now()){
  if(!day||visibility.visibleThrough===0||now<Date.parse(day.starts))return [];
  return (state.cards||[]).filter(card=>card.compId===c.id).flatMap(card=>{
   const saved=card.eclecticRounds?.find(round=>round.scheduleId===dayId);
-  const current=!saved&&card.eclecticDayId===dayId&&(!c.dailyEntryPence||card.eclecticStarts?.includes(dayId));
-  if(!saved&&!current)return [];
-  const source=saved||card;
-  return [{...card,...(saved?{playingHandicap:saved.playingHandicap??card.playingHandicap,handicapIndexUsed:saved.handicapIndexUsed??card.handicapIndexUsed,courseHandicap:saved.courseHandicap??card.courseHandicap}:{}),
-   gross:(source.gross||[]).map((value,i)=>i<visibility.visibleThrough?value:''),eclecticRounds:undefined,submitted:!!saved,autoClosed:!!saved?.autoClosed}];
+  const draft=!saved&&card.eclecticDrafts?.find(round=>round.scheduleId===dayId);
+  const current=!saved&&!draft&&card.eclecticDayId===dayId&&(!c.dailyEntryPence||card.eclecticStarts?.includes(dayId));
+  if(!saved&&!draft&&!current)return [];
+  const source=saved||draft||card;
+  return [{...card,...((saved||draft)?{playingHandicap:source.playingHandicap??card.playingHandicap,handicapIndexUsed:source.handicapIndexUsed??card.handicapIndexUsed,courseHandicap:source.courseHandicap??card.courseHandicap}:{}),
+   gross:(source.gross||[]).map((value,i)=>i<visibility.visibleThrough?value:''),eclecticRounds:undefined,submitted:!!saved,autoClosed:!!draft||!!saved?.autoClosed||(!saved&&now>=Date.parse(day.ends))}];
  });
 }

@@ -324,7 +324,17 @@ function retainSyncReview(error){
 }
 const recordContext={userId:auth?.user?.id,mayAdministerSociety:id=>{const group=(latestStateRef.current.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth?.user?.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth?.user?.id))}};
 useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized()){appFieldPersist=null;return}const token=auth.access_token;const persist=async (snapshot,scope)=>{const context={userId:auth.user.id,mayAdministerSociety:id=>{const group=(snapshot.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth.user.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth.user.id))}};try{
- const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(snapshot,context),{priorityRecords:roundSubmissionPriority(scope?.roundSubmission)});
+ const desired=toRecordSnapshot(snapshot,context);
+ let priorityAck;
+ const early=scope?.roundSubmission?new Promise(resolve=>{priorityAck=resolve}):null;
+ const request=scorecardRecordCoordinator.enqueue(desired,{priorityRecords:roundSubmissionPriority(scope?.roundSubmission),onPrioritySaved:count=>{
+   if(priorityAck&&roundSubmissionAcknowledged(scorecardRecordCoordinator,desired,scope.roundSubmission))
+     priorityAck({count,roundSavedWithOtherPending:true});
+ }});
+ // The selected round is confirmed independently; unrelated retained edits
+ // may still take time. Their queue and error handling continue in background.
+ if(early)void request.catch(error=>{retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'round-background-save'})});
+ const count=await (early?Promise.race([request,early]):request);
  if(scope?.roundSubmission&&!roundSubmissionAcknowledged(scorecardRecordCoordinator,toRecordSnapshot(snapshot,context),scope.roundSubmission))throw Error("GGC_ROUND_UNCONFIRMED");
  if(scope?.paidCards){
    const saved=scorecardRecordCoordinator.getBaseline().cards;

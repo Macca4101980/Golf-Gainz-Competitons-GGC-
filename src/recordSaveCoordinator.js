@@ -384,7 +384,7 @@ export function createRecordSaveCoordinator(store){
   generation++;latestDesired=structuredClone(next);failedDesired=null;lastFailure=null;
   return next;
  }
- function enqueue(snapshot,{priorityRecords=[]}={}){
+ function enqueue(snapshot,{priorityRecords=[],onPrioritySaved}={}){
   // A debounced save of the same state must not supersede a submit in flight.
   if(inFlight&&inFlight.desired===latestDesired&&inFlight.generation===generation&&recordsEqual(snapshot,latestDesired)&&!priorityRecords.length)return inFlight.result;
   const desired=structuredClone(snapshot),requestGeneration=generation;
@@ -400,11 +400,13 @@ export function createRecordSaveCoordinator(store){
    const rank=c=>c.kind==='players'&&!c.deleted?0:priority.has(c.kind+':'+c.id)&&!c.deleted?1:2;
    const ordered=[...changes].sort((a,b)=>rank(a)-rank(b));
    const pendingFailures=[];
-   let savedCount=0;
+   let savedCount=0,priorityReported=false;
+   const reportPriority=()=>{if(!priorityReported){priorityReported=true;onPrioritySaved?.(savedCount)}};
    for(const change of ordered){
     if(requestGeneration!==generation)throw Error('GGC_BASELINE_CHANGED');
     // Skip stale queued writes when a more recent snapshot has superseded this one.
     if(desired!==latestDesired)return 0;
+    if(rank(change)===2)reportPriority();
     if(change.kind==='cards'&&!change.deleted&&change.data.compId&&change.data.playerId&&
        !(baseline.cards||[]).some(card=>String(card.id)===change.id)&&
        (baseline.cards||[]).some(card=>card.compId===change.data.compId&&card.playerId===change.data.playerId)){
@@ -451,6 +453,7 @@ export function createRecordSaveCoordinator(store){
     else collection.push(structuredClone(change.data));
     savedCount++;
    }
+   reportPriority();
    if(pendingFailures.length){
     const error=new Error(pendingFailures.map(record=>record.error.message).join('; '),{cause:pendingFailures[0].error});
     error.savedCount=savedCount;

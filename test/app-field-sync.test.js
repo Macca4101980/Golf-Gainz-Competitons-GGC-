@@ -438,3 +438,20 @@ test('identical automatic saves share an in-flight explicit round save without s
  assert.deepEqual(store.writes.map(row=>row.id),['new-card','new-audit']);
  assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),true);
 });
+
+test('priority round is confirmed before unrelated slow historical writes finish',async()=>{
+ const {roundSubmissionAcknowledged,roundSubmissionPriority}=await import('../src/roundSubmissionSave.js');
+ const initial=toRecordSnapshot({comps:[{id:'new-comp'}]});
+ const store=mockStore(initial),save=store.save;
+ let release;const gate=new Promise(resolve=>release=resolve);
+ store.save=async(kind,id,...args)=>{if(id==='old-card'){await gate;throw Error('GGC_ACCESS_DENIED')}return save(kind,id,...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);
+ local.cards=[{id:'old-card',compId:'old-comp',playerId:'me'},{id:'new-card',compId:'new-comp',playerId:'me',gross:[4],submitted:true}];
+ local.audit=[{id:'new-audit',compId:'new-comp'}];
+ const scope={compId:'new-comp',cardIds:['new-card'],auditId:'new-audit'};
+ let confirmed;const acknowledgement=new Promise(resolve=>confirmed=resolve);
+ const pending=coordinator.enqueue(local,{priorityRecords:roundSubmissionPriority(scope),onPrioritySaved:()=>confirmed(roundSubmissionAcknowledged(coordinator,local,scope))});
+ assert.equal(await acknowledgement,true);
+ release();await assert.rejects(pending,/GGC_ACCESS_DENIED/);
+});

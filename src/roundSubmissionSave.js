@@ -15,3 +15,9 @@ export function roundSubmissionAcknowledged(coordinator,desired,{compId,cardIds,
   cardIds.every(id=>exact('cards',id,card=>card.compId===compId&&card.submitted===true))&&
   (!leagueId||exact('leagues',leagueId));
 }
+
+export function roundSubmissionPriority({compId,cardIds,auditId,leagueId}={}){
+ if(!compId||!cardIds?.length||!auditId)return [];
+ return [{kind:'comps',id:compId},...cardIds.map(id=>({kind:'cards',id})),
+  ...(leagueId?[{kind:'leagues',id:leagueId}]:[]),{kind:'audit',id:auditId}];
+}

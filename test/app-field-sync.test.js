@@ -417,3 +417,24 @@ test('a denied historical card cannot block a new submitted round, and is retain
  local.cards[1].gross=[7];
  assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),false);
 });
+
+test('identical automatic saves share an in-flight explicit round save without superseding it',async()=>{
+ const {roundSubmissionAcknowledged,roundSubmissionPriority}=await import('../src/roundSubmissionSave.js');
+ const initial=toRecordSnapshot({comps:[{id:'new-comp'}]});
+ const store=mockStore(initial),save=store.save;
+ let release;const gate=new Promise(resolve=>release=resolve);
+ store.save=async(kind,id,...args)=>{if(id==='new-card')await gate;if(id==='old-card')throw Error('GGC_ACCESS_DENIED');return save(kind,id,...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);
+ local.cards=[{id:'old-card',compId:'old-comp',playerId:'me'},{id:'new-card',compId:'new-comp',playerId:'me',gross:[4],submitted:true}];
+ local.audit=[{id:'new-audit',compId:'new-comp'}];
+ const scope={compId:'new-comp',cardIds:['new-card'],auditId:'new-audit'};
+ const first=coordinator.enqueue(local,{priorityRecords:roundSubmissionPriority(scope)});
+ await new Promise(resolve=>setImmediate(resolve));
+ const second=coordinator.enqueue(local);
+ assert.equal(first,second);
+ release();
+ await assert.rejects(first,/GGC_ACCESS_DENIED/);
+ assert.deepEqual(store.writes.map(row=>row.id),['new-card','new-audit']);
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),true);
+});

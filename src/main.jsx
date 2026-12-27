@@ -24,7 +24,7 @@ import EventRoundSchedule from './EventRoundSchedule.jsx';
 import {activeEclecticDay,defaultDay,validateWindow,validateRoundSchedule,scoringWindowError,standaloneResultCompetitions} from './roundSchedule.js';
 import {checkpointAppUpdate} from './appUpdate.js';
 import {courseChangesAcknowledged} from './courseSave.js';
-import {roundSubmissionAcknowledged} from './roundSubmissionSave.js';
+import {roundSubmissionAcknowledged,roundSubmissionPriority} from './roundSubmissionSave.js';
 import CourseEditor from './CourseEditor.jsx';
 import CourseCatalog from './CourseCatalog.jsx';
 import {courseSelectable,courseHoleCount} from './courseEntry.js';
@@ -324,7 +324,7 @@ function retainSyncReview(error){
 }
 const recordContext={userId:auth?.user?.id,mayAdministerSociety:id=>{const group=(latestStateRef.current.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth?.user?.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth?.user?.id))}};
 useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized()){appFieldPersist=null;return}const token=auth.access_token;const persist=async (snapshot,scope)=>{const context={userId:auth.user.id,mayAdministerSociety:id=>{const group=(snapshot.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth.user.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth.user.id))}};try{
- const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(snapshot,context));
+ const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(snapshot,context),{priorityRecords:roundSubmissionPriority(scope?.roundSubmission)});
  if(scope?.roundSubmission&&!roundSubmissionAcknowledged(scorecardRecordCoordinator,toRecordSnapshot(snapshot,context),scope.roundSubmission))throw Error("GGC_ROUND_UNCONFIRMED");
  if(scope?.paidCards){
    const saved=scorecardRecordCoordinator.getBaseline().cards;

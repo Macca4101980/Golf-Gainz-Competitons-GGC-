@@ -70,6 +70,7 @@ export function createRecordSaveCoordinator(store){
  let pending=Promise.resolve();
  let generation=0;
  let latestDesired=null;
+ let inFlight=null;
  let initialization=null;
  let initializationSignature=null;
  let lastFailure=null;
@@ -383,7 +384,9 @@ export function createRecordSaveCoordinator(store){
   generation++;latestDesired=structuredClone(next);failedDesired=null;lastFailure=null;
   return next;
  }
- function enqueue(snapshot){
+ function enqueue(snapshot,{priorityRecords=[]}={}){
+  // A debounced save of the same state must not supersede a submit in flight.
+  if(inFlight&&inFlight.desired===latestDesired&&inFlight.generation===generation&&recordsEqual(snapshot,latestDesired)&&!priorityRecords.length)return inFlight.result;
   const desired=structuredClone(snapshot),requestGeneration=generation;
   latestDesired=desired;
   const work=async()=>{
@@ -393,7 +396,9 @@ export function createRecordSaveCoordinator(store){
    if(desired!==latestDesired)return 0;
    const changes=planRecordChanges(baseline,desired);
    // Persist new golfers before any group reference to them. Membership itself is managed by the authoritative membership API.
-   const ordered=[...changes.filter(c=>c.kind==='players'&&!c.deleted),...changes.filter(c=>!(c.kind==='players'&&!c.deleted))];
+   const priority=new Set(priorityRecords.map(({kind,id})=>kind+':'+id));
+   const rank=c=>c.kind==='players'&&!c.deleted?0:priority.has(c.kind+':'+c.id)&&!c.deleted?1:2;
+   const ordered=[...changes].sort((a,b)=>rank(a)-rank(b));
    const pendingFailures=[];
    let savedCount=0;
    for(const change of ordered){
@@ -456,7 +461,9 @@ export function createRecordSaveCoordinator(store){
    return changes.length;
   };
   const result=pending.then(work);
+  inFlight={desired,generation:requestGeneration,result};
   pending=result.then(value=>{if(desired===latestDesired){lastFailure=null;failedDesired=null;}return value},error=>{lastFailure=error;failedDesired=desired;});
+  void pending.then(()=>{if(inFlight?.result===result)inFlight=null});
   return result;
  }
   return {acceptReviewedCloudRecord,initialize,initializeFromCloud,initializeFromRecords,acceptRemoteRecord,catchUpFromCloud,reconcileRecordsFromCloud,recoverVersionConflict,resolveScorecardConflicts,enqueue,isInitialized:()=>baseline!==null,getBaseline:()=>baseline&&structuredClone(baseline),getDesired:()=>latestDesired&&structuredClone(latestDesired),getLastFailure:()=>lastFailure,getFailedDesired:()=>failedDesired&&structuredClone(failedDesired)};

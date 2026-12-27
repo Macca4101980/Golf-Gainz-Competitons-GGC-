@@ -391,3 +391,29 @@ test('cleared hole is saved and reloaded as blank without changing a partner car
  assert.equal(store.writes.length,1);
  assert.equal(store.writes[0].id,'a');
 });
+
+test('a denied historical card cannot block a new submitted round, and is retained',async()=>{
+ const {roundSubmissionAcknowledged}=await import('../src/roundSubmissionSave.js');
+ const initial=toRecordSnapshot({comps:[{id:'new-comp'}]});
+ const store=mockStore(initial),save=store.save;
+ store.save=async(kind,id,...args)=>{if(kind==='cards'&&id==='old-card')throw Error('GGC_ACCESS_DENIED');return save(kind,id,...args)};
+ const coordinator=createRecordSaveCoordinator(store);coordinator.initialize(initial);
+ const local=structuredClone(initial);
+ local.cards=[{id:'old-card',compId:'old-comp',playerId:'me',gross:[5]},{id:'new-card',compId:'new-comp',playerId:'me',gross:[4],submitted:true}];
+ local.audit=[{id:'new-audit',compId:'new-comp'}];
+ const scope={compId:'new-comp',cardIds:['new-card'],auditId:'new-audit'};
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),false);
+ await assert.rejects(coordinator.enqueue(local),error=>{
+  assert.deepEqual(error.failedRecords,[{kind:'cards',id:'old-card'}]);
+  assert.equal(error.savedCount,2);return true;
+ });
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),true);
+ assert.equal(await store.load('cards','old-card'),null);
+ assert.deepEqual(coordinator.getFailedDesired().cards[0],local.cards[0]);
+ assert.deepEqual(await store.load('cards','new-card'),local.cards[1]);
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,{...scope,cardIds:['old-card']}),false);
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,{...scope,auditId:'missing'}),false);
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,{...scope,leagueId:'missing'}),false);
+ local.cards[1].gross=[7];
+ assert.equal(roundSubmissionAcknowledged(coordinator,local,scope),false);
+});

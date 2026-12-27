@@ -423,13 +423,13 @@ export function createRecordSaveCoordinator(store){
      }else await store.save(change.kind,change.id,change.data,{deleted:change.deleted});
     }catch(error){
      const failure=new Error('GGC_RECORD_SAVE_FAILED ['+change.kind+'/'+change.id+']: '+(error?.message||String(error)),{cause:error});
-     // A retained historical playing-group edit must not prevent another
+     // A retained historical playing-group or card edit must not prevent another
      // competition and its cards from reaching the server. Each later write
      // still passes its own version and permission checks. Keep the failed
-     // competition's baseline unchanged and report it as pending afterwards.
+     // record's baseline unchanged and report it as pending afterwards.
      // Stop on deletes, golfer failures and transport errors: these may be
      // dependencies or a connection failure rather than an isolated edit.
-     if(change.kind==='comps'&&!change.deleted&&/GGC_ACCESS_DENIED|GGC_VERSION_CONFLICT/.test(error?.message||'')){
+     if(['comps','cards'].includes(change.kind)&&!change.deleted&&/GGC_ACCESS_DENIED|GGC_VERSION_CONFLICT/.test(error?.message||'')){
       pendingFailures.push({kind:change.kind,id:change.id,error:failure});
       continue;
      }

@@ -1,4 +1,5 @@
 import './courseEntry.css';
+import {saveFailureMessage} from './saveFailureReason.js';
 import CourseReference from './CourseReference.jsx';
 import CourseTeeCopy from './CourseTeeCopy.jsx';
 import {copyTeeColumn} from './courseTeeCopy.js';
@@ -23,7 +24,7 @@ export default function CourseEditor({course,onSave,onClose,scanReview=false,sca
  const count=courseHoleCount(value);
  const errors=courseEntryErrors(value);
  function teeChange(i,patch){setValue(v=>({...v,tees:v.tees.map((t,j)=>i===j?{...t,...patch}:t)}));}
- async function save(){setBusy(true);setMessage('');try{await onSave({...value,tees:value.tees.map(t=>({...t,rating:t.rating===''?'':Number(t.rating),slope:t.slope===''?'':Number(t.slope),yards:t.holes.slice(0,count).reduce((sum,h)=>sum+(Number(h.yards)||0),0)||undefined,holes:t.holes.slice(0,count).map(h=>({...h,...(h.yards===''?{yards:undefined}:{yards:h.yards==null?undefined:Number(h.yards)})}))})),updatedAt:new Date().toISOString(),entryStatus:!review||errors.length?'draft':'complete'});setMessage(!review||errors.length?'Draft saved. Complete the items below before this course can be selected.':'Course saved and available for selection.');}catch(e){setMessage('Save failed. Your entries are still here; please retry.')}finally{setBusy(false)}}
+ async function save(){setBusy(true);setMessage('');try{await onSave({...value,tees:value.tees.map(t=>({...t,rating:t.rating===''?'':Number(t.rating),slope:t.slope===''?'':Number(t.slope),yards:t.holes.slice(0,count).reduce((sum,h)=>sum+(Number(h.yards)||0),0)||undefined,holes:t.holes.slice(0,count).map(h=>({...h,...(h.yards===''?{yards:undefined}:{yards:h.yards==null?undefined:Number(h.yards)})}))})),updatedAt:new Date().toISOString(),entryStatus:!review||errors.length?'draft':'complete'});setMessage(!review||errors.length?'Draft saved. Complete the items below before this course can be selected.':'Course saved and available for selection.');}catch(e){setMessage('Save failed. '+saveFailureMessage(e))}finally{setBusy(false)}}
  return <section ref={editorRef} role="dialog" aria-label="Course scorecard entry" aria-modal="true" className="card courseEditor"><header className="courseEntryHeader"><h3>{course?'EDIT COURSE & TEES':'NEW COURSE SCORECARD'}</h3>
  <p role="status">{scanReview&&review?'Review AI readings':`Step ${step+1} of ${stages.length} · ${stage.title}`}</p><progress aria-label="Course entry progress" value={step+1} max={stages.length}/></header>
  <div className={stage.kind==='tees'?'courseTeeWorkspace':undefined} ref={stage.kind==='tees'?teeWorkspaceRef:null}>

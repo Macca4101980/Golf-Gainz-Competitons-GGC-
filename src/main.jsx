@@ -23,8 +23,9 @@ import RoundScheduleFields from './RoundScheduleFields.jsx';
 import EventRoundSchedule from './EventRoundSchedule.jsx';
 import {activeEclecticDay,defaultDay,validateWindow,validateRoundSchedule,scoringWindowError,standaloneResultCompetitions} from './roundSchedule.js';
 import {checkpointAppUpdate} from './appUpdate.js';
-import {courseChangesAcknowledged} from './courseSave.js';
+import {courseChangesAcknowledged,courseSavePriority} from './courseSave.js';
 import {roundSubmissionAcknowledged,roundSubmissionPriority} from './roundSubmissionSave.js';
+import {saveFailureMessage,saveFailureStatus} from './saveFailureReason.js';
 import CourseEditor from './CourseEditor.jsx';
 import CourseCatalog from './CourseCatalog.jsx';
 import {courseSelectable,courseHoleCount} from './courseEntry.js';
@@ -314,7 +315,7 @@ function applyUpdate(){
  timer=setTimeout(reload,2500);
 }
 useEffect(()=>{localStorage.setItem(K,JSON.stringify(state));if(remoteStateRef.current){remoteStateRef.current=false;return}if(APP_FIELD_STORE_ENABLED)return;if(CLOUD&&auth?.access_token&&profileReady){if(!cloudHydratedRef.current){setCloud('Loading cloud…');return}const hasRealData=(state.societies||[]).some(g=>g.id!=='default-society'||(g.members||[]).length)||(state.comps||[]).length||(state.leagues||[]).length;if(!hasRealData){setCloud('Cloud write protected');return}const t=setTimeout(()=>saveCloud(state,setCloud,auth.access_token),600);return()=>clearTimeout(t)}},[state,auth?.access_token,profileReady,appRecordReady]);
-useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving scorecards…');const saved=await scorecardRecordCoordinator.enqueue({cards:latestStateRef.current.cards||[]});setCloud(saved?'Scorecards saved':'Cloud checked and synced')}catch(error){setCloud('Scorecard save failed — changes retained');console.error('Scorecard record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state.cards,scorecardRecordReady,auth?.access_token,profileReady]);
+useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving scorecards…');const saved=await scorecardRecordCoordinator.enqueue({cards:latestStateRef.current.cards||[]});setCloud(saved?'Scorecards saved':'Cloud checked and synced')}catch(error){setCloud(saveFailureStatus(error));console.error('Scorecard record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state.cards,scorecardRecordReady,auth?.access_token,profileReady]);
 useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token||!profileReady)return;let active=true,busy=false;const retry=async()=>{if(!active||busy||!navigator.onLine||document.querySelector('[data-ggc-dirty="true"]'))return;const failure=scorecardRecordCoordinator.getLastFailure();if(!failure)return;busy=true;try{if(/GGC_VERSION_CONFLICT/.test(failure.message||'')){const snapshot={cards:latestStateRef.current.cards||[]};const result=await scorecardRecordCoordinator.recoverVersionConflict(snapshot,{canCommit:()=>active&&JSON.stringify(snapshot)===JSON.stringify({cards:latestStateRef.current.cards||[]})});if(!active||!result)return;if(result.conflicts?.length){setCloud('Record conflict — manual review required');showRecordConflict(result);return}if(result.snapshot?.cards){setState(previous=>({...previous,cards:result.snapshot.cards}));setCloud('Scorecards reconciled — saving changes')}return}await scorecardRecordCoordinator.enqueue({cards:latestStateRef.current.cards||[]});if(active)setCloud('Scorecards saved')}catch(error){if(active)setCloud('Scorecard save pending — changes retained');console.error('Scorecard save retry deferred',error?.message||error)}finally{busy=false}};const timer=setInterval(retry,5000);window.addEventListener('online',retry);return()=>{active=false;clearInterval(timer);window.removeEventListener('online',retry)}},[scorecardRecordReady,auth?.access_token,profileReady]);
 useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token)return;let active=true,busy=false;const pending=new Set();const flush=async()=>{if(!active||busy||document.querySelector('[data-ggc-dirty="true"]'))return;const focused=document.activeElement;if(focused&&focused!==document.body&&(focused.matches?.('input,textarea,select,[contenteditable="true"]')||focused.closest?.('[role="dialog"]')))return;const baseline=scorecardRecordCoordinator.getBaseline();if(!baseline||JSON.stringify(latestStateRef.current.cards||[])!==JSON.stringify(baseline.cards||[]))return;busy=true;try{for(const id of [...pending]){const next=await scorecardRecordCoordinator.acceptRemoteRecord('cards',id,{canCommit:()=>active&&!document.querySelector('[data-ggc-dirty="true"]')&&JSON.stringify(latestStateRef.current.cards||[])===JSON.stringify(scorecardRecordCoordinator.getBaseline()?.cards||[])});if(!next)break;pending.delete(id);remoteStateRef.current=true;setState(previous=>{const merged={...previous,cards:next.cards};latestStateRef.current=merged;return merged})}}catch(error){console.error('Incoming scorecard sync deferred',error?.message||error)}finally{busy=false}};const channel=supabase.channel('ggc-scorecard-records').on('postgres_changes',{event:'*',schema:'public',table:'ggc_records',filter:'kind=eq.cards'},payload=>{const id=payload.new?.record_id||payload.old?.record_id;if(id)pending.add(String(id));void flush()}).subscribe();const timer=setInterval(flush,1500);return()=>{active=false;clearInterval(timer);supabase.removeChannel(channel)}},[scorecardRecordReady,auth?.access_token]);
 function retainSyncReview(error){
@@ -326,15 +327,17 @@ const recordContext={userId:auth?.user?.id,mayAdministerSociety:id=>{const group
 useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized()){appFieldPersist=null;return}const token=auth.access_token;const persist=async (snapshot,scope)=>{const context={userId:auth.user.id,mayAdministerSociety:id=>{const group=(snapshot.societies||[]).find(item=>String(item.id)===String(id));return !!group&&(group.ownerId===me||group.ownerId===auth.user.id||(group.admins||[]).includes(me)||(group.admins||[]).includes(auth.user.id))}};try{
  const desired=toRecordSnapshot(snapshot,context);
  let priorityAck;
- const early=scope?.roundSubmission?new Promise(resolve=>{priorityAck=resolve}):null;
- const request=scorecardRecordCoordinator.enqueue(desired,{priorityRecords:roundSubmissionPriority(scope?.roundSubmission),onPrioritySaved:count=>{
-   if(priorityAck&&roundSubmissionAcknowledged(scorecardRecordCoordinator,desired,scope.roundSubmission))
-     priorityAck({count,roundSavedWithOtherPending:true});
+ const early=(scope?.roundSubmission||scope==="courses")?new Promise(resolve=>{priorityAck=resolve}):null;
+ const request=scorecardRecordCoordinator.enqueue(desired,{priorityRecords:scope==="courses"?courseSavePriority(scorecardRecordCoordinator,desired):roundSubmissionPriority(scope?.roundSubmission),onPrioritySaved:count=>{
+   if(!priorityAck)return;
+   if(scope==="courses"&&courseChangesAcknowledged(scorecardRecordCoordinator,desired))priorityAck({count,courseSavedWithOtherPending:true});
+   else if(scope?.roundSubmission&&roundSubmissionAcknowledged(scorecardRecordCoordinator,desired,scope.roundSubmission))priorityAck({count,roundSavedWithOtherPending:true});
  }});
  // The selected round is confirmed independently; unrelated retained edits
  // may still take time. Their queue and error handling continue in background.
- if(early)void request.catch(error=>{retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'round-background-save'})});
+ if(early)void request.catch(error=>{retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'scoped-background-save'})});
  const count=await (early?Promise.race([request,early]):request);
+ if(scope==="courses"&&!courseChangesAcknowledged(scorecardRecordCoordinator,desired))throw Error("GGC_COURSE_UNCONFIRMED");
  if(scope?.roundSubmission&&!roundSubmissionAcknowledged(scorecardRecordCoordinator,toRecordSnapshot(snapshot,context),scope.roundSubmission))throw Error("GGC_ROUND_UNCONFIRMED");
  if(scope?.paidCards){
    const saved=scorecardRecordCoordinator.getBaseline().cards;
@@ -348,7 +351,7 @@ useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token
  if(scope?.releaseCompId&&!releaseChangeAcknowledged(scorecardRecordCoordinator,snapshot,scope.releaseCompId))throw Error('Release time has not been confirmed by the cloud. Retry after syncing.');
  return count;
 }catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'explicit-save'});if(scope?.releaseCompId&&releaseChangeAcknowledged(scorecardRecordCoordinator,snapshot,scope.releaseCompId))return {count:error.savedCount||0,releaseSavedWithOtherPending:true};if(scope?.roundSubmission&&roundSubmissionAcknowledged(scorecardRecordCoordinator,toRecordSnapshot(snapshot,context),scope.roundSubmission))return {count:error.savedCount||0,roundSavedWithOtherPending:true};if(scope==='courses'&&courseChangesAcknowledged(scorecardRecordCoordinator,snapshot))return error.savedCount||0;throw error}};appFieldWritesReadyFor=token;appFieldPersist=persist;return()=>{if(appFieldPersist===persist)appFieldPersist=null}},[appRecordReady,auth?.access_token,auth?.user?.id,profileReady,me,scorecardRecordCoordinator]);
-useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving field changes…');const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));setCloud(count?'Changes saved':'Cloud checked and synced')}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'automatic-save'});setCloud(error?.savedCount?'Some changes saved — others retained':'Save failed — changes retained');console.error('App record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state,appRecordReady,auth?.access_token,profileReady,me]);
+useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving field changes…');const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));setCloud(count?'Changes saved':'Cloud checked and synced')}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'automatic-save'});setCloud(saveFailureStatus(error));console.error('App record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state,appRecordReady,auth?.access_token,profileReady,me]);
 const pullRefreshBusy=useRef(false);
 const [pullRefreshing,setPullRefreshing]=useState(false);
 const refreshRecords=useCallback(async()=>{
@@ -420,7 +423,7 @@ useEffect(()=>{
      latestStateRef.current=merged;setState(merged);
      // Save safe records before presenting a conflict in an unrelated record.
      try{await scorecardRecordCoordinator.enqueue(result.snapshot);setCloud('Changes saved')}
-     catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,result,phase:'recovery-save'});setCloud(error?.savedCount?'Some changes saved — others need review':'Changes need review — retained')}
+     catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,result,phase:'recovery-save'});setCloud(saveFailureStatus(error))}
     }
     if(result.conflicts?.length){
      void reportRecordSync({userId:auth.user.id,error:failure,result,phase:'recovery-conflict'});
@@ -431,7 +434,7 @@ useEffect(()=>{
    }
    await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));
    if(active)setCloud('Changes saved');
-  }catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'retry'});if(active)setCloud('Save pending — changes retained');console.error('App record retry deferred',error?.message||error)}
+  }catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'retry'});if(active)setCloud(saveFailureStatus(error));console.error('App record retry deferred',error?.message||error)}
   finally{busy=false}
  };
  const timer=setInterval(retry,5000);window.addEventListener('online',retry);
@@ -2509,8 +2512,8 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
     try{
       await saveCloud(next,setCloud,auth.access_token,{paidCards:next.cards.filter(card=>card.compId===c.id&&ids.includes(card.playerId))});
       return true;
-    }catch{
-      alert('Save unconfirmed. Reload and check My Money and the scorecard for each golfer before retrying. Reopening the same day costs nothing.');
+    }catch(error){
+      alert('Save unconfirmed. '+saveFailureMessage(error,{retained:false})+' Reload and check My Money and the scorecard for each golfer before retrying. Reopening the same day costs nothing.');
       return false;
     }finally{setSavingDay(false)}
   }
@@ -3026,7 +3029,7 @@ function ScoreScreen({ c, state, setState, me, auth, setCloud, back }) {
         }});
       } catch(error) {
         console.error("Round submission not confirmed",error?.message||error);
-        alert("Cloud submission has not been confirmed. Your scores are retained on this device. Please retry after syncing.");
+        alert("Round save not confirmed. "+saveFailureMessage(error));
         return;
       }
     }
@@ -4564,6 +4567,6 @@ async function loadProfile(token,id){const r=await fetch(`${SUPA_URL}/rest/v1/pr
 async function saveProfile(token,p){const r=await fetch(`${SUPA_URL}/rest/v1/profiles`,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify(p)});if(!r.ok)throw Error(await r.text())}
 async function markPasskey(token,id){const r=await fetch(`${SUPA_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({passkey_enabled:true,updated_at:new Date().toISOString()})});if(!r.ok)throw Error(await r.text())}
 function readAuth(){try{return JSON.parse(localStorage.getItem('ggc-auth'))}catch{return null}}function writeAuth(a){localStorage.setItem('ggc-auth',JSON.stringify(a))}function clearAuth(){localStorage.removeItem('ggc-auth')}async function restoreAuth(){const a=readAuth();if(!a)return null;if(a.expires_at&&Date.now()/1000<a.expires_at-60)return a;if(!a.refresh_token){clearAuth();return null}try{const r=await fetch(`${SUPA_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:a.refresh_token})});const n=await r.json();if(!r.ok||!n.access_token)throw Error();writeAuth(n);return n}catch{clearAuth();return null}}
-async function loadCloud(token){const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state?id=eq.main&select=payload`,{headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`}});if(!r.ok)throw Error(await r.text());const a=await r.json();return a[0]?.payload}async function saveCloud(s,set,token,scope){if(APP_FIELD_STORE_ENABLED){if(appFieldWritesReadyFor!==token||!appFieldPersist){set('Record sync not ready — changes retained');throw Error('GGC_RECORD_SYNC_NOT_READY')}set('Saving field changes…');try{const count=await appFieldPersist(s,scope);set(count?.roundSavedWithOtherPending?'Round saved — other changes retained':count?.releaseSavedWithOtherPending?'Release saved — other changes retained':count?'Changes saved':'Cloud checked and synced');return count}catch(error){set(error?.savedCount?'Some changes saved — others retained':'Save failed — changes retained');throw error}}set('Saving…');try{const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state`,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'main',payload:s,updated_at:new Date().toISOString()})});if(!r.ok)throw Error(await r.text());set('Cloud saved')}catch(error){set('Cloud save failed');throw error}}
+async function loadCloud(token){const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state?id=eq.main&select=payload`,{headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`}});if(!r.ok)throw Error(await r.text());const a=await r.json();return a[0]?.payload}async function saveCloud(s,set,token,scope){if(APP_FIELD_STORE_ENABLED){if(appFieldWritesReadyFor!==token||!appFieldPersist){set('Record sync not ready — changes retained');throw Error('GGC_RECORD_SYNC_NOT_READY')}set('Saving field changes…');try{const count=await appFieldPersist(s,scope);set(count?.courseSavedWithOtherPending?'Course saved — other changes retained':count?.roundSavedWithOtherPending?'Round saved — other changes retained':count?.releaseSavedWithOtherPending?'Release saved — other changes retained':count?'Changes saved':'Cloud checked and synced');return count}catch(error){set(saveFailureStatus(error));throw error}}set('Saving…');try{const r=await fetch(`${SUPA_URL}/rest/v1/ggc_state`,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:`Bearer ${token}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:'main',payload:s,updated_at:new Date().toISOString()})});if(!r.ok)throw Error(await r.text());set('Cloud saved')}catch(error){set(saveFailureStatus(error));throw error}}
 function Root(){const[publicToken,setPublicToken]=useState(()=>shareTokenFromHash(location.hash));useEffect(()=>{const update=()=>setPublicToken(shareTokenFromHash(location.hash));window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[]);return publicToken!==null?<PublicLeaderboard url={SUPA_URL} apiKey={SUPA_KEY} token={publicToken}/>:<App/>}
 createRoot(document.getElementById('root')).render(<Root/>);

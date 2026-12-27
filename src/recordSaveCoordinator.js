@@ -4,6 +4,7 @@
  */
 import {planRecordChanges,RECORD_COLLECTIONS} from './recordChanges.js';
 import {changedFields,reconcileRecord,recordsEqual} from './editProtection.js';
+import {saveFailureReason} from './saveFailureReason.js';
 import {mergeScorecardConflict} from './scorecardConflict.js';
 
 // Audit history is append-only operational evidence, not interactive app
@@ -442,6 +443,7 @@ export function createRecordSaveCoordinator(store){
      }
      failure.savedCount=savedCount;
      failure.failedRecords=[...pendingFailures.map(({kind,id})=>({kind,id})),{kind:change.kind,id:change.id}];
+     failure.recordFailures=[...pendingFailures,{kind:change.kind,id:change.id,error:failure}].map(({kind,id,error})=>({kind,id,reason:saveFailureReason(error)}));
      failure.blockedRecords=structuredClone([...blockedRecords.values()]);
      throw failure;
     }
@@ -458,6 +460,7 @@ export function createRecordSaveCoordinator(store){
     const error=new Error(pendingFailures.map(record=>record.error.message).join('; '),{cause:pendingFailures[0].error});
     error.savedCount=savedCount;
     error.failedRecords=pendingFailures.map(({kind,id})=>({kind,id}));
+    error.recordFailures=pendingFailures.map(({kind,id,error})=>({kind,id,reason:saveFailureReason(error)}));
     error.blockedRecords=structuredClone([...blockedRecords.values()]);
     throw error;
    }

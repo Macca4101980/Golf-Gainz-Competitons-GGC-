@@ -117,7 +117,7 @@ test('private and public shared-ball leaderboards mask the same team holes witho
   const before=structuredClone(state),masked=maskLeaderboardCompetition(c,15),rows=groupLeaderboard(masked,state);
   assert.equal(rows[0].complete,15,format);
   assert.equal(rows[0].net,60,format);
-  assert.equal(buildPublicLeaderboard(c,state,Date.parse('2026-12-05')).rows[0].result,'60 net',format);
+  assert.equal(buildPublicLeaderboard(c,state,Date.parse('2026-12-05')).rows[0].result,['scramble','pairs-scramble'].includes(format)?'E nett to par':'60 net',format);
   assert.deepEqual(state,before,format);
  }
  const{state}=fixture('eclectic');state.cards[0].eclecticRounds=[{gross:Array(18).fill(4)}];

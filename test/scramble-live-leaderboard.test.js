@@ -62,3 +62,31 @@ test('nine-hole and non-scramble results preserve existing final total',()=>{
  const non={...c,format:'foursomes'};
  assert.deepEqual(groupDisplayLeaderboard(non,state),groupLeaderboard(non,state));
 });
+
+test('shared link matches private live ranking for the six teams, no scorecard writes',async()=>{
+ const {buildPublicLeaderboard}=await import('../src/publicLeaderboard.js');
+ const edge=await import('../supabase/functions/beta12-public-leaderboard/publicLeaderboard.js');
+ const {c,state}=fixture();
+ c.roundGroups[0].teamGross[13]=3;c.roundGroups[1].teamGross[9]=4;
+ c.roundGroups[2].teamGross[0]=4;c.roundGroups[3].teamGross[11]=5;
+ c.roundGroups[4].teamGross[9]=5;c.roundGroups[5].teamGross[13]=4;
+ const baseline=structuredClone(state),rows=groupDisplayLeaderboard(c,state);
+ const share=buildPublicLeaderboard(c,state);
+ assert.deepEqual(share.rows.map(r=>[r.memberIds,r.result,r.complete]),rows.map(r=>[r.playerIds,groupDisplayResult(r)+' nett to par',r.complete]));
+ assert.deepEqual(edge.buildPublicLeaderboard(c,state),share);
+ assert.deepEqual(state,baseline);assert.deepEqual(planRecordChanges(baseline,state),[]);
+});
+test('shared link preserves provisional hidden scores and switches to exact final nett after release',async()=>{
+ const {buildPublicLeaderboard}=await import('../src/publicLeaderboard.js');
+ const edge=await import('../supabase/functions/beta12-public-leaderboard/publicLeaderboard.js');
+ const {c,state}=fixture();c.status='completed';
+ c.resultsEmbargo={enabled:true,releaseAt:'2026-12-28T18:00:00Z',visibleThroughHole:15};
+ for(const g of c.roundGroups)g.teamGross=pars.slice();
+ const at=Date.parse('2026-12-28T13:00:00Z'),released=Date.parse('2026-12-28T18:00:00Z');
+ const provisional=buildPublicLeaderboard(c,state,at);assert.equal(provisional.visibleThrough,15);
+ const masked=projectLeaderboard(c,state,15);
+ assert.deepEqual(provisional.rows.map(r=>[r.memberIds,r.result,r.complete]),groupDisplayLeaderboard(masked.competition,masked.state).map(r=>[r.playerIds,groupDisplayResult(r)+' nett to par',r.complete]));
+ c.roundGroups[0].teamGross[17]=1;assert.deepEqual(buildPublicLeaderboard(c,state,at),provisional);
+ const final=buildPublicLeaderboard(c,state,released);assert.deepEqual(final.rows.map(r=>[r.memberIds,r.result]),groupLeaderboard(c,state).map(r=>[r.playerIds,r.net+' net']));
+ assert.deepEqual(edge.buildPublicLeaderboard(c,state,released),final);
+});

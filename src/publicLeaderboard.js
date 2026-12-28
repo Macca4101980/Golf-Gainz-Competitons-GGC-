@@ -12,7 +12,7 @@ import {
 import { winterLeagueTable } from "./winterLeague.js";
 import {leagueDisplayTable,publicVisibility} from './leagueDisplay.js';
 export {publicVisibility} from './leagueDisplay.js';
-import { groupLeaderboard, isGroupFormat } from "./groupScoring.js";
+import { groupDisplayLeaderboard, groupDisplayResult, isGroupFormat } from "./groupScoring.js";
 import {
   matchPlayResult,
   skinsResult,
@@ -98,11 +98,16 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
           )
         : [];
     } else if (isGroupFormat(c.format)) {
-      rows = groupLeaderboard(comp, masked).map((r) =>
+      // Same read-only stroke-index allocation as the in-app team board.
+      // A provisional projection must never use the full-round handicap.
+      const ended = !["cancelled", "deleted", "draft"].includes(c.status) &&
+        (c.status === "completed" || (Number.isFinite(Date.parse(c.ends)) && now >= Date.parse(c.ends)));
+      rows = groupDisplayLeaderboard(comp, masked, { final: ended && !visibility.provisional }).map((r) =>
         row(
           r.playerIds || [],
           r,
-          r.lowerWins ? r.net + " net" : r.points + " pts",
+          r.liveNetToPar !== undefined ? groupDisplayResult(r) + " nett to par" :
+            r.lowerWins ? r.net + " net" : r.points + " pts",
         ),
       );
     } else if (

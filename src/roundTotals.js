@@ -3,7 +3,7 @@ import {FORMAT_RULES,holeStrokes,scoreCard,formatResult,pairScore,fourballMatchR
 import {winterLeagueTable} from './winterLeague.js';
 import {isNoReturnScore} from './scoreInput.js';
 import {competitionPairs,pairDisplayName} from './pairing.js';
-import {GROUP_FORMAT_RULES,groupScore} from './groupScoring.js';
+import {GROUP_FORMAT_RULES,groupScore,SCRAMBLE_RANKING_FORMATS} from './groupScoring.js';
 import {splitSixesResult,skinsResult,quotaResult,matchPlayResult,nassauResult,sharedBallMatchResult} from './advancedScoring.js';
 import {eclecticBestGross} from './eclectic.js';
 
@@ -74,6 +74,8 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
    if(GROUP_FORMAT_RULES[c.format]){
     const group=projectedComp.roundGroups.find(g=>g.id===team.id),r=groupScore(group,projectedComp,projected);
     if(c.format==='foursomes-match'){const m=sharedBallMatchResult(projectedComp,projected);return {text:matchText(m?(m.teams[0].id===team.id?m.diff:-m.diff):0,m?.played||0),entered:m?.played||0,total:window.indexes.length}}
+    // A completed scramble must use the competition's actual ranking net, not per-hole stroke allocation. Preserve partial/provisional projections.
+    if(SCRAMBLE_RANKING_FORMATS.has(c.format)&&window.id==='full'&&r.complete===window.indexes.length)return {text:r.noReturn?'N/R':(c.scrambleRanking==='decimal'?r.net.toFixed(1):r.net)+' net',entered:r.complete,total:window.indexes.length};
     const used=window.indexes.filter(i=>entered(group.teamGross?.[i]));
     const delta=r.lowerWins?used.reduce((n,i)=>n+Number(group.teamGross[i])-holeStrokes(r.teamHandicap,holes[i].si,holes.length)-holes[i].par,0):r.holes.reduce((n,h,i)=>n+(h?.players||[]).filter(p=>h.counted?.includes(p.id)).reduce((sum,p)=>sum+p.net-holes[i].par,0),0);
     const enteredPar=used.reduce((n,i)=>n+holes[i].par,0);

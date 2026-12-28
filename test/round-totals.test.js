@@ -181,3 +181,13 @@ test('switching a four-player team competition to Sixes ignores stale pairs, gro
  assert.deepEqual(totals.individuals.map(p=>p.scores[0].text),['36 sixes pts','36 sixes pts','36 sixes pts']);
  assert.equal(JSON.stringify(state),before);
 });
+
+test('complete scramble totals use the same decimal or integer net as the leaderboard on either nine or 18 holes',()=>{
+ for(const mode of ['front9','back9','18']){
+  const {c,state}=fixture('scramble');delete c.resultsEmbargo;c.holesMode=mode;c.scrambleRanking='decimal';
+  c.roundGroups=[{id:'g',playerIds:['a','b'],teamPlayingHandicap:2.2,teamGross:Array(18).fill(4)}];
+  const gross=mode==='18'?72:36;
+  assert.equal(buildRoundTotals(c,state,['a','b']).teams[0].scores[0].text,(gross-2.2).toFixed(1)+' net');
+  c.scrambleRanking='countback';assert.equal(buildRoundTotals(c,state,['a','b']).teams[0].scores[0].text,(gross-2)+' net');
+ }
+});

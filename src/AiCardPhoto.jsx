@@ -19,7 +19,7 @@ export default function AiCardPhoto({mode,token,competitionId,onResult,onClose})
  async function choose(e){setError('');setImage('');try{setImage(await photoData(e.target.files?.[0]))}catch(e){setError(e.message||'Cannot open photo.')}finally{e.target.value='';}}
  async function scan(){setBusy(true);setError('');try{
   const r=await fetch('/api/scan-scorecard',{method:'POST',headers:{Authorization:'Bearer '+(token||''),'Content-Type':'application/json'},body:JSON.stringify({mode,image,competitionId})});
-  const j=await r.json();if(!r.ok)throw Error(j.error||'AI scan failed.');
+  const j=await r.json().catch(()=>null);if(!j||typeof j!=='object')throw Error('AI scanning received an unexpected server response (HTTP '+r.status+'). Please retry or use manual entry.');if(!r.ok)throw Error(j.error||'AI scan failed.');
   onResult(j.data,image);
  }catch(e){setError(e.message||'Could not scan this photo.')}finally{setBusy(false)}}
  return <section className="aiCardPhoto"><h3>AI SCORECARD SCAN</h3><p>Photograph the whole card, including hole numbers and totals. Keep it flat and avoid glare.</p>

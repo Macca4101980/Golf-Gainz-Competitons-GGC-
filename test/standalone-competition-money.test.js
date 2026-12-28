@@ -93,3 +93,14 @@ test('refund notifications are separate and target only the refunded golfer',asy
  const {automaticUpdateEvents}=await import('../src/automaticUpdates.js');const events=automaticUpdateEvents(next,new Set(['ngc']),now).filter(e=>e.eventKey.startsWith('comp-refund:'));
  assert.equal(events.length,1);assert.equal(events[0].targetPlayerId,'p0');assert.equal(events[0].audience,'member');assert.match(events[0].body,/£3.00/);
 });
+test('cash ledger reconciles an overpaid entry, paid prize and cash-only refund',()=>{
+ const {c,state}=fixture();c.entries=c.entries.slice(0,19);c.roundGroups=c.roundGroups.slice(0,5);c.roundGroups[4].playerIds=c.roundGroups[4].playerIds.slice(0,3);
+ c.fee=15;c.runningCostPence=500;c.competitionReceipts={p4:{paid:2000,paidOut:1425}};
+ const before=standaloneLedger(c,state,now);const row=before.rows.find(r=>r.playerId==='p4');
+ assert.deepEqual([row.paid,row.refunded,row.paidOut,row.won,row.fees,row.balance],[2000,0,1425,1425,1500,500]);
+ const next=recordCompetitionPayment(state,{compId:c.id,playerId:'p4',adminId:'admin',field:'refund',amount:500,allocation:'cash',reason:'Entry overpayment',expectedRefunded:0,at:new Date(now).toISOString(),id:'cash-refund'},now);
+ const after=standaloneLedger(next.comps[0],next,now),settled=after.rows.find(r=>r.playerId==='p4');
+ assert.deepEqual([settled.paid,settled.refunded,settled.paidOut,settled.won,settled.fees,settled.balance],[2000,500,1425,1425,1500,0]);
+ assert.equal(after.fund,before.fund);assert.equal(after.netPaidIn-after.paidOut,before.netPaidIn-before.paidOut-500);
+ assert.equal(next.cards,state.cards);
+});

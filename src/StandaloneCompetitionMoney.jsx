@@ -3,21 +3,27 @@ import {pounds} from './eclecticMoney.js';
 import {paidStandaloneCompetition,standaloneLedger,recordCompetitionPayment} from './competitionMoney.js';
 import {paidEclectic} from './eclecticMoney.js';
 
+function MoneyLedger({paidIn,refunded,paidOut,balance,balanceNote}){
+ return <dl className="competitionCashLedger">
+  <div><dt>Paid in</dt><dd>{pounds(paidIn)}</dd></div>
+  <div><dt>Refunded</dt><dd>{pounds(refunded)}</dd></div>
+  <div><dt>Paid out</dt><dd>{pounds(paidOut)}</dd></div>
+  <div className="competitionCashBalance"><dt>Balance</dt><dd>{pounds(Math.abs(balance))}{balanceNote&&<small>{balanceNote}</small>}</dd></div>
+ </dl>;
+}
+
 function Totals({row}){
+ const balanceNote=row.balance>0?'To receive':row.balance<0?'To pay':'Settled';
  return <>
-  <p>{pounds(row.fees)} entry incl. any 2s fee · {pounds(row.paid)} paid in</p>
-  {row.refunded>0&&<p><b>{pounds(row.refunded)} refunded</b> · {pounds(row.netPaid)} net paid in</p>}
-  {row.costPence>0&&<small className="competitionMoneyDetail">Includes {pounds(row.costPence)} running costs</small>}
-  {row.fees>0&&row.due===0&&<div className="competitionMoneyPaid"><span aria-hidden="true">✓</span><strong>Entry fee paid · {pounds(row.netPaid)}</strong></div>}
-  <div className="myMoneyTotals">
-   <span><small>ENTRY DUE</small><b>{pounds(row.due)}</b></span>
-   <span><small>WON</small><b>{pounds(row.won)}</b></span>
-   <span><small>PAID OUT</small><b>{pounds(row.paidOut)}</b></span>
+  <div className="competitionCashContext">
+   <span>Entry fee <b>{pounds(row.fees)}</b>{row.costPence>0&&<small>incl. {pounds(row.costPence)} costs</small>}</span>
+   <span>Won <b>{pounds(row.won)}</b></span>
   </div>
+  <MoneyLedger paidIn={row.paid} refunded={row.refunded} paidOut={row.paidOut} balance={row.balance} balanceNote={balanceNote}/>
+  {row.due>0&&<p className="muted">Entry fee outstanding: {pounds(row.due)}</p>}
   {row.refunds.map(r=><p key={r.id} className="muted">Refund {pounds(r.amount)} · {r.at?new Date(r.at).toLocaleDateString('en-GB'):''}{r.reason?' · '+r.reason:''}</p>)}
-  {row.prizes.map(p=><p key={p.label}>{p.label} · {pounds(p.amount)}</p>)}
+  {row.prizes.map(p=><p key={p.label} className="muted">{p.label} · {pounds(p.amount)}</p>)}
   {row.paidOut>row.won&&<p className="muted">Recorded payout exceeds current winnings — review with the organiser.</p>}
-  <b>{row.balance===0?(row.due?'Net balance £0.00':'Settled'):(row.balance>0?'Net to receive ':'Net to pay ')+pounds(Math.abs(row.balance))}</b>
  </>;
 }
 
@@ -57,14 +63,9 @@ export function StandaloneAccounts({c,state,me,setState}){
   {prizes.map(p=><div className="eclecticPrizeRow" key={p.label}><span><b>{p.label}</b>{ledger.closed&&<small>{p.awards.map(a=>`${a.name} ${pounds(a.amount)}`).join(' · ')||'No qualifying result · unallocated'}</small>}</span><strong>{pounds(p.pot)}</strong></div>)}
   {!ledger.closed&&<p className="muted">Winnings are allocated when the competition is complete and full results are released.</p>}
   <h4>COMPETITION RECONCILIATION</h4>
-  <div className="myMoneyTotals">
-   <span><small>PRIZE FUND</small><b>{pounds(ledger.fund+ledger.twosFund)}</b></span>
-   <span><small>PAID IN</small><b>{pounds(ledger.paidIn)}</b></span>
-   <span><small>PAID OUT</small><b>{pounds(ledger.paidOut)}</b></span>
-  </div>
-  {ledger.refunded>0&&<p><b>{pounds(ledger.refunded)} refunded</b> · {pounds(ledger.netPaidIn)} net received</p>}
-  {ledger.runningCosts>0&&<p>{pounds(ledger.runningCosts)} total running costs reserved (not prize money)</p>}
-  <p>{pounds(ledger.due)} entry fees outstanding · {pounds(ledger.netPaidIn-ledger.paidOut)} recorded balance</p>
+  <MoneyLedger paidIn={ledger.paidIn} refunded={ledger.refunded} paidOut={ledger.paidOut} balance={ledger.netPaidIn-ledger.paidOut} balanceNote={ledger.netPaidIn<ledger.paidOut?'Cash shortfall':'Cash remaining'}/>
+  <p>Prize fund <b>{pounds(ledger.fund+ledger.twosFund)}</b>{ledger.runningCosts>0?` · Running costs ${pounds(ledger.runningCosts)}`:''}</p>
+  {ledger.due>0&&<p>{pounds(ledger.due)} entry fees outstanding</p>}
   {ledger.closed&&<p>{pounds(ledger.unallocated)} unallocated prize fund</p>}
   <h4>ENTRY FEES &amp; WINNINGS</h4>
   {!rows.length&&<p className="muted">No competition entrants yet.</p>}

@@ -104,7 +104,8 @@ test("scramble team scores obey embargo too", () => {
   c.roundGroups[0].teamGross[17] = 1;
   assert.deepEqual(buildPublicLeaderboard(c, state, at), a);
   assert.equal(a.rows[0].complete, 15);
-  assert.equal(a.rows[0].result, "60 net");
+  // The live scramble display is net-to-par; hidden holes must not change it.
+  assert.equal(a.rows[0].result, "E nett to par");
 });
 test("anonymous fetch calls only public function with publishable credentials and no cache", async () => {
   let call;

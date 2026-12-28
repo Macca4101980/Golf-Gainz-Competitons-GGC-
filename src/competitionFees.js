@@ -16,3 +16,25 @@ export function validateRunningCosts(fee,cost){
  if(deduction>total)throw Error('Running costs cannot exceed the entry fee.');
  return {total,deduction,prize:total-deduction};
 }
+
+// Refunds are cash movements, not prize payouts. Their allocation is optional
+// and applies only while a golfer remains on the competition entry list.
+export const refundTransactions=receipt=>(Array.isArray(receipt?.refunds)?receipt.refunds:[]).filter(r=>r&&Number.isSafeInteger(r.amount)&&r.amount>0);
+export const refundedPence=receipt=>refundTransactions(receipt).reduce((total,r)=>total+r.amount,0);
+export function competitionPlayerCharges(c,playerId){
+ if(c.status==='cancelled'||!(c.entries||[]).includes(playerId))return {prize:0,cost:0,twos:0,total:0};
+ const parts={prize:competitionPrizeEntryPence(c),cost:runningCostPence(c),twos:c.twoClub?moneyPence(c.twoFee):0};
+ for(const r of refundTransactions(c.competitionReceipts?.[playerId])){
+  if(r.allocation==='cash')continue;
+  let remaining=r.amount;
+  for(const key of r.allocation==='cost'?['cost','prize','twos']:['prize','cost','twos']){
+   const reduction=Math.min(parts[key],remaining);parts[key]-=reduction;remaining-=reduction;
+  }
+ }
+ return {...parts,total:parts.prize+parts.cost+parts.twos};
+}
+export function competitionFeeFunds(c){
+ const result={prize:0,cost:0,twos:0};
+ for(const id of new Set(c.entries||[])){const r=competitionPlayerCharges(c,id);for(const k of Object.keys(result))result[k]+=r[k];}
+ return result;
+}

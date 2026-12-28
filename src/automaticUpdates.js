@@ -36,11 +36,12 @@ export function automaticUpdateEvents(state,adminGroupIds,now=Date.now()){
   // reduced prize contribution. Stable keys prevent duplicate notifications.
   const receipts=paidEclectic(c)?c.dailyReceipts:c.competitionReceipts;
   let ledger=null;
-  if(Object.values(receipts||{}).some(r=>recent(at(r.paidAt||r.daysAt),now)||recent(at(r.paidOutAt),now)))try{ledger=paidEclectic(c)?eclecticLedger(c,state,now):standaloneLedger(c,state,now);}catch{}
+  if(Object.values(receipts||{}).some(r=>recent(at(r.paidAt||r.daysAt),now)||recent(at(r.paidOutAt),now)||(r.refunds||[]).some(refund=>recent(at(refund.at),now))))try{ledger=paidEclectic(c)?eclecticLedger(c,state,now):standaloneLedger(c,state,now);}catch{}
   for(const row of ledger?.rows||[]){
    const receipt=paidEclectic(c)?c.dailyReceipts?.[row.playerId]:c.competitionReceipts?.[row.playerId];
    const feeAt=receipt?.paidAt||receipt?.daysAt;
    if(row.paid>0&&recent(at(feeAt),now))events.push({groupId:c.societyId,eventKey:`comp-entry-paid:${c.id}:${row.playerId}:${row.paid}:${feeAt}`,title:`${c.name} · entry fee ${row.due===0?'paid':'payment recorded'}`,body:`${pounds(row.paid)} recorded as received. ${row.due===0?'Your entry fee is paid.':pounds(row.due)+' still due.'} See My Money.`,audience:'member',targetPlayerId:row.playerId});
+   for(const refund of row.refunds||[])if(recent(at(refund.at),now))events.push({groupId:c.societyId,eventKey:`comp-refund:${c.id}:${row.playerId}:${refund.id}`,title:`${c.name} · entry refund recorded`,body:`${pounds(refund.amount)} recorded as refunded to you. See My Money.`,audience:'member',targetPlayerId:row.playerId});
    const payoutAt=receipt?.paidOutAt;
    if(row.paidOut>0&&recent(at(payoutAt),now))events.push({groupId:c.societyId,eventKey:`comp-prize-paid:${c.id}:${row.playerId}:${row.paidOut}:${payoutAt}`,title:`${c.name} · prize payment recorded`,body:`${pounds(row.paidOut)} recorded as paid to you. See My Money.`,audience:'member',targetPlayerId:row.playerId});
   }

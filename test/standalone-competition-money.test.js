@@ -67,3 +67,29 @@ test('league running costs reduce forecast prize fund without reducing gross col
 test('roll-up cost is a configured non-prize contribution with legacy default zero',async()=>{
  const {validateSwindleRules,ROLLUP_DEFAULTS}=await import('../src/swindleRules.js');const {swindleFinancialRules}=await import('../src/swindleFinancialRules.js');const l={swindleRules:{...ROLLUP_DEFAULTS,entryPence:2000,firstEntryPence:2000,runningCostPence:1200}};assert.equal(validateSwindleRules(l.swindleRules).runningCostPence,1200);assert.equal(swindleFinancialRules(l).runningCostPence,1200);assert.throws(()=>validateSwindleRules({...l.swindleRules,runningCostPence:2100}));assert.equal(swindleFinancialRules({}).runningCostPence,0);
 });
+
+test('partial refund adjusts correct entry and fund without touching scores; duplicate and stale requests rejected',()=>{
+ const {c,state}=fixture(); c.fee=20;c.runningCostPence=1200;c.competitionReceipts={p0:{paid:2000}};
+ const refund={compId:c.id,playerId:'p0',adminId:'admin',field:'refund',amount:500,allocation:'prize',reason:'Partial refund',expectedRefunded:0,id:'refund-1',at:new Date(now).toISOString()};
+ assert.equal(recordCompetitionPayment(state,{...refund,adminId:'p0'},now),state);
+ assert.equal(recordCompetitionPayment(state,{...refund,amount:2001},now),state);
+ const next=recordCompetitionPayment(state,refund,now),l=standaloneLedger(next.comps[0],next,now),r=l.rows[0];
+ assert.equal(r.fees,1500);assert.equal(r.paid,2000);assert.equal(r.refunded,500);assert.equal(r.netPaid,1500);assert.equal(r.due,0);assert.equal(r.paidOut,0);assert.equal(l.fund,18700);assert.equal(l.runningCosts,28800);assert.equal(next.comps[0].roundGroups,c.roundGroups);assert.equal(next.cards,state.cards);
+ assert.equal(recordCompetitionPayment(next,refund,now),next);assert.equal(recordCompetitionPayment(next,{...refund,id:'refund-2'},now),next);
+ assert.equal(next.audit.at(-1).action,'COMPETITION ENTRY REFUND');
+});
+test('running-cost and cash-only refunds are distinct; a withdrawn golfer does not reduce the prize pot twice',()=>{
+ const {c,state}=fixture();c.fee=20;c.runningCostPence=1200;c.competitionReceipts={p0:{paid:2000}};
+ const q={compId:c.id,playerId:'p0',adminId:'admin',field:'refund',amount:500,expectedRefunded:0,id:'refund-1',at:new Date(now).toISOString()};
+ let next=recordCompetitionPayment(state,{...q,allocation:'cost'},now),l=standaloneLedger(next.comps[0],next,now);
+ assert.equal(l.fund,19200);assert.equal(l.runningCosts,28300);assert.equal(l.rows[0].due,0);
+ next=recordCompetitionPayment(state,{...q,allocation:'cash'},now);l=standaloneLedger(next.comps[0],next,now);assert.equal(l.fund,19200);assert.equal(l.runningCosts,28800);assert.equal(l.rows[0].due,500);
+ c.entries=c.entries.filter(id=>id!=='p0');next=recordCompetitionPayment(state,{...q,amount:2000},now);l=standaloneLedger(next.comps[0],next,now);
+ assert.equal(l.fund,18400);assert.equal(l.runningCosts,27600);const withdrawn=l.rows.find(r=>r.playerId==='p0');assert.equal(withdrawn.refunded,2000);assert.equal(withdrawn.balance,0);
+});
+test('refund notifications are separate and target only the refunded golfer',async()=>{
+ const {c,state}=fixture();c.competitionReceipts={p0:{paid:800}};
+ const next=recordCompetitionPayment(state,{compId:c.id,playerId:'p0',adminId:'admin',field:'refund',amount:300,expectedRefunded:0,id:'refund-notify',at:new Date(now).toISOString()},now);
+ const {automaticUpdateEvents}=await import('../src/automaticUpdates.js');const events=automaticUpdateEvents(next,new Set(['ngc']),now).filter(e=>e.eventKey.startsWith('comp-refund:'));
+ assert.equal(events.length,1);assert.equal(events[0].targetPlayerId,'p0');assert.equal(events[0].audience,'member');assert.match(events[0].body,/£3.00/);
+});

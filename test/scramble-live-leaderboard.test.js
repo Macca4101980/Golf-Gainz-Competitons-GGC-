@@ -90,3 +90,29 @@ test('shared link preserves provisional hidden scores and switches to exact fina
  const final=buildPublicLeaderboard(c,state,released);assert.deepEqual(final.rows.map(r=>[r.memberIds,r.result]),groupLeaderboard(c,state).map(r=>[r.playerIds,r.net+' net']));
  assert.deepEqual(edge.buildPublicLeaderboard(c,state,released),final);
 });
+
+test('custom embargo shows holes 1–6 and 10–18 in round totals and chat without changing scores',async()=>{
+ const {buildRoundTotals}=await import('../src/roundTotals.js');
+ const {chatScorecardEntries}=await import('../src/chatScorecards.js');
+ const {leaderboardHoleVisibility}=await import('../src/leaderboardVisibility.js');
+ const {c,state}=fixture();
+ const now=Date.parse('2026-12-28T15:00:00Z');
+ Object.assign(c,{societyId:'xmas',name:'Te-Xmas',status:'live',resultsEmbargo:{enabled:true,releaseAt:'9999-12-31T23:59:59.000Z',visibleThroughHole:6,hiddenHoles:[7,8,9]}});
+ Object.assign(c.roundGroups[0],{teamGross:pars.slice(),submitted:true,submittedAt:new Date(now-1000).toISOString()});
+ const baseline=structuredClone(state);
+ const expected=[1,2,3,4,5,6,10,11,12,13,14,15,16,17,18];
+ assert.equal(leaderboardHoleVisibility(c,now).visibleThrough,18);
+ const totals=buildRoundTotals(c,state,ids[0],now);
+ assert.deepEqual(totals.windows[0].indexes.map(i=>i+1),expected);
+ assert.equal(totals.teams[0].scores[0].entered,15);
+ assert.equal(totals.teams[0].scores[1].entered,18);
+ const entries=chatScorecardEntries({now,comps:[c],cards:[]},state,'xmas');
+ assert.equal(entries.length,1);
+ assert.deepEqual(entries[0].holes.map(h=>h.number),expected);
+ assert.match(entries[0].title,/nett to par/);
+ assert.match(entries[0].body,/7, 8, 9 hidden/);
+ assert.deepEqual(state,baseline);
+ assert.deepEqual(planRecordChanges(baseline,state),[]);
+ c.roundGroups[0].teamGross.splice(6,3,1,1,1);
+ assert.deepEqual(chatScorecardEntries({now,comps:[c],cards:[]},state,'xmas'),entries);
+});

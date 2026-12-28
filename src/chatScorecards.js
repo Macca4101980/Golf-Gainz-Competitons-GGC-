@@ -1,7 +1,6 @@
-import { publicVisibility } from './resultVisibility.js';
-import { maskLeaderboardCard, maskLeaderboardCompetition } from './leaderboardVisibility.js';
+import { leaderboardHoleVisibility, maskLeaderboardCard, maskLeaderboardCompetition } from './leaderboardVisibility.js';
 import { buildRoundTotals } from './roundTotals.js';
-import { GROUP_FORMAT_RULES, groupScore } from './groupScoring.js';
+import { GROUP_FORMAT_RULES, groupScore, groupDisplayLeaderboard, groupDisplayResult } from './groupScoring.js';
 import { displayHoleScore, isEnteredHoleScore } from './scoreInput.js';
 
 // These are read-only timeline entries, derived from saved cards, not chat writes.
@@ -25,10 +24,10 @@ const POSTS = 40;
 
 // Keep the release boundary in the projection, not just in the UI. Never
 // pass hidden holes to the chat accordion, including on a partial back nine.
-function visibleHoleRows(comp, through, details, teamGross) {
+function visibleHoleRows(comp, through, details, teamGross, hiddenHoles=[]) {
  const length = details?.length || 0;
  return Array.from({length:Math.min(through,length)},(_,i)=>i)
-  .filter(i=>activeHole(comp,i)&&details[i])
+  .filter(i=>activeHole(comp,i)&&!hiddenHoles.includes(i+1)&&details[i])
   .map(i=>{
    const h=details[i];
    const gross=teamGross ? (isEnteredHoleScore(teamGross[i])?displayHoleScore(teamGross[i]):null)
@@ -84,10 +83,10 @@ export function chatScorecardEntries(snapshot, context, groupId) {
  for (const row of candidates) {
   if (seen.has(row.key) || entries.length >= POSTS) continue;
   const {comp, card, group, at} = row;
-  const vis = publicVisibility(comp, now);
+  const vis = leaderboardHoleVisibility(comp, now);
   // Do not post even a provisional total before the leaderboard opens.
   if (!vis.visibleThrough) continue;
-  const maskedComp = maskLeaderboardCompetition(comp, vis.visibleThrough);
+  const maskedComp = maskLeaderboardCompetition(comp, vis.visibleThrough, vis.hiddenHoles);
   let score, name, holes;
   try {
   if (card) {
@@ -100,7 +99,7 @@ export function chatScorecardEntries(snapshot, context, groupId) {
      const item = candidate.card;
      if (candidate.comp.id===comp.id && item && !namedCards.has(item.playerId)) namedCards.set(item.playerId,item);
     }
-    const confirmed = [...namedCards.values()].map(item=>maskLeaderboardCard(item,vis.visibleThrough));
+    const confirmed = [...namedCards.values()].map(item=>maskLeaderboardCard(item,vis.visibleThrough,vis.hiddenHoles));
     const state = {...context,players:golfers,comps:[...(context.comps||[]).filter(c=>c.id!==comp.id),maskedComp],
      cards:[...(context.cards||[]).filter(c=>c.compId!==comp.id),...confirmed]};
     const totals = buildRoundTotals(maskedComp,state,[...namedCards.keys()],now);
@@ -109,7 +108,7 @@ export function chatScorecardEntries(snapshot, context, groupId) {
    const total = totalsByComp.get(comp.id).get(card.playerId);
    if (total?.entered && total.text!=='—') {
     score = total.text;
-    holes = visibleHoleRows(comp,vis.visibleThrough,total.result?.holes);
+    holes = visibleHoleRows(comp,vis.visibleThrough,total.result?.holes,undefined,vis.hiddenHoles);
    }
   } else {
    const masked = maskedComp.roundGroups?.find(g=>g.id===group.id);
@@ -117,7 +116,11 @@ export function chatScorecardEntries(snapshot, context, groupId) {
    name = group.name || (group.playerIds||[]).map(id=>golfers.find(p=>p.id===id)?.name).filter(Boolean).join(' & ') || 'Team';
    if (result?.complete) {
     score = result.noReturn?'N/R':result.lowerWins?`${result.net} net`:`${result.points} pts`;
-    holes = visibleHoleRows(comp,vis.visibleThrough,result.holes,masked.teamGross);
+    if(vis.hiddenHoles&&!result.noReturn){
+     const display=groupDisplayLeaderboard(maskedComp,{...context,players:golfers}).find(r=>r.groupId===group.id);
+     if(display?.liveNetToPar!==undefined)score=groupDisplayResult(display)+' nett to par';
+    }
+    holes = visibleHoleRows(comp,vis.visibleThrough,result.holes,masked.teamGross,vis.hiddenHoles);
    }
   }
   } catch { continue; }
@@ -125,7 +128,7 @@ export function chatScorecardEntries(snapshot, context, groupId) {
   seen.add(row.key);
   entries.push({id:row.key,eventType:'scorecard',orderTime:at,created_at:at,title:`${name} · ${score}`,
    holes, showHolePoints:!!card&&showHolePoints(comp.format),
-   body:`${comp.name} · ${vis.provisional?`Provisional (holes ${comp.holesMode==='back9'?10:1}–${Math.min(vis.visibleThrough,comp.holesMode==='front9'?9:18)})`:'Full score'}`});
+   body:`${comp.name} · ${vis.provisional?vis.hiddenHoles?`Provisional (holes ${vis.hiddenHoles.join(', ')} hidden)`:`Provisional (holes ${comp.holesMode==='back9'?10:1}–${Math.min(vis.visibleThrough,comp.holesMode==='front9'?9:18)})`:'Full score'}`});
  }
  return entries;
 }

@@ -1,4 +1,4 @@
-import {publicVisibility} from './resultVisibility.js';
+import {leaderboardHoleVisibility} from './leaderboardVisibility.js';
 import {competitionCourse} from './competitionCourse.js';
 import {FORMAT_RULES,holeStrokes,scoreCard,formatResult,pairScore,fourballMatchResult,fourballMatchHandicaps,normaliseBlindPairIds} from './scoring.js';
 import {winterLeagueTable} from './winterLeague.js';
@@ -19,10 +19,11 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
  const {holes}=competitionCourse(c,state);
  const selected=holes.map((_,i)=>i).filter(i=>c.holesMode==='front9'?i<9:c.holesMode==='back9'?i>=9:true);
  const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));
- const embargo=c.resultsEmbargo;
- const provisionalEnabled=publicVisibility(c,now).provisional&&publicVisibility(c,now).visibleThrough>0;
- const provisional=provisionalEnabled?selected.filter(i=>i<through):[];
- const windows=[...(selected.length>provisional.length&&provisional.length?[{id:'provisional',label:`PROVISIONAL · 1–${through}`,indexes:provisional}]:[]),
+ const visibility=leaderboardHoleVisibility(c,now);
+ const provisionalEnabled=visibility.provisional&&visibility.visibleThrough>0;
+ const hidden=visibility.hiddenHoles||[];
+ const provisional=provisionalEnabled?selected.filter(i=>i<(hidden.length?visibility.visibleThrough:through)&&!hidden.includes(i+1)):[];
+ const windows=[...(selected.length>provisional.length&&provisional.length?[{id:'provisional',label:hidden.length?`PROVISIONAL · ${provisional.length} visible holes`:`PROVISIONAL · 1–${through}`,indexes:provisional}]:[]),
   {id:'full',label:c.holesMode==='back9'?'BACK 9 · 10–18':c.holesMode==='front9'?'FRONT 9 · 1–9':`THROUGH ${holes.length}`,indexes:selected}];
  // Nine-hole competitions have just their selected nine, never a spurious 15-hole row.
  if(c.holesMode==='front9'||c.holesMode==='back9')windows.splice(0,windows.length-1);

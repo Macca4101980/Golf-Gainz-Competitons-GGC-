@@ -6,6 +6,7 @@ import {planRecordChanges,RECORD_COLLECTIONS} from './recordChanges.js';
 import {changedFields,reconcileRecord,recordsEqual} from './editProtection.js';
 import {saveFailureReason} from './saveFailureReason.js';
 import {mergeScorecardConflict} from './scorecardConflict.js';
+import {roundGroupSavePlan} from './roundGroupSave.js';
 
 // Audit history is append-only operational evidence, not interactive app
 // state. Loading thousands of historical rows during a pull refresh can exceed
@@ -47,16 +48,17 @@ function mergeRoundGroups(baseline=[],local=[],remote=[]){
     if(Object.hasOwn(r,field))localMeta[field]=structuredClone(r[field]);
     else delete localMeta[field];
    }
-   const dirty=changedFields(b,localMeta).filter(f=>!['startedAt','startedBy'].includes(f));
+   const dirty=changedFields(b,localMeta).filter(f=>!['startedAt','startedBy','updatedAt'].includes(f));
    const result=reconcileRecord({baseline:b,local:localMeta,remote:r,dirtyFields:dirty});
    if(result.conflicts.length)conflicts.push(...result.conflicts.map(x=>'roundGroups/'+id+'/'+x));
    if([b,m,r].some(group=>Object.hasOwn(group,'teamGross')))result.merged.teamGross=gross.merged;
    if([b,m,r].some(group=>Object.hasOwn(group,'selectedDrivePlayerIds')))result.merged.selectedDrivePlayerIds=drives.merged;
    if(JSON.stringify(m.startedAt)!==JSON.stringify(b.startedAt))result.merged.startedAt=m.startedAt;
    if(JSON.stringify(m.startedBy)!==JSON.stringify(b.startedBy))result.merged.startedBy=m.startedBy;
+   if(m.updatedAt&&Date.parse(m.updatedAt)>(Date.parse(r.updatedAt||'')||0))result.merged.updatedAt=m.updatedAt;
    out.push(result.merged);
   }else if(m&&r){
-   const result=reconcileRecord({baseline:{},local:m,remote:r,dirtyFields:changedFields({},m).filter(f=>!['startedAt','startedBy'].includes(f))});
+   const result=reconcileRecord({baseline:{},local:m,remote:r,dirtyFields:changedFields({},m).filter(f=>!['startedAt','startedBy','updatedAt'].includes(f))});
    if(result.conflicts.length)conflicts.push(...result.conflicts.map(x=>'roundGroups/'+id+'/'+x));
    if(m.startedAt!==undefined)result.merged.startedAt=m.startedAt;
    if(m.startedBy!==undefined)result.merged.startedBy=m.startedBy;
@@ -64,6 +66,13 @@ function mergeRoundGroups(baseline=[],local=[],remote=[]){
   }else out.push(structuredClone(m||r));
  }
  return {merged:out,conflicts};
+}
+
+function mergeCompetitionGroups(before,local,remote,dirty){
+ const groups=mergeRoundGroups(before.roundGroups||[],local.roundGroups||[],remote.roundGroups||[]);
+ const result=reconcileRecord({baseline:before,local,remote,dirtyFields:dirty.filter(field=>!['updatedAt','roundGroups'].includes(field))});
+ result.merged.roundGroups=groups.merged;result.conflicts.push(...groups.conflicts);
+ return result;
 }
 
 export function createRecordSaveCoordinator(store){
@@ -142,7 +151,7 @@ export function createRecordSaveCoordinator(store){
    if(!remote)return {conflicts:[kind+'/'+id+'/record deleted remotely']};
    const result=kind==='cards'
     ?mergeScorecardConflict({baseline:before,local,remote})
-    :reconcileRecord({baseline:before,local,remote,dirtyFields:dirty.filter(field=>field!=='updatedAt')});
+    :kind==='comps'&&dirty.includes('roundGroups')?mergeCompetitionGroups(before,local,remote,dirty):reconcileRecord({baseline:before,local,remote,dirtyFields:dirty.filter(field=>field!=='updatedAt')});
    if(result.conflicts.length)return {conflicts:result.conflicts.map(field=>kind+'/'+id+'/'+field)};
    merged=result.merged;
    if(local.updatedAt!==undefined&&local.updatedAt!==before.updatedAt)merged.updatedAt=local.updatedAt;
@@ -419,6 +428,9 @@ export function createRecordSaveCoordinator(store){
      continue;
     }
     try{
+    const groupPlan=change.kind==='comps'&&!change.deleted&&store.saveRoundGroup?roundGroupSavePlan((baseline.comps||[]).find(record=>String(record.id)===change.id),change.data):null;
+    if(groupPlan)await store.saveRoundGroup(groupPlan);
+    else {
     // New records must first establish that the ID is absent remotely.
     if(!store.hasBaseline(change.kind,change.id)){
      if((baseline[change.kind]||[]).some(record=>String(record.id)===change.id))throw Error('GGC_VERSION_CONFLICT: acknowledged record needs reconciliation');
@@ -429,6 +441,7 @@ export function createRecordSaveCoordinator(store){
       const before=(baseline[change.kind]||[]).find(record=>String(record?.id)===change.id)||{};
       await store.saveFields(change.kind,change.id,change.data,change.deleted?[]:changedFields(before,change.data),{deleted:change.deleted});
      }else await store.save(change.kind,change.id,change.data,{deleted:change.deleted});
+    }
     }catch(error){
      const failure=new Error('GGC_RECORD_SAVE_FAILED ['+change.kind+'/'+change.id+']: '+(error?.message||String(error)),{cause:error});
      // A retained historical playing-group or card edit must not prevent another

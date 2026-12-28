@@ -1,4 +1,4 @@
-import {maskLeaderboardCard,maskLeaderboardCompetition} from './leaderboardVisibility.js';
+import {maskLeaderboardCard,maskLeaderboardCompetition,leaderboardHoleVisibility} from './leaderboardVisibility.js';
 import {isHistoricalSwindle,historicalSwindleTables,historicalSwindleRows,historicalSwindlePublicResult} from './historicalSwindle.js';
 import {
   scoreCard,
@@ -48,11 +48,11 @@ export function shareTokenFromHash(hash) {
   return new URLSearchParams(String(hash).replace(/^#/, "")).get("leaderboard");
 }
 export function buildPublicLeaderboard(c, state, now = Date.now()) {
-  const visibility = publicVisibility(c, now);
+  const visibility = leaderboardHoleVisibility(c, now);
   const through = visibility.visibleThrough;
   // All score-bearing sources must be masked, including scramble teamGross.
-  const masked = {...state,cards:(state.cards||[]).map(card=>card.compId===c.id?maskLeaderboardCard(card,through):card)};
-  const comp = maskLeaderboardCompetition(c,through);
+  const masked = {...state,cards:(state.cards||[]).map(card=>card.compId===c.id?maskLeaderboardCard(card,through,visibility.hiddenHoles):card)};
+  const comp = maskLeaderboardCompetition(c,through,visibility.hiddenHoles);
   const totalHoles =
     c.holesMode === "front9" || c.holesMode === "back9" ? 9 : 18;
   const row = (ids, r, result, teamId = null) => ({

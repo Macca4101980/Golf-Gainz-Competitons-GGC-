@@ -1,3 +1,4 @@
+import {publicVisibility} from './resultVisibility.js';
 import {isSwindle} from './swindleRules.js';
 import {swindleFinancePlayerSummary} from './swindleFinance.js';
 import {seasonMoneyLedger} from './seasonMoney.js';
@@ -6,7 +7,7 @@ import {completedPlayoffPlacings,entrantPrizeShares,leaguePrizeForecast,linkedPr
 
 const pence=value=>Math.round((Number(value)||0)*100);
 const status=(comp,now=Date.now())=>{if(comp?.status==='cancelled'||comp?.status==='deleted'||comp?.status==='draft')return comp.status;if(comp?.status==='completed')return'completed';const end=Date.parse(comp?.ends);return Number.isFinite(end)&&now>=end?'completed':comp?.status||'live'};
-const embargoed=(comp,now=Date.now())=>{const release=Date.parse(comp?.resultsEmbargo?.releaseAt);return !!(comp?.resultsEmbargo?.enabled&&Number.isFinite(release)&&now<release)};
+const embargoed=(comp,now=Date.now())=>publicVisibility(comp,now).provisional;
 
 export function leagueMoneyLedger(state,league,now=Date.now()){
  if(league.seasonRules)return seasonMoneyLedger(state,league,now);

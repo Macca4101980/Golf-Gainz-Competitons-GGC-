@@ -13,3 +13,8 @@ export function maskLeaderboardCompetition(c, through) {
  return {...c,roundGroups:(c.roundGroups||[]).map(group=>({...group,
   teamGross:(group.teamGross||[]).map((value,i)=>i<through?value:'')}))};
 }
+
+// A read-only view for every leaderboard, separate from the editable card.
+export function projectLeaderboard(c,state,through){
+ return {competition:maskLeaderboardCompetition(c,through),state:through>=18?state:{...state,cards:(state.cards||[]).map(card=>card.compId===c.id?maskLeaderboardCard(card,through):card)}};
+}

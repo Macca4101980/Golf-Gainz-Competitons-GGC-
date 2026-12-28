@@ -31,7 +31,8 @@ export function leaderboardPayoutLines(c, state, now = Date.now()) {
  const winnersReady = !visibility.provisional && (completed(c, now) || (Number.isFinite(releaseAt) && now >= releaseAt));
  const league = (state.leagues || []).find(l=>l.id === c.leagueId && l.teams?.length);
  const lines = [];
- if (!winnersReady && Number.isFinite(releaseAt)) {
+ if (!winnersReady && c.resultsEmbargo?.releaseMode==='manual') lines.push('Competition winners shown when the organiser releases full scores');
+ else if (!winnersReady && Number.isFinite(releaseAt)) {
   const date = new Date(releaseAt);
   const time = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'numeric',minute:'2-digit',hour12:true}).format(date).replace(':00','').replace(' ','');
   const day = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'numeric',month:'long'}).format(date);

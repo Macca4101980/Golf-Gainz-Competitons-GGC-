@@ -3,6 +3,7 @@ import {Trophy} from 'lucide-react';
 import CompetitionResultSection from './CompetitionResultSection.jsx';
 import EclecticResultScorecard from './EclecticResultScorecard.jsx';
 import {scoreCard,formatResult,compareLeaderboardResults} from './scoring.js';
+import {maskLeaderboardCard} from './leaderboardVisibility.js';
 import {publicVisibility} from './resultVisibility.js';
 import {eclecticSourceRounds} from './eclectic.js';
 import {eclecticDayScorecards} from './competitionRoundCards.js';
@@ -17,7 +18,7 @@ export default function EclecticRoundResults({competition:c,state}) {
    const dayCards=schedule.length?eclecticDayScorecards(c,day.id,state):cards.flatMap(card=>{
     const source=eclecticSourceRounds(card).find(r=>r.round===index+1);return source?[{...card,gross:(source.gross||[]).map((g,i)=>i<visibility.visibleThrough?g:''),autoClosed:source.autoClosed}]:[];
    });
-   const rows=dayCards.map(card=>({card,result:scoreCard(card,{...c,format},state)})).filter(row=>row.result.player).sort((a,b)=>compareLeaderboardResults(a.result,b.result,format));
+   const rows=dayCards.map(card=>({card,result:scoreCard(maskLeaderboardCard(card,visibility.visibleThrough),{...c,format},state)})).filter(row=>row.result.player).sort((a,b)=>compareLeaderboardResults(a.result,b.result,format));
    return <details key={day.id} className="eclecticDayDisclosure"><summary><span className="wlWeekNo">D{index+1}</span><span><b>{day.name}</b><small>{rows.length?`${rows.length} scorecard${rows.length===1?'':'s'}`:'No scorecards yet'}</small></span><strong aria-hidden="true">›</strong></summary>
     <div className="eclecticDayBody">{rows.length?rows.map(({card,result},i)=><EclecticResultScorecard key={card.id} result={result} position={i+1} scoreLabel={formatResult(result,format)} nett={format==='stroke'} visibleThrough={visibility.visibleThrough} subtitle={`${result.complete}/${result.holes.filter((h,n)=>h.active&&n<visibility.visibleThrough).length} holes${card.autoClosed?' · Closed without submission':''}${visibility.provisional?' · Provisional':''}`}/>):<p className="muted">No scorecards to show for this day yet.</p>}</div>
    </details>;

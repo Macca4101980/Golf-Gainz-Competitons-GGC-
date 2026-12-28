@@ -53,3 +53,38 @@ test('only confirms a release when the specific competition embargo is acknowled
  assert.equal(releaseChangeAcknowledged({getBaseline:()=>next},next,'week'),true);
  assert.equal(releaseChangeAcknowledged({getBaseline:()=>null},next,'week'),false);
 });
+
+test('manual release is a general competition option; admins see full scores only on private preview',async()=>{
+ const {configureResultsRelease,canPreviewResults,releaseFullResults}=await import('../src/fullResultsRelease.js');
+ const {maskLeaderboardCompetition}=await import('../src/leaderboardVisibility.js');
+ const state=fixture(),comp=state.comps[0];comp.leagueId=null;comp.format='scramble';comp.roundGroups=[{id:'a',teamGross:Array(18).fill(4)}];
+ comp.resultsEmbargo=configureResultsRelease(comp,'manual');
+ const now=new Date('2026-12-28T15:00:00Z');
+ assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:15});
+ assert.equal(canPreviewResults(state,comp,['golfer']),false);
+ assert.equal(canPreviewResults(state,comp,['admin']),true);
+ assert.equal(canPreviewResults(state,comp,['owner']),true);
+ assert.equal(maskLeaderboardCompetition(comp,15).roundGroups[0].teamGross.slice(15).join(''),'');
+ assert.deepEqual(comp.roundGroups[0].teamGross,Array(18).fill(4));
+ assert.throws(()=>releaseFullResults(state,comp.id,['golfer'],comp.resultsEmbargo,now),/organisers/);
+ const next=releaseFullResults(state,comp.id,['admin'],comp.resultsEmbargo,now);
+ assert.deepEqual(publicVisibility(next.comps[0],+now),{provisional:false,visibleThrough:18});
+ assert.equal(next.cards,state.cards);assert.equal(next.comps[0].roundGroups,comp.roundGroups);
+ assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:15});
+});
+
+
+test('scorecard group leaderboard uses provisional projection without changing saved team or individual scores',async()=>{
+ const {projectLeaderboard}=await import('../src/leaderboardVisibility.js');
+ const {groupLeaderboard}=await import('../src/groupScoring.js');
+ const c={id:'scramble',format:'scramble',course:'course',tee:'White',holesMode:'18',scrambleRanking:'decimal',roundGroups:[{id:'a',playerIds:['a','b'],teamGross:[...Array(15).fill(4),1,1,1],teamPlayingHandicap:0},{id:'b',playerIds:['c','d'],teamGross:[...Array(15).fill(3),9,9,9],teamPlayingHandicap:0}]};
+ const state={players:['a','b','c','d'].map(id=>({id,name:id,hi:0})),cards:[{id:'individual',compId:c.id,gross:Array(18).fill(4)}],courses:[{id:'course',tees:[{name:'White',rating:72,slope:113,holes:Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}))}]}]};
+ const before=structuredClone({c,state});
+ const partial=projectLeaderboard(c,state,15),full=projectLeaderboard(c,state,18);
+ assert.deepEqual(groupLeaderboard(partial.competition,partial.state).map(r=>[r.groupId,r.complete,r.gross]),[['b',15,45],['a',15,60]]);
+ assert.deepEqual(groupLeaderboard(full.competition,full.state).map(r=>[r.groupId,r.complete,r.gross]),[['a',18,63],['b',18,72]]);
+ assert.deepEqual(partial.state.cards[0].gross.slice(15),['','','']);
+ assert.deepEqual({c,state},before);
+ const scoring=readFileSync(new URL('../src/GroupScoreScreen.jsx',import.meta.url),'utf8');
+ assert.match(scoring,/groupLeaderboard\(leaderboardView.competition,leaderboardView.state\)/);
+});

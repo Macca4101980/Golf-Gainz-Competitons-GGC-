@@ -1,3 +1,4 @@
+import {publicVisibility} from './resultVisibility.js';
 import {competitionCourse} from './competitionCourse.js';
 import {FORMAT_RULES,holeStrokes,scoreCard,formatResult,pairScore,fourballMatchResult,fourballMatchHandicaps,normaliseBlindPairIds} from './scoring.js';
 import {winterLeagueTable} from './winterLeague.js';
@@ -19,7 +20,7 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
  const selected=holes.map((_,i)=>i).filter(i=>c.holesMode==='front9'?i<9:c.holesMode==='back9'?i>=9:true);
  const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));
  const embargo=c.resultsEmbargo;
- const provisionalEnabled=embargo?.enabled===true&&Date.parse(embargo.releaseAt)>now&&(!embargo.provisionalAt||Date.parse(embargo.provisionalAt)<=now);
+ const provisionalEnabled=publicVisibility(c,now).provisional&&publicVisibility(c,now).visibleThrough>0;
  const provisional=provisionalEnabled?selected.filter(i=>i<through):[];
  const windows=[...(selected.length>provisional.length&&provisional.length?[{id:'provisional',label:`PROVISIONAL · 1–${through}`,indexes:provisional}]:[]),
   {id:'full',label:c.holesMode==='back9'?'BACK 9 · 10–18':c.holesMode==='front9'?'FRONT 9 · 1–9':`THROUGH ${holes.length}`,indexes:selected}];

@@ -15,7 +15,7 @@ export function automaticUpdateEvents(state,adminGroupIds,now=Date.now()){
   const start=at(c.starts),end=at(c.ends),release=c.resultsEmbargo?.enabled?at(c.resultsEmbargo.releaseAt):end;
   if(recent(start,now)&&now<end)events.push({groupId:c.societyId,eventKey:`comp-live:${c.id}:${c.starts}`,title:`${c.name} is now live`,body:'Scoring is open.',audience:'group'});
   if(now<end&&end-now<=HOUR)events.push({groupId:c.societyId,eventKey:`comp-closing:${c.id}:${c.ends}`,title:`${c.name} closes soon`,body:'Scoring closes within the next hour.',audience:'group'});
-  if(recent(end,now))events.push({groupId:c.societyId,eventKey:`comp-closed:${c.id}:${c.ends}`,title:`${c.name} has closed`,body:Number.isFinite(release)&&release>now?'Official results will follow at the scheduled release time.':'Scoring has closed.',audience:'group'});
+  if(recent(end,now))events.push({groupId:c.societyId,eventKey:`comp-closed:${c.id}:${c.ends}`,title:`${c.name} has closed`,body:Number.isFinite(release)&&release>now?c.resultsEmbargo?.releaseMode==='manual'?'Official results will follow when the organiser releases them.':'Official results will follow at the scheduled release time.':'Scoring has closed.',audience:'group'});
   if(recent(release,now)){
    const lines=leaderboardPayoutLines(c,state,now).filter(line=>!line.startsWith('Comp Winners shown'));
    let body=lines.join('\n');

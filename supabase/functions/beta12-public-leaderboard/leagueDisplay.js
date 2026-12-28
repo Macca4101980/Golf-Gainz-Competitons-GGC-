@@ -1,12 +1,8 @@
 import {winterLeagueTable,compareLeagueTeams} from './winterLeague.js';
 import {seasonStandings} from './seasonCompetition.js';
 
-export function publicVisibility(c,now=Date.now()){
- const e=c?.resultsEmbargo,release=Date.parse(e?.releaseAt);
- if(e?.enabled&&(!Number.isFinite(release)||(e.provisionalAt&&!Number.isFinite(Date.parse(e.provisionalAt)))))return {provisional:true,visibleThrough:0};
- const provisional=!!(e?.enabled&&Number.isFinite(release)&&now<release),at=Date.parse(e?.provisionalAt);
- return {provisional,visibleThrough:provisional?(Number.isFinite(at)&&now<at?0:Math.max(1,Math.min(17,Number(e.visibleThroughHole)||15))):18};
-}
+import {publicVisibility} from './resultVisibility.js';
+export {publicVisibility};
 
 // App and shared tables count visible provisional holes among the best scores.
 // The final-results engine remains separate so unreleased prizes stay withheld.

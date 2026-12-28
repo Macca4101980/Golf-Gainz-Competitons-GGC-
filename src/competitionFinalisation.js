@@ -73,6 +73,6 @@ export function finaliseCompetitionState(c,state,options={}){
 }
 
 export function visibleHoleTarget(c,{embargoActive=false,visibleThrough=15}={}){
- if(c?.holesMode==='front9'||c?.holesMode==='back9')return 9;
+ if(c?.holesMode==='front9'||c?.holesMode==='back9')return embargoActive?activeHoleIndexes(c).filter(i=>i<visibleThrough).length:9;
  return embargoActive?Math.max(1,Math.min(17,Number(visibleThrough)||15)):18;
 }

@@ -52,3 +52,34 @@ export function groupScore(group,c,state){
  return{playerIds:ids,holes:detail,points:total,complete:played,rankValue:total,lowerWins:false}
 }
 export function groupLeaderboard(c,state){return(c.roundGroups||[]).map(g=>{const pair=pairForPlayers(c,g.playerIds||[]);return{...groupScore(g,c,state),groupId:g.id,name:pair?pairDisplayName(pair,state):(g.name||((g.playerIds||[]).map(id=>(state.players||[]).find(p=>p.id===id)?.name).filter(Boolean).join(' + ')||'Group'))}}).filter(r=>r.complete>0&&!r.noReturn).sort((a,b)=>GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&a.complete!==b.complete?b.complete-a.complete:a.lowerWins?(a.rankValue-b.rankValue||(SCRAMBLE_RANKING_FORMATS.has(c.format)&&['decimal','countback'].includes(c.scrambleRanking)?scrambleCountback(a,b):0)):b.rankValue-a.rankValue)}
+
+// Read-only scramble presentation. The authoritative groupScore/groupLeaderboard
+// functions remain unchanged for scorecards, countback, payouts and persistence.
+export function scrambleHoleAllowance(handicap,si,holeCount){
+ const tenths=Math.round(Math.abs(handicap)*10),rank=handicap<0?holeCount-si+1:si;
+ const units=Math.floor(tenths/(holeCount*10))*10+Math.min(10,Math.max(0,tenths%(holeCount*10)-(rank-1)*10));
+ return (handicap<0?-units:units)/10;
+}
+export function groupDisplayLeaderboard(c,state,{final=false}={}){
+ const rows=groupLeaderboard(c,state);
+ if(!SCRAMBLE_RANKING_FORMATS.has(c.format)||final||!rows.length)return rows;
+ const {holes}=courseData(c,state);
+ const indexes=selectedIndexes(c,holes).filter(i=>holes[i]);
+ const target=indexes.length;
+ // Use the original stroke index order; re-rank just the selected nine on a
+ // half-round so its allocated shots sum to its actual nine-hole handicap.
+ const bySi=[...indexes].sort((a,b)=>Number(holes[a].si)-Number(holes[b].si)||a-b);
+ const rankByIndex=new Map(bySi.map((i,rank)=>[i,rank+1]));
+ const teamOrder=new Map((c.roundGroups||[]).map((g,i)=>[g.id,i]));
+ if(!target||(rows.length===(c.roundGroups||[]).length&&rows.every(r=>r.complete===target)))return rows;
+ return rows.map(r=>{
+  const tenths=r.holes.reduce((sum,h,i)=>h?.gross>0&&rankByIndex.has(i)
+   ?sum+(h.gross-Number(holes[i].par))*10-Math.round(scrambleHoleAllowance(r.teamHandicap,rankByIndex.get(i),target)*10):sum,0);
+  return {...r,liveNetToPar:tenths/10};
+ }).sort((a,b)=>a.liveNetToPar-b.liveNetToPar||b.complete-a.complete||teamOrder.get(a.groupId)-teamOrder.get(b.groupId));
+}
+export function groupDisplayResult(row){
+ if(row.liveNetToPar===undefined)return row.lowerWins?`${row.rankValue} net`:`${row.points} pts`;
+ const n=row.liveNetToPar;
+ return n===0?'E':`${n>0?'+':''}${n}`;
+}

@@ -86,5 +86,5 @@ test('scorecard group leaderboard uses provisional projection without changing s
  assert.deepEqual(partial.state.cards[0].gross.slice(15),['','','']);
  assert.deepEqual({c,state},before);
  const scoring=readFileSync(new URL('../src/GroupScoreScreen.jsx',import.meta.url),'utf8');
- assert.match(scoring,/groupLeaderboard\(leaderboardView.competition,leaderboardView.state\)/);
+ assert.match(scoring,/groupDisplayLeaderboard\(leaderboardView.competition,leaderboardView.state,/);
 });

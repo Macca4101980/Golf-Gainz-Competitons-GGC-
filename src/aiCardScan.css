@@ -15,3 +15,16 @@
 .aiComputedTotals p{font-size:13px;margin:4px 0}
 .aiCheck{display:flex!important;align-items:flex-start;gap:10px;margin:12px 0}
 .aiCheck input{flex:0 0 22px;width:22px!important}
+
+/* The review panels also appear outside AiCardPhoto (rounds and scrambles). */
+.aiCardPhoto,.aiReviewColumn,.aiComputedTotals{color-scheme:dark;color:#f1f7f1!important;background:#102018!important}
+.aiCardPhoto :is(p,span,label,summary,h3,h4,b),.aiReviewColumn :is(p,span,label,summary,h3,h4,b),.aiComputedTotals :is(p,span,b){color:#f1f7f1!important}
+.aiCardPhoto :is(small,.muted),.aiReviewColumn :is(small,.muted){color:#c4d3c7!important}
+.aiCardPhoto :is(input:not([type=file]),textarea,select),.aiReviewColumn :is(input,textarea,select){background:#09150e!important;color:#f1f7f1!important;border:1px solid #819b87!important;opacity:1}
+.aiReviewColumn input.aiMissing,.aiCardPhoto input.aiMissing{border:2px solid #ffc778!important}
+.aiCardPhoto :is(input,textarea)::placeholder,.aiReviewColumn input::placeholder{color:#b2c1b6!important}
+.aiCardPhoto :is(.autherror,[role=alert]),.aiReviewColumn [role=alert]{color:#ffd197!important;background:#322215!important;border-radius:6px;padding:8px}
+.aiCardPhoto :is(button,label.aiPhotoButton):focus-visible,.aiPhotoButton:focus-within,.aiReviewColumn :is(input,select,button):focus-visible{outline:3px solid #acf78e;outline-offset:3px}
+.aiCardPhoto .primary{background:#65e84c!important;color:#092009!important}
+.aiCardPhoto .secondary{background:#182d20!important;color:#f1f7f1!important;border:1px solid #819b87!important}
+.aiCardPhoto button:disabled{opacity:.65}

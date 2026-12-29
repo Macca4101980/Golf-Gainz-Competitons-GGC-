@@ -21,3 +21,14 @@
 .ggcSettingsBody .courseEditor .courseReference,.ggcSettingsBody .courseEditor .courseTeeCopy{background:#16291c;color:#eef4ef;border-color:#426947}
 .ggcSettingsBody .courseEditor .courseReferencePane{background:#fff}
 .ggcSettingsBody .courseEditor .courseEntryHeader{top:0}
+
+.courseLookupSources{overflow-wrap:anywhere;background:#102018;color:#eef7ee;border:1px solid #819b87;padding:12px;border-radius:12px}
+.courseLookupSources a{color:#a1f58d!important;text-decoration:underline}
+.courseEditor .courseScanner{background:#102018;color:#f1f7f1;border:1px solid #819b87;padding:12px;border-radius:12px;color-scheme:dark}
+.courseEditor .courseScanner :is(input:not([type=file]),select,textarea){background:#09150e!important;color:#f1f7f1!important;border:1px solid #819b87!important}
+.courseEditor .courseScanner .ocrUnclear{border:2px solid #ffc778!important}
+.courseEditor .courseScanner [role=alert]{color:#ffd197!important}
+.ggcSettingsBody .courseEditor :is(.courseTeePanel,.courseTeePanel summary,.courseReference,.courseTeeCopy){color:#f1f7f1!important;background:#102018!important}
+.ggcSettingsBody .courseEditor :is(input:not([type=file],[type=range],[type=checkbox]),textarea,select){color:#f1f7f1!important;background:#09150e!important;border-color:#819b87!important}
+.ggcSettingsBody .courseEditor :is(input,textarea)::placeholder{color:#b2c1b6!important}
+.ggcSettingsBody .courseEditor :is(button,input,select,textarea):focus-visible{outline:3px solid #acf78e;outline-offset:2px}

@@ -105,6 +105,7 @@ import{publishRoundStarted}from'./roundStartNotifications.js';
 import{isGroupFormat,groupLeaderboard,groupDisplayLeaderboard,groupDisplayResult}from'./groupScoring.js';
 import {groupMemberLine} from './groupDisplayNames.js';
 import{minimumDriveError,maximumMinimumDrives}from'./groupRound.js';
+import{GHOST_SCRAMBLE_FORMATS,ghostForTeam}from'./groupScoring.js';
 import{winterLeagueTable,leagueHandicapSettings}from'./winterLeague.js';
 import{currentLeagueHandicapWeek,leagueHandicapSummary}from'./leagueHandicapSummary.js';
 import{FORMAT_RULES,scoreCard,formatResult,formatLeaderboardResult,compareLeaderboardResults,validateFormatStart,oomPointsForField,normaliseBlindPairIds,competitionHandicapIndex,courseHandicap,playingHandicap,pairScore,fourballMatchResult,fourballMatchHandicaps}from'./scoring.js';
@@ -870,6 +871,7 @@ function CompModal({
   const [minimumDrivesPerPlayer, setMinimumDrivesPerPlayer] = useState(
     existing?.minimumDrivesPerPlayer ?? 0,
   );
+  const [scrambleGhostEnabled,setScrambleGhostEnabled]=useState(existing?.scrambleGhostEnabled??preset?.scrambleGhostEnabled??false);
   const [scrambleTeamMinimumDrives,setScrambleTeamMinimumDrives]=useState(existing?.scrambleTeamMinimumDrives||{});
   const [singleCourse, setCourse] = useState(existing?.course || preset?.course || "");
   const course = batchMode && batchRoundCourses ? batchRoundCourses.rounds[0]?.course || "" : singleCourse;
@@ -971,7 +973,7 @@ function CompModal({
       setRoundSchedule(d.roundSchedule||[]);setExplicitEnd(d.explicitEnd||existing?.ends||'');if(d.batchSchedule)setBatchSchedule(d.batchSchedule);
       setEclecticScoring(d.eclecticScoring ?? eclecticScoring);
       setMinimumDrivesPerPlayer(d.minimumDrivesPerPlayer ?? minimumDrivesPerPlayer);setScrambleTeamMinimumDrives(d.scrambleTeamMinimumDrives??scrambleTeamMinimumDrives);
-      setScrambleRanking(d.scrambleRanking??scrambleRanking);
+      setScrambleRanking(d.scrambleRanking??scrambleRanking);setScrambleGhostEnabled(d.scrambleGhostEnabled??scrambleGhostEnabled);
       setCourse(d.course ?? course);
       setTee(d.tee ?? tee);
       setBatchRoundCourses(d.batchRoundCourses ?? batchRoundCourses);
@@ -1008,7 +1010,7 @@ function CompModal({
       modifiedPoints,
       eclecticRounds,roundSchedule,explicitEnd,batchSchedule,chargeStarts,dailyFee,dailyPrizes,
       eclecticScoring,
-      minimumDrivesPerPlayer,scrambleRanking,scrambleTeamMinimumDrives,
+      minimumDrivesPerPlayer,scrambleRanking,scrambleTeamMinimumDrives,scrambleGhostEnabled,
       course,
       tee,
       fee,runningCosts,
@@ -1037,7 +1039,7 @@ function CompModal({
     modifiedPoints,
     eclecticRounds,roundSchedule,explicitEnd,batchSchedule,chargeStarts,dailyFee,dailyPrizes,
     eclecticScoring,
-    minimumDrivesPerPlayer,scrambleRanking,scrambleTeamMinimumDrives,
+    minimumDrivesPerPlayer,scrambleRanking,scrambleTeamMinimumDrives,scrambleGhostEnabled,
     course,
     tee,
     fee,runningCosts,
@@ -1206,9 +1208,9 @@ function CompModal({
       return alert(
         "The selected course scorecard is incomplete. Re-import the course or choose another tee.",
       );
-    const driveSettings={format,holesMode,minimumDrivesPerPlayer,scrambleTeamMinimumDrives:rosterPolicy.started?(liveExisting?.scrambleTeamMinimumDrives||{}):scrambleTeamMinimumDrives};
+    const driveSettings={format,holesMode,minimumDrivesPerPlayer,scrambleGhostEnabled:rosterPolicy.started?liveExisting?.scrambleGhostEnabled===true:scrambleGhostEnabled,scrambleTeamMinimumDrives:rosterPolicy.started?(liveExisting?.scrambleTeamMinimumDrives||{}):scrambleTeamMinimumDrives};
     const driveGroups=roster.roundGroups||[],driveHoleCount=courseSnapshot.tee.holes.length;
-    const driveError=roster.pairingMode==='preset'&&driveGroups.length?driveGroups.map(g=>minimumDriveError(driveSettings,g.playerIds.length,g.id,driveHoleCount)).find(Boolean):minimumDriveError(driveSettings,driveTeamSize,undefined,driveHoleCount);if(driveError)return alert(driveError);
+    const driveError=roster.pairingMode==='preset'&&driveGroups.length?driveGroups.map(g=>minimumDriveError(driveSettings,g.playerIds.length+(ghostForTeam(driveSettings,g)?1:0),g.id,driveHoleCount)).find(Boolean):minimumDriveError(driveSettings,driveTeamSize,undefined,driveHoleCount);if(driveError)return alert(driveError);
     if(isSwindle(selectedLeague)&&(format!=="stableford"||holesMode!=="18"))return alert("Roll-up events require 18-hole Individual Stableford.");
     let comp = {
       ...(liveExisting || {}),
@@ -1232,6 +1234,7 @@ function CompModal({
       minimumDrivesPerPlayer: Math.max(0, Math.min(18, +minimumDrivesPerPlayer || 0)),
       ...(['scramble','scramble-standard','pairs-scramble','florida'].includes(format)?{scrambleTeamMinimumDrives:driveSettings.scrambleTeamMinimumDrives}:{}),
       ...(['scramble','scramble-standard','pairs-scramble','florida'].includes(format)?{scrambleRanking:existing&&(hasScores||rosterPolicy.started)?existing.scrambleRanking:scrambleRanking}:{}),
+      ...(GHOST_SCRAMBLE_FORMATS.has(format)&&(scrambleGhostEnabled||liveExisting?.scrambleGhostEnabled)?{scrambleGhostEnabled:driveSettings.scrambleGhostEnabled}:{}),
       trackSelectedDrives: ['scramble','scramble-standard','pairs-scramble','florida','shamble','greensomes','gruesomes','pinehurst'].includes(format),
       trackTeeOrder: ['foursomes','foursomes-match'].includes(format),
       course,
@@ -1592,6 +1595,7 @@ function CompModal({
         </label>
       )}
       {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && <label>Scramble ranking<select value={scrambleRanking} disabled={rosterPolicy.started} onChange={e=>setScrambleRanking(e.target.value)}><option value="countback">Whole-number net score, then countback</option><option value="decimal">Decimal net score (1 decimal), then countback</option></select><small>Choose before scoring begins.</small></label>}
+      {GHOST_SCRAMBLE_FORMATS.has(format)&&<><label className="check"><input type="checkbox" checked={scrambleGhostEnabled} disabled={rosterPolicy.started} onChange={e=>setScrambleGhostEnabled(e.target.checked)}/>Allow rotating ghost golfer for three-player teams</label><small>Three real golfers rotate the fourth slot every hole. Ghost uses the average course handicap, counts drives separately and receives no prize or entry fee. Set before play begins.</small></>}
       {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && (
         <label>
           Minimum selected drives per golfer
@@ -1933,7 +1937,7 @@ function CompModal({
       </label>
       </>}
       {rosterPolicy.readOnly&&<div className="card competitionPairings"><h3>{rosterPolicy.source==='league'?'TEAMS SET BY LEAGUE':'GOLFERS & TEAMS SET BY FIXTURE'}</h3><p className="muted">{rosterPolicy.source==='league'?'These teams come from the league setup. Manage team membership there; existing rounds keep their saved teams after play starts.':'Manage the assigned line-up in the fixture or event organiser screen.'}</p>{(rosterPolicy.pairs.length?rosterPolicy.pairs:rosterPolicy.roundGroups).map(t=><p key={t.id}><b>{t.name||pairDisplayName({ids:t.ids||t.playerIds},state)}</b><small>{(t.ids||t.playerIds||[]).map(id=>state.players.find(p=>p.id===id)?.name||'Golfer').join(' + ')}</small></p>)}{!rosterPolicy.pairs.length&&!rosterPolicy.roundGroups.length&&<p>{rosterPlayers.map(p=>p.name).join(', ')}</p>}</div>}
-      {!rosterPolicy.readOnly&&<CompetitionRosterEditor players={rosterPlayers} entries={[...new Set([...entrantIds,...(isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[])])]} assignedIds={isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[]} onEntries={setEntrantIds} teams={roundGroups} onTeams={setRoundGroups} teamMinimums={scrambleTeamMinimumDrives} onTeamMinimum={(id,value)=>setScrambleTeamMinimumDrives(old=>{const next={...old};if(value==='')delete next[id];else next[id]=Number(value);return next})} defaultMinimum={minimumDrivesPerPlayer} holesMode={holesMode} holeCount={state.courses.find(x=>x.id===course)?.tees?.find(t=>t.name===tee)?.holes?.length||18} teamFormat={isGroupFormat(format)&&!isPairCompetition(format)} format={format} started={rosterPolicy.started} pairingMode={pairingMode} onMode={value=>{setPairingMode(value);if(value==='on-day'&&!rosterPolicy.started)setRoundGroups([])}}/>}
+      {!rosterPolicy.readOnly&&<CompetitionRosterEditor players={rosterPlayers} entries={[...new Set([...entrantIds,...(isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[])])]} assignedIds={isPairCompetition(format)?pairs.flatMap(p=>p.ids||[]):[]} onEntries={setEntrantIds} teams={roundGroups} onTeams={setRoundGroups} ghostEnabled={scrambleGhostEnabled} teamMinimums={scrambleTeamMinimumDrives} onTeamMinimum={(id,value)=>setScrambleTeamMinimumDrives(old=>{const next={...old};if(value==='')delete next[id];else next[id]=Number(value);return next})} defaultMinimum={minimumDrivesPerPlayer} holesMode={holesMode} holeCount={state.courses.find(x=>x.id===course)?.tees?.find(t=>t.name===tee)?.holes?.length||18} teamFormat={isGroupFormat(format)&&!isPairCompetition(format)} format={format} started={rosterPolicy.started} pairingMode={pairingMode} onMode={value=>{setPairingMode(value);if(value==='on-day'&&!rosterPolicy.started)setRoundGroups([])}}/>}
       {!rosterPolicy.readOnly&&isPairCompetition(format) && format !== "blind-pairs" && (
         <div className="card competitionPairings">
           <h3>PAIRINGS</h3>

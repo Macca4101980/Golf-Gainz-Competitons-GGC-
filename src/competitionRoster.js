@@ -65,5 +65,5 @@ export function configuredCompetitionTeams(c,state){
 
 export function restartedCompetitionGroups(c,state,groupId){
  const policy=competitionRosterPolicy(c,state);
- return (c.roundGroups||[]).flatMap(g=>g.id!==groupId?[g]:(policy.readOnly||c.pairingMode==='preset')?[{id:g.id,name:g.name,playerIds:[...g.playerIds],preset:true}]:[]);
+ return (c.roundGroups||[]).flatMap(g=>g.id!==groupId?[g]:(policy.readOnly||c.pairingMode==='preset')?[{id:g.id,name:g.name,playerIds:[...g.playerIds],preset:true,...(Object.hasOwn(g,'ghostGolfer')?{ghostGolfer:g.ghostGolfer}:{})}]:[]);
 }

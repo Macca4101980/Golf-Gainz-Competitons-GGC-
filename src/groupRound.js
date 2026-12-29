@@ -1,4 +1,4 @@
-import {GROUP_FORMAT_RULES} from './groupScoring.js';
+import {GROUP_FORMAT_RULES,ghostForTeam,GHOST_DRIVE_ID} from './groupScoring.js';
 import {competitionCourse} from './competitionCourse.js';
 import {isEnteredHoleScore} from './scoreInput.js';
 
@@ -23,7 +23,7 @@ export function groupStartError({c,ids,me,admin=false,memberIds=[],saved=null,st
  const min=groupMinimumPlayers(c.format);
  if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)&&players.length!==2)return 'This pairs format needs exactly two golfers.';
  if(players.length<min||players.length>4)return `This format needs ${min}–4 golfers.`;
- const driveError=minimumDriveError(c,players.length,saved?.id,competitionGroupHoleIndexes(c,state).length);if(driveError)return driveError;
+ const driveError=minimumDriveError(c,players.length+(ghostForTeam(c,saved,players)?1:0),saved?.id,competitionGroupHoleIndexes(c,state).length);if(driveError)return driveError;
  if(!admin&&!players.includes(me.id))return 'Your playing group must include you.';
  if(!admin&&players.some(id=>id!==me.id&&!memberIds.includes(id)))return 'Choose golfers who belong to this group.';
  const other=(c.roundGroups||[]).find(g=>g.id!==saved?.id&&(g.playerIds||[]).some(id=>players.includes(id)));
@@ -42,17 +42,18 @@ export function groupCompetitionUpdate(c,patch,{admin=false,now}={}){
 
 export function groupSubmissionError(group,c,state){
  const holes=competitionGroupHoleIndexes(c,state);
- const driveError=minimumDriveError(c,(group?.playerIds||[]).length,group?.id,holes.length);if(driveError)return driveError;
+ const driveIds=[...(group?.playerIds||[]),...(ghostForTeam(c,group)?[GHOST_DRIVE_ID]:[])];
+ const driveError=minimumDriveError(c,driveIds.length,group?.id,holes.length);if(driveError)return driveError;
  if((c.trackSelectedDrives===true||(MINIMUM_DRIVE_FORMATS.has(c.format)&&+effectiveMinimumDrives(c,group?.id)>0))&&SELECTED_DRIVE_FORMATS.has(c.format)){
   const missing=holes.filter(i=>!(group?.selectedDrivePlayerIds||[])[i]).length;
   if(missing)return `Choose whose drive was selected on ${missing} competition hole${missing===1?'':'s'} before submitting.`;
-  if(holes.some(i=>!(group?.playerIds||[]).includes(group?.selectedDrivePlayerIds?.[i])))return 'Every selected drive must belong to a golfer in this team.';
+  if(holes.some(i=>!driveIds.includes(group?.selectedDrivePlayerIds?.[i])))return 'Every selected drive must belong to a golfer in this team.';
   const minimum=Math.max(0,+effectiveMinimumDrives(c,group?.id)||0);
   if(minimum){
-   const counts=Object.fromEntries((group?.playerIds||[]).map(id=>[id,0]));
+   const counts=Object.fromEntries(driveIds.map(id=>[id,0]));
    holes.forEach(i=>{const id=group?.selectedDrivePlayerIds?.[i];if(id in counts)counts[id]++});
-   const short=(group?.playerIds||[]).find(id=>(counts[id]||0)<minimum);
-   if(short)return `${state.players.find(p=>p.id===short)?.name||'A golfer'} needs ${minimum-(counts[short]||0)} more selected drive${minimum-(counts[short]||0)===1?'':'s'} to meet the competition minimum.`;
+   const short=driveIds.find(id=>(counts[id]||0)<minimum);
+   if(short)return `${short===GHOST_DRIVE_ID?'Ghost golfer':state.players.find(p=>p.id===short)?.name||'A golfer'} needs ${minimum-(counts[short]||0)} more selected drive${minimum-(counts[short]||0)===1?'':'s'} to meet the competition minimum.`;
   }
  }
  if(c.trackTeeOrder===true&&TEE_ORDER_FORMATS.has(c.format)&&!group?.firstTeePlayerId)return 'Choose who drives the first hole before submitting.';

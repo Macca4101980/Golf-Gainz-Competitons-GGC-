@@ -20,8 +20,9 @@ export function minimumDriveError(c,teamSize,teamId,holeCount=18){
 export function groupStartError({c,ids,me,admin=false,memberIds=[],saved=null,state=null}){
  const players=ids.filter(Boolean);
  if(new Set(players).size!==players.length)return 'Choose each golfer only once.';
- const min=groupMinimumPlayers(c.format);
- if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)&&players.length!==2)return 'This pairs format needs exactly two golfers.';
+ const soloGhost=c.format==='pairs-scramble'&&ghostForTeam(c,saved,players);
+ const min=soloGhost?1:groupMinimumPlayers(c.format);
+ if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)&&players.length!==2&&!soloGhost)return 'This pairs format needs exactly two golfers.';
  if(players.length<min||players.length>4)return `This format needs ${min}–4 golfers.`;
  const driveError=minimumDriveError(c,players.length+(ghostForTeam(c,saved,players)?1:0),saved?.id,competitionGroupHoleIndexes(c,state).length);if(driveError)return driveError;
  if(!admin&&!players.includes(me.id))return 'Your playing group must include you.';

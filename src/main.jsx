@@ -1078,7 +1078,7 @@ function CompModal({
   const liveExisting = existing
     ? state.comps.find((c) => c.id === existing.id) || existing
     : null;
-  const rosterContext={...(liveExisting||preset||{}),entries:liveExisting?.entries||(preset?.societyId===chosenSociety?.id?preset?.entries||[]:[]),format,societyId:chosenSociety?.id,leagueId:leagueId||null};
+  const rosterContext={...(liveExisting||preset||{}),entries:liveExisting?.entries||(preset?.societyId===chosenSociety?.id?preset?.entries||[]:[]),format,scrambleGhostEnabled,societyId:chosenSociety?.id,leagueId:leagueId||null};
   const rosterPolicy=competitionRosterPolicy(rosterContext,state,{league:selectedLeague,group:chosenSociety});
   const rosterPlayers=competitionRosterPlayers(rosterContext,state,{league:selectedLeague,group:chosenSociety});
   const availablePairGolfers=presetPairCandidates(state,rosterContext,chosenSociety,pairs,selectedLeague);
@@ -1595,7 +1595,7 @@ function CompModal({
         </label>
       )}
       {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && <label>Scramble ranking<select value={scrambleRanking} disabled={rosterPolicy.started} onChange={e=>setScrambleRanking(e.target.value)}><option value="countback">Whole-number net score, then countback</option><option value="decimal">Decimal net score (1 decimal), then countback</option></select><small>Choose before scoring begins.</small></label>}
-      {GHOST_SCRAMBLE_FORMATS.has(format)&&<><label className="check"><input type="checkbox" checked={scrambleGhostEnabled} disabled={rosterPolicy.started} onChange={e=>setScrambleGhostEnabled(e.target.checked)}/>Allow rotating ghost golfer for three-player teams</label><small>Three real golfers rotate the fourth slot every hole. Ghost uses the average course handicap, counts drives separately and receives no prize or entry fee. Set before play begins.</small></>}
+      {GHOST_SCRAMBLE_FORMATS.has(format)&&<><label className="check"><input type="checkbox" checked={scrambleGhostEnabled} disabled={rosterPolicy.started} onChange={e=>setScrambleGhostEnabled(e.target.checked)}/>{format==='pairs-scramble'?'Allow solo golfer with ghost partner':'Allow rotating ghost golfer for three-player teams'}</label><small>{format==='pairs-scramble'?'A solo golfer plays both balls. The ghost has the same course handicap and its own drive count.':'Three real golfers rotate the fourth slot every hole. Ghost uses the average course handicap.'} No ghost prize or entry fee. Set before play begins.</small></>}
       {['scramble','scramble-standard','pairs-scramble','florida'].includes(format) && (
         <label>
           Minimum selected drives per golfer
@@ -1968,18 +1968,19 @@ function CompModal({
               {availablePairGolfers.filter(p=>p.id!==pairB).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <select value={pairB} onChange={(e) => setPairB(e.target.value)}>
-              <option value="">Golfer 2…</option>
+              <option value="">Golfer 2…</option>{format==='pairs-scramble'&&scrambleGhostEnabled&&<option value="__ggc_ghost__">Ghost partner (solo)</option>}
               {availablePairGolfers.filter(p=>p.id!==pairA).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <button
               type="button"
               className="secondary"
-              disabled={rosterPolicy.started||!pairA||!pairB||pairA===pairB}
+              disabled={rosterPolicy.started||!pairA||!pairB||pairA===pairB||(pairB==='__ggc_ghost__'&&!(format==='pairs-scramble'&&scrambleGhostEnabled))}
               onClick={() => {
-                if (!pairA || !pairB || pairA===pairB || ![pairA,pairB].every(id=>availablePairGolfers.some(p=>p.id===id))) return;
+                const solo=pairB==='__ggc_ghost__'&&format==='pairs-scramble'&&scrambleGhostEnabled;
+                if (!pairA || !pairB || pairA===pairB || !(solo?[pairA]:[pairA,pairB]).every(id=>availablePairGolfers.some(p=>p.id===id))) return;
                 setPairs((x) => [
                   ...x,
-                  { id: uid(), name: pairName.trim(), ids: [pairA, pairB] },
+                  { id: uid(), name: pairName.trim(), ids: solo?[pairA]:[pairA, pairB], ...(solo?{ghostGolfer:true}:{}) },
                 ]);
                 setPairA("");
                 setPairB("");

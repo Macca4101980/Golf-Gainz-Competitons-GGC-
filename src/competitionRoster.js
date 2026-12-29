@@ -24,9 +24,9 @@ export function competitionRosterPolicy(c,state,{league:providedLeague,group:pro
  return {league,group,fixture,fixedLeague,readOnly:fixture||fixedLeague||sourceMissing,source:fixture?'fixture':fixedLeague||sourceMissing?'league':null,eligibleIds:eligible,restricted,started,pairs,roundGroups:configuredGroups,units:leagueUnits};
 }
 export function competitionRosterPlayers(c,state,options){const policy=competitionRosterPolicy(c,state,options),ids=new Set(policy.eligibleIds);return (state.players||[]).filter(p=>ids.has(p.id)&&!p.deleted&&!p.mergedInto)}
-export function validateRosterTeams(teams,eligibleIds,{pair=false,format=''}={}){
+export function validateRosterTeams(teams,eligibleIds,{pair=false,format='',scrambleGhostEnabled=false}={}){
  const eligible=new Set(eligibleIds),used=new Set();
- for(const team of teams){const ids=team.ids||team.playerIds||[];if((pair&&ids.length!==2)||(!pair&&(ids.length<minimumCompetitionTeamSize(format)||ids.length>4)))throw Error(pair?'Each pair needs two golfers.':`Each team needs ${minimumCompetitionTeamSize(format)}–4 golfers.`);
+ for(const team of teams){const ids=team.ids||team.playerIds||[];const solo=pair&&format==='pairs-scramble'&&scrambleGhostEnabled&&ids.length===1&&team.ghostGolfer===true;if((pair&&ids.length!==2&&!solo)||(!pair&&(ids.length<minimumCompetitionTeamSize(format)||ids.length>4)))throw Error(pair?'Each pair needs two golfers.':`Each team needs ${minimumCompetitionTeamSize(format)}–4 golfers.`);
   for(const id of ids){if(!eligible.has(id))throw Error('Choose eligible golfers from this group or competition.');if(used.has(id))throw Error('A golfer can only belong to one team.');used.add(id)}
  }
 }
@@ -34,12 +34,12 @@ export function competitionCreationRoster(c,state,{league,group,entries=c.entrie
  const target={...c,format},policy=competitionRosterPolicy(target,state,{league,group});
  const eligible=new Set(policy.eligibleIds),pair=isPairCompetition(format),team=!!GROUP_FORMAT_RULES[format]&&!pair;
  if(policy.readOnly){
-  if(policy.fixedLeague&&!policy.started&&policy.units.length&&(pair||team))validateRosterTeams(policy.units,policy.eligibleIds,{pair,format});
+  if(policy.fixedLeague&&!policy.started&&policy.units.length&&(pair||team))validateRosterTeams(policy.units,policy.eligibleIds,{pair,format,scrambleGhostEnabled:target.scrambleGhostEnabled});
   return {entries:policy.fixture||c.seasonQualification||policy.started?unique(c.entries):unique(policy.eligibleIds),pairs:policy.pairs,roundGroups:policy.roundGroups,pairingMode:'preset'};
  }
  const selected=unique(entries);if(selected.some(id=>!eligible.has(id)))throw Error('Choose eligible golfers from this group or competition.');
  const finalPairs=pair?pairs:[],finalGroups=team?roundGroups:c.roundGroups||[];
- if(pair)validateRosterTeams(finalPairs,policy.eligibleIds,{pair:true,format});
+ if(pair)validateRosterTeams(finalPairs,policy.eligibleIds,{pair:true,format,scrambleGhostEnabled:target.scrambleGhostEnabled});
  if(team)validateRosterTeams(finalGroups,policy.eligibleIds,{format});
  const assigned=pair?finalPairs.flatMap(p=>p.ids||[]):team?finalGroups.flatMap(g=>g.playerIds||[]):[];
  const retained=unique([...selected,...assigned]);

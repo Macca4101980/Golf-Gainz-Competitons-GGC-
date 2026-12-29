@@ -1,7 +1,7 @@
 import{isEnteredHoleScore,isNoReturnScore}from'./scoreInput.js';
 import{competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
 import{competitionCourse}from'./competitionCourse.js';
-import{teamPlayingHandicap}from'./advancedScoring.js';
+import{rawTeamPlayingHandicap,teamPlayingHandicap}from'./advancedScoring.js';
 import{pairDisplayName,pairForPlayers}from'./pairing.js';
 
 export const GROUP_FORMATS=new Set(['scramble','scramble-standard','florida','pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match','shamble','best1','best2','best3','cha-cha-cha','irish-fourball','bowmaker','alliance','yellow-ball']);
@@ -33,17 +33,17 @@ function cardFor(state,c,id){return(state.cards||[]).find(x=>x.compId===c.id&&x.
 function playerHole(state,c,id,h,i){const p=(state.players||[]).find(x=>x.id===id);const card=cardFor(state,c,id);const{tee,par,holes}=competitionCourse(c,state,card);const hole=holes[i]||h;const allowance=c.handicapAllowance??95;const ph=card?.playingHandicap??playingHandicap(card?.handicapIndexUsed??competitionHandicapIndex(c,state,id),tee,par,allowance);const gross=+(card?.gross?.[i]||0),shots=holeStrokes(ph,hole.si,holes.length);return{entered:isEnteredHoleScore(card?.gross?.[i]),id,name:p?.name||'Golfer',gross,shots,net:gross?gross-shots:null,points:stablefordPoints(gross,hole.par,shots)}}
 // Ghost is a scorecard slot, never a player or a competition entrant.
 export const GHOST_DRIVE_ID='__ggc_ghost__';
-export const GHOST_SCRAMBLE_FORMATS=new Set(['scramble','scramble-standard','florida']);
+export const GHOST_SCRAMBLE_FORMATS=new Set(['scramble','scramble-standard','florida','pairs-scramble']);
 export function ghostForTeam(c,group,ids=group?.playerIds||[]){
- if(!GHOST_SCRAMBLE_FORMATS.has(c?.format)||ids.length!==3)return false;
+ if(!GHOST_SCRAMBLE_FORMATS.has(c?.format)||ids.length!==(c.format==='pairs-scramble'?1:3))return false;
  if(group?.startedAt||group?.submitted||(group?.teamGross||[]).some(isEnteredHoleScore))return group?.ghostGolfer===true;
  return c?.scrambleGhostEnabled===true&&group?.ghostGolfer!==false;
 }
 export function ghostRotationPlayer(ids,indexes,holeIndex){
  const position=indexes.indexOf(holeIndex);
- return ids.length===3&&position>=0?ids[position%3]:null;
+ return (ids.length===3||ids.length===1)&&position>=0?ids[position%ids.length]:null;
 }
-export function scrambleTeamHandicap(playerIds,c,state,ghost=false){if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)){const allowance=teamPlayingHandicap(playerIds,c,state);return competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}const{tee,par}=courseData(c,state);const hs=playerIds.map(id=>{const p=(state.players||[]).find(x=>x.id===id);return courseHandicap(competitionHandicapIndex(c,state,id),tee,par)}).sort((a,b)=>a-b);if(ghost&&GHOST_SCRAMBLE_FORMATS.has(c.format)&&hs.length===3){hs.push(hs.reduce((a,b)=>a+b,0)/3);hs.sort((a,b)=>a-b)}const pct=hs.length>=4?[.25,.20,.15,.10]:hs.length===3?[.30,.20,.10]:hs.length===2?[.35,.15]:[1];const allowance=hs.reduce((n,h,i)=>n+h*(pct[i]??0),0);return GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}
+export function scrambleTeamHandicap(playerIds,c,state,ghost=false){if(ghost&&c.format==='pairs-scramble'&&playerIds.length===1)playerIds=[playerIds[0],playerIds[0]];if(['pairs-scramble','foursomes','greensomes','gruesomes','pinehurst','foursomes-match'].includes(c.format)){const allowance=c.format==='pairs-scramble'&&c.scrambleGhostEnabled===true&&c.scrambleRanking==='decimal'?rawTeamPlayingHandicap(playerIds,c,state):teamPlayingHandicap(playerIds,c,state);return competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}const{tee,par}=courseData(c,state);const hs=playerIds.map(id=>{const p=(state.players||[]).find(x=>x.id===id);return courseHandicap(competitionHandicapIndex(c,state,id),tee,par)}).sort((a,b)=>a-b);if(ghost&&GHOST_SCRAMBLE_FORMATS.has(c.format)&&hs.length===3){hs.push(hs.reduce((a,b)=>a+b,0)/3);hs.sort((a,b)=>a-b)}const pct=hs.length>=4?[.25,.20,.15,.10]:hs.length===3?[.30,.20,.10]:hs.length===2?[.35,.15]:[1];const allowance=hs.reduce((n,h,i)=>n+h*(pct[i]??0),0);return GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&competitionCourse(c,state).holes.length!==9&&['front9','back9'].includes(c.holesMode)?allowance/2:allowance}
 export function groupScore(group,c,state){
  const ids=[...(group?.playerIds||group?.ids||[])].filter(Boolean);const rule=GROUP_FORMAT_RULES[c.format];if(!rule)return null;const{holes,tee,par}=courseData(c,state);const selected=selectedIndexes(c,holes);
  if(rule.mode==='team-gross'){const gross=group?.teamGross||[];const rawHcap=Number.isFinite(+group?.teamPlayingHandicap)?+group.teamPlayingHandicap:scrambleTeamHandicap(ids,c,state,ghostForTeam(c,group,ids));const decimal=c.scrambleGhostEnabled===true&&GHOST_SCRAMBLE_FORMATS.has(c.format)&&c.scrambleRanking==='decimal';const teamHcap=decimal?Math.round(rawHcap*10)/10:Math.round(rawHcap);let grossTotal=0,played=0,noReturn=false;const detail=holes.map((h,i)=>{if(!selected.includes(i))return null;const g=+(gross[i]||0);if(GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&isNoReturnScore(gross[i])){played++;noReturn=true}if(!g)return{hole:i+1,gross:0,net:null};grossTotal+=g;played++;return{hole:i+1,gross:g,net:g}});return{playerIds:ids,holes:detail,gross:grossTotal,teamHandicap:teamHcap,net:decimal?Math.round((grossTotal-teamHcap)*10)/10:grossTotal-teamHcap,points:0,complete:played,noReturn,rankValue:decimal?Math.round((grossTotal-teamHcap)*10)/10:grossTotal-teamHcap,lowerWins:true}}

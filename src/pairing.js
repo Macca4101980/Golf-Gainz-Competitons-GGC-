@@ -16,7 +16,7 @@ export function pairPlayerNames(pair,state){
 }
 
 export function pairDisplayName(pair,state,separator=' + '){
- return String(pair?.name||'').trim()||pairPlayerNames(pair,state).join(separator)||'Pair';
+ return String(pair?.name||'').trim()||(pairPlayerNames(pair,state).join(separator)+(pair?.ghostGolfer===true&&(pair?.ids||pair?.playerIds||[]).length===1?separator+'Ghost':''))||'Pair';
 }
 
 export function samePair(a,b){
@@ -28,9 +28,10 @@ export function competitionPairs(c){
  if((c?.pairs||[]).length)return c.pairs;
  return(c?.roundGroups||[]).flatMap(group=>{
   const ids=(group.playerIds||[]).filter(Boolean),pairs=[];
+  if(c.format==='pairs-scramble'&&group.ghostGolfer===true&&ids.length===1)return [{id:group.id,ids,ghostGolfer:true}];
   for(let i=0;i+1<ids.length;i+=2)pairs.push({id:`${group.id||'round'}-pair-${i/2}`,ids:ids.slice(i,i+2)});
   return pairs;
  });
 }
 
-export function pairForPlayers(c,ids){return competitionPairs(c).find(pair=>samePair(pair.ids,ids))||null}
+export function pairForPlayers(c,ids){return competitionPairs(c).find(pair=>(samePair(pair.ids,ids)||(c?.format==='pairs-scramble'&&c.scrambleGhostEnabled===true&&pair.ghostGolfer===true&&pair.ids?.length===1&&ids?.length===1&&pair.ids[0]===ids[0])))||null}

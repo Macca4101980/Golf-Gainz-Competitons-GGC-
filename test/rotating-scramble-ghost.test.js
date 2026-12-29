@@ -63,3 +63,37 @@ test('native 9-hole average, rotation and AI scanner preserve real golfer roster
  assert.equal(updated.selectedDrivePlayerIds[3],GHOST_DRIVE_ID);assert.deepEqual(updated.playerIds,ids);
  assert.equal(groupSubmissionError(updated,c,state),null);
 });
+
+import {competitionCreationRoster,competitionPlayingRosterError,configuredCompetitionTeams} from '../src/competitionRoster.js';
+import {pairForPlayers,pairDisplayName} from '../src/pairing.js';
+import {standaloneLedger} from '../src/competitionMoney.js';
+for(const [mode,native,expected] of [['18',false,5],['front9',false,2.5],['back9',false,2.5],['18',true,2.5]])test('solo Pairs Scramble '+mode+' / native nine '+native,()=>{
+ const {c,state,indexes}=fixture('pairs-scramble',mode,native);
+ const group={id:'solo',playerIds:['a'],ghostGolfer:true,startedAt:'2026-12-29',teamGross:Array(native?9:18).fill(4),selectedDrivePlayerIds:Array.from({length:native?9:18},(_,i)=>indexes.includes(i)?(indexes.indexOf(i)%2?'a':GHOST_DRIVE_ID):'')};
+ assert.equal(ghostForTeam(c,group),true);
+ assert.equal(groupStartError({c,ids:['a'],me:players[0],memberIds:['a'],state}),null);
+ assert.match(groupStartError({c:{...c,scrambleGhostEnabled:false},ids:['a'],me:players[0],memberIds:['a'],state}),/two golfers/);
+ assert.equal(groupSubmissionError(group,c,state),null);
+ assert.match(groupSubmissionError({...group,selectedDrivePlayerIds:Array(native?9:18).fill('a')},c,state),/Ghost golfer needs 2/);
+ assert.equal(scrambleTeamHandicap(['a'],c,state,true),expected);
+ for(const score of [groupScore,publicScore,progressScore]){const r=score(group,c,state);assert.equal(r.teamHandicap,expected);assert.deepEqual(r.playerIds,['a']);assert.equal(r.complete,indexes.length)}
+ assert.ok(indexes.every(i=>ghostRotationPlayer(['a'],indexes,i)==='a'));
+});
+test('preset solo-pair is opt-in, identifiable and never creates another entrant',()=>{
+ const {c,state}=fixture('pairs-scramble');const pairs=[{id:'one',ids:['a'],ghostGolfer:true},{id:'two',ids:['b','c']}];const group={id:'soc',members:ids,ownerId:'a'};
+ Object.assign(c,{societyId:'soc',pairingMode:'preset',pairs,entries:ids});state.societies=[group];
+ const roster=competitionCreationRoster(c,state,{group,pairs,pairingMode:'preset'});
+ assert.deepEqual(roster.entries,ids);
+ assert.equal(pairDisplayName(pairForPlayers(c,['a']),state),'A + Ghost');
+ assert.deepEqual(configuredCompetitionTeams(c,state)[0].playerIds,['a']);
+ assert.equal(competitionPlayingRosterError(c,state,['a']),null);
+ assert.throws(()=>competitionCreationRoster({...c,scrambleGhostEnabled:false},state,{group,pairs,pairingMode:'preset'}),/two golfers/);
+});
+test('solo ghost winner gets only one real prize recipient; ghost contributes no fees',()=>{
+ const {c,state}=fixture('pairs-scramble');
+ Object.assign(c,{societyId:'soc',status:'completed',fee:10,entries:['a','b','c'],roundGroups:[{id:'solo',playerIds:['a'],ghostGolfer:true,startedAt:'2026-12-28',submitted:true,teamGross:Array(18).fill(3)},{id:'duo',playerIds:['b','c'],startedAt:'2026-12-28',submitted:true,teamGross:Array(18).fill(5)}],payoutMode:'winner',splitMode:'winner'});
+ const ledger=standaloneLedger(c,state);
+ assert.equal(ledger.rows.length,3);
+ assert.equal(ledger.rows.find(r=>r.playerId==='a').won,3000);
+ assert.equal(ledger.rows.find(r=>r.playerId==='b').won,0);
+});

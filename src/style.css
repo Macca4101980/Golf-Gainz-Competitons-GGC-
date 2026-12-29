@@ -1929,3 +1929,21 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 
 /* Show a real input rather than an invisible overlay for full results release. */
 .leagueTimelineRelease .leagueReleasePicker{grid-column:2/-1;width:100%;min-width:0;min-height:44px;margin:0;opacity:1;color:#142019;background:#f4f7f5;box-sizing:border-box}
+
+/* Personal money is a single compact summary; admin account layouts stay unchanged. */
+.moneyStatementTotals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.moneyStatementTotals>div{min-width:0;border:1px solid #314238;border-radius:12px;padding:12px;background:#0d1a12;display:flex;flex-direction:column;gap:5px}
+.moneyStatementTotals small{color:#b6c5ba;font-weight:800;font-size:.72rem}
+.moneyStatementTotals b{font-size:clamp(1rem,4.5vw,1.5rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.moneyStatementTotals .moneyPositive{border-color:#447c51;background:#14291b}.moneyStatementTotals .moneyPositive b,.moneyCredit{color:#79e66a}
+.moneyStatementTotals .moneyNegative{border-color:#a67b3b}.moneyStatementTotals .moneyNegative b{color:#ffd189}
+.moneyStatementDetails{border-top:1px solid #314238;padding:12px 0}
+.moneyStatementDetails>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-weight:800;list-style:none}
+.moneyStatementDetails>summary::before{content:'›';font-size:1.25rem;color:#79e66a}.moneyStatementDetails[open]>summary::before{transform:rotate(90deg)}
+.moneyStatementDetails>summary span{font-size:.7rem;color:#b6c5ba;margin-left:auto}.moneyStatementDetails>summary b{margin-left:auto}
+.moneyStatementDetails>p,.myMoneyBody>.moneyStatementNote{font-size:.75rem;color:#b6c5ba;margin:10px 0 0}
+.moneyStatementRow,.moneyPendingRow{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #314238;padding:12px 0;align-items:flex-start}
+.moneyStatementRow:first-of-type,.moneyPendingRow:first-of-type{margin-top:10px}
+.moneyStatementRow>div{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.moneyStatementRow>div:last-child{text-align:right;flex-shrink:0;max-width:45%;font-variant-numeric:tabular-nums}
+.moneyStatementRow small{font-size:.68rem;color:#b6c5ba}.moneyStatementRow span{font-size:.78rem}

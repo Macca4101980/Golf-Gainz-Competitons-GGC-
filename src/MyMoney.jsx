@@ -1,7 +1,26 @@
-import {PersonalStandaloneMoney} from './StandaloneCompetitionMoney.jsx';
-import {PersonalEclecticMoney} from './EclecticMoney.jsx';
-import React from'react';
-import{Wallet}from'lucide-react';
-import{playerMoneySummaries}from'./leagueMoneyLedger.js';
-const money=pence=>pence==null?'Unconfirmed':`£${((Number(pence)||0)/100).toFixed(2)}`;
-export default function MyMoney({state,playerId}){const rows=playerMoneySummaries(state,playerId);return <details className="myMoney"><summary><span><Wallet/><b>MY MONEY</b></span><strong>›</strong></summary><div className="myMoneyBody"><p>Your private entry-fee and prize record. Only you and the competition administrators can see this.</p><PersonalEclecticMoney state={state} playerId={playerId}/><PersonalStandaloneMoney state={state} playerId={playerId}/>{rows.length?rows.map(row=><section className="myMoneyLeague" key={row.league.id}><div className="myMoneyHeading"><b>{row.league.name}</b><span className={row.entryPaid?'paid':'due'}>{row.archived?'RECORDED SEASON':row.entryPaid?'ENTRY PAID':`${money(row.entryDuePence)} ENTRY DUE`}</span></div><div className="myMoneyTotals"><span><small>WON</small><b>{money(row.earnedPence)}</b></span><span><small>PAID TO YOU</small><b>{money(row.paidPence)}</b></span><span><small>OWED TO YOU</small><b>{money(row.owedPence)}</b></span></div>{row.prizes.length>0&&<details className="myMoneyBreakdown"><summary>PRIZE BREAKDOWN <strong>›</strong></summary>{row.prizes.map(prize=><div key={prize.key}><span><b>{prize.reason}</b><small>{money(prize.displayPaidPence)} paid · {money(prize.owedPence)} owed</small></span><strong>{money(prize.amountPence)}</strong></div>)}</details>}</section>):<div className="empty">No League money records yet.</div>}</div></details>}
+import React,{useMemo} from 'react';
+import {Wallet} from 'lucide-react';
+import {myMoneyStatement} from './myMoneyStatement.js';
+const money=pence=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(pence/100);
+const signed=pence=>pence>0?'+'+money(pence):money(pence);
+const date=at=>at?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'}).format(new Date(at)):'Date not recorded';
+export default function MyMoney({state,playerId}){
+ const m=useMemo(()=>myMoneyStatement(state,playerId),[state,playerId]);
+ return <details className="myMoney"><summary><span><Wallet/><b>MY MONEY</b></span><strong>›</strong></summary>
+ <div className="myMoneyBody">
+  <div className="moneyStatementTotals">
+   <div><small>PAID IN</small><b>{money(m.paidIn)}</b></div>
+   <div><small>REFUND</small><b>{money(m.refunded)}</b></div>
+   <div><small>PAID OUT</small><b>{money(m.paidOut)}</b></div>
+   <div className={m.balance<0?'moneyNegative':'moneyPositive'}><small>BALANCE</small><b>{money(Math.abs(m.balance))}</b><small>{m.balance>0?'Net credit':m.balance<0?'Net to pay':'Settled'}</small></div>
+  </div>
+  {m.pending.length>0&&<details className="moneyStatementDetails"><summary>Upcoming entry fees <b>{money(m.pendingTotal)}</b></summary><p>Deducted when you start your round. Payments already recorded are included above.</p>{m.pending.map(item=><div className="moneyPendingRow" key={item.id}><span>{item.name}</span><b>{money(item.amount)}</b></div>)}</details>}
+  <details className="moneyStatementDetails"><summary>STATEMENT <span>{m.transactions.length} transactions</span></summary>
+   {m.undated&&<p>Historical totals without dates appear first. Running balances reflect the displayed order, not a verified bank history.</p>}
+   {!m.transactions.length&&<p>No recorded transactions yet.</p>}
+   {m.transactions.map(t=><div className="moneyStatementRow" key={t.id}><div><small>{date(t.at)}</small><b>{t.account}</b><span>{t.description}</span>{t.detail&&<small>{t.detail}</small>}</div><div><b className={t.amount>0?'moneyCredit':''}>{signed(t.amount)}</b><small>Balance {money(t.balance)}</small></div></div>)}
+  </details>
+  {m.unconfirmed.length>0&&<details className="moneyStatementDetails"><summary>Unconfirmed historical records</summary><p>Excluded from the confirmed balance until the organiser confirms historic payouts.</p>{m.unconfirmed.map(name=><p key={name}>{name}</p>)}</details>}
+  <p className="moneyStatementNote">Private recorded totals across all groups. Net credit is not a shared bank balance.</p>
+ </div></details>;
+}

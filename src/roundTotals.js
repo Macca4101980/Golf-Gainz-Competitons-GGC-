@@ -49,7 +49,7 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
    const card=cards.find(x=>x.compId===c.id&&x.playerId===id);
    if(!card)return {text:'—',entered:0,total:window.indexes.length};
    const result=scoreCard(card,{...c,format,handicapAllowance:c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance},projected);
-   const source=format==='eclectic'?eclecticBestGross(card,holes.length,true):card.gross;
+   const source=format==='eclectic'?eclecticBestGross(card,holes.length,true,c):card.gross;
  const count=window.indexes.filter(i=>entered(source?.[i])&&Number.isFinite(Number(source?.[i]))).length;
    let text=count?formatResult(result,format):'—',compared=count;
    if(sixes){const row=sixes.rows.find(r=>r.player?.id===id);text=row&&sixes.played?`${row.points} sixes pts`:'—';compared=sixes.played}

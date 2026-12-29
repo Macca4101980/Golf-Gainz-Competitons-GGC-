@@ -12,6 +12,7 @@ export function validateWindow(row) {
  return {...row,starts:starts.toISOString(),ends:ends.toISOString()};
 }
 export function windowStatus(row,now=Date.now()) {
+ if(row?.cancelled)return 'cancelled';
  if(!row?.starts||!row?.ends)return 'unscheduled';
  return +new Date(now)<Date.parse(row.starts)?'scheduled':+new Date(now)>=Date.parse(row.ends)?'closed':'live';
 }

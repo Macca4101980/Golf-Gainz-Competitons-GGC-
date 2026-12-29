@@ -20,6 +20,7 @@ function Totals({row}){
    <span>Won <b>{pounds(row.won)}</b></span>
   </div>
   <MoneyLedger paidIn={row.paid} refunded={row.refunded} paidOut={row.paidOut} balance={row.balance} balanceNote={balanceNote}/>
+  {row.refundOwed>0&&<p className="muted">Competition cancelled · Refund owed: {pounds(row.refundOwed)}</p>}
   {row.due>0&&<p className="muted">Entry fee outstanding: {pounds(row.due)}</p>}
   {row.refunds.map(r=><p key={r.id} className="muted">Refund {pounds(r.amount)} · {r.at?new Date(r.at).toLocaleDateString('en-GB'):''}{r.reason?' · '+r.reason:''}</p>)}
   {row.prizes.map(p=><p key={p.label} className="muted">{p.label} · {pounds(p.amount)}</p>)}
@@ -31,7 +32,7 @@ function RefundEntry({row,onRecord}){
  const [open,setOpen]=useState(false),[amount,setAmount]=useState(''),[allocation,setAllocation]=useState('prize'),[reason,setReason]=useState('');
  const value=/^\d+(?:\.\d{1,2})?$/.test(amount)?Math.round(Number(amount)*100):0;
  if(!row.refundable)return null;
- if(!open)return <button className="secondary" onClick={()=>{setAmount((row.refundable/100).toFixed(2));setOpen(true)}}>Record refund</button>;
+ if(!open)return <button className="secondary" onClick={()=>{setAmount((row.refundable/100).toFixed(2));if(row.refundOwed){setReason('Competition cancelled');setAllocation('cash')}setOpen(true)}}>{row.refundOwed?'Record cancellation refund':'Record refund'}</button>;
  return <div className="card"><label>Refund amount (£)<input type="number" min="0.01" max={row.refundable/100} step="0.01" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
   <small>Maximum {pounds(row.refundable)} previously received and not refunded.</small>
   {row.fees>0&&<label>Reduce<select value={allocation} onChange={e=>setAllocation(e.target.value)}><option value="prize">Prize contribution first</option><option value="cost">Running costs first</option><option value="cash">Cash only — charge unchanged</option></select></label>}

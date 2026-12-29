@@ -22,7 +22,7 @@ function startEvidence(c,state,playerId){
 // Derived display only. Nothing in this module writes scorecards, receipts or awards.
 // Where legacy records have only totals, preserve those totals without inventing history.
 export function myMoneyStatement(state,playerId,now=Date.now()){
- const transactions=[],pending=[],unconfirmed=[];
+ const transactions=[],pending=[],unconfirmed=[],refundsOwed=[];
  const compById=new Map((state.comps||[]).map(c=>[c.id,c]));
  const push=(account,type,amount,description,at=null,detail='',id='')=>{
   if(!Number.isSafeInteger(amount)||amount===0)return;
@@ -51,11 +51,13 @@ export function myMoneyStatement(state,playerId,now=Date.now()){
  for(const c of state.comps||[]){
   if(!paidStandaloneCompetition(c))continue;
   if(paidEclectic(c)){
-   if(['cancelled','deleted','draft'].includes(c.status))continue;
+   if(['deleted','draft'].includes(c.status))continue;
    const row=eclecticLedger(c,state,now)?.rows.find(r=>r.playerId===playerId);
    if(!row)continue;
    const receipt=c.dailyReceipts?.[playerId]||{};
    aggregate(c,'receipt',row.paid,[],'Entry fees received',receipt.daysAt);
+   for(const refund of row.refunds)push(c,'refund',-refund.amount,'Entry refund',refund.at,refund.reason,refund.id);
+   for(const d of row.refundableDays)refundsOwed.push({id:c.id+':'+d.id,name:c.name+' · '+d.name,amount:d.amount});
    for(const d of row.days)push(c,'fee',-row.entryPence,d.name+' · Round started',null,'Scheduled day; exact start time unavailable',d.id);
    for(const p of row.prizes)prize(c,p,c);
    aggregate(c,'payout',row.paidOut,[],'Winnings paid out',receipt.paidOutAt);
@@ -67,6 +69,7 @@ export function myMoneyStatement(state,playerId,now=Date.now()){
   const r=c.competitionReceipts?.[playerId]||{},events=(state.audit||[]).filter(a=>a.compId===c.id&&a.playerId===playerId);
   aggregate(c,'receipt',row.paid,events.filter(a=>a.action==='COMPETITION FEES RECEIVED'),'Entry payment received',r.paidAt);
   for(const refund of row.refunds)push(c,'refund',-refund.amount,'Entry refund',refund.at,refund.reason,refund.id);
+  if(row.refundOwed)refundsOwed.push({id:c.id,name:c.name,amount:row.refundOwed});
   const start=startEvidence(c,state,playerId);
   fee(c,row.fees,start.started||row.won>0,'Round started · Entry fee',start.at);
   for(const p of row.prizes)prize(c,p,c);
@@ -94,7 +97,7 @@ export function myMoneyStatement(state,playerId,now=Date.now()){
   const entry=money(row.entryDuePence);
   const entryEvent=(l.moneyActivity||[]).filter(t=>t.type==='entry-status'&&t.playerId===playerId).sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0))[0];
   if(row.entryPaid)push(l,'receipt',entry,'League entry received',entryEvent?.paid?entryEvent.at:null,'Recorded entry status');
-  const starts=(state.comps||[]).filter(c=>c.leagueId===l.id&&!['deleted','draft','cancelled'].includes(c.status)).map(c=>startEvidence(c,state,playerId));
+  const starts=(state.comps||[]).filter(c=>c.leagueId===l.id&&!['deleted','draft'].includes(c.status)).map(c=>startEvidence(c,state,playerId));
   fee(l,entry,starts.some(s=>s.started)||row.earnedPence>0,'League entry fee',earliest(starts.map(s=>s.at)));
   for(const p of row.prizes)prize(l,p,compById.get(p.compId));
   aggregate(l,'payout',row.paidPence,row.history,'Winnings paid out',latest(row.history.map(t=>t.at||t.recordedAt)));
@@ -104,5 +107,5 @@ export function myMoneyStatement(state,playerId,now=Date.now()){
  let balance=0;
  for(const t of transactions){balance+=t.amount;t.balance=balance;}
  const total=type=>transactions.filter(t=>t.type===type).reduce((n,t)=>n+t.amount,0);
- return {transactions,pending,unconfirmed,paidIn:total('receipt'),refunded:-total('refund')||0,paidOut:-total('payout')||0,balance,undated:transactions.some(t=>!t.at),pendingTotal:pending.reduce((n,t)=>n+t.amount,0)};
+ return {transactions,pending,unconfirmed,refundsOwed,refundOwedTotal:refundsOwed.reduce((n,r)=>n+r.amount,0),paidIn:total('receipt'),refunded:-total('refund')||0,paidOut:-total('payout')||0,balance,undated:transactions.some(t=>!t.at),pendingTotal:pending.reduce((n,t)=>n+t.amount,0)};
 }

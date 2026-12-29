@@ -20,12 +20,12 @@ test('provisional, front-nine and back-nine cards only show permitted active hol
   assert.equal(nines[0].holes[0].n,back?10:1);
  }
 });
-test('competition money excludes other groups, leagues, draft and cancelled competitions',()=>{
+test('competition money excludes other groups, leagues, drafts and deletions, but retains cancelled receipts',()=>{
  const comp={id:'eclectmas',societyId:'winter',format:'eclectic',dailyEntryPence:300,status:'live',roundSchedule:[{id:'day1',name:'Day 1'}],dailyReceipts:{a:{days:['day1']}}};
  const comps=[comp,{...comp,id:'other',societyId:'other'},{...comp,id:'league',leagueId:'wl'},{...comp,id:'draft',status:'draft'},{...comp,id:'deleted',status:'deleted'},{...comp,id:'cancelled',status:'cancelled'},{...comp,id:'free',dailyEntryPence:0},{...comp,id:'wl',format:'stableford'}];
  const state={comps,players:[{id:'a',name:'A'}],cards:[{compId:'eclectmas',playerId:'a',eclecticStarts:['day1']},{compId:'wl',playerId:'a',eclecticStarts:['day1']}]};
  const before=JSON.stringify(state);
- assert.deepEqual(paidEclecticCompetitionsForGroup(state,'winter'),[comp]);
+ assert.deepEqual(paidEclecticCompetitionsForGroup(state,'winter'),[comp,comps[5]]);
  assert.equal(eclecticLedger(comp,state).fund,300);
  assert.equal(eclecticLedger(comp,state).rows[0].due,0);
  assert.equal(JSON.stringify(state),before);

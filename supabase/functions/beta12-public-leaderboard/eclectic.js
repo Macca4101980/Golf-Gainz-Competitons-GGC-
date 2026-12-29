@@ -10,8 +10,8 @@ export function eclecticRoundNumber(card) {
 }
 
 export function eclecticRoundsRemaining(card, competition) {
-  if(competition?.dailyEntryPence)return competition.roundSchedule.filter(day=>Date.parse(day.ends)>Date.now()&&!eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id)).length;
-  if(competition?.roundSchedule?.length)return competition.roundSchedule.filter(day=>!eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id)).length;
+  if(competition?.dailyEntryPence)return competition.roundSchedule.filter(day=>!day.cancelled&&Date.parse(day.ends)>Date.now()&&!eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id)).length;
+  if(competition?.roundSchedule?.length)return competition.roundSchedule.filter(day=>!day.cancelled&&!eclecticCompletedRounds(card).some(r=>r.scheduleId===day.id)).length;
   return Math.max(0, Math.max(2, Number(competition?.eclecticRounds) || 3) - eclecticCompletedRounds(card).length);
 }
 
@@ -27,8 +27,9 @@ export function eclecticSourceRounds(card, includeCurrent = true) {
   return rounds;
 }
 
-export function eclecticBestGross(card, holeCount, includeCurrent = true) {
-  const rounds = eclecticSourceRounds(card, includeCurrent);
+export function eclecticBestGross(card, holeCount, includeCurrent = true, competition) {
+  const cancelled=new Set((competition?.roundSchedule||[]).filter(d=>d.cancelled).map(d=>d.id));
+  const rounds = eclecticSourceRounds(card, includeCurrent).filter(r=>!cancelled.has(r.scheduleId));
   return Array.from({ length: holeCount }, (_, index) => {
     const entered = rounds.map(round => round?.gross?.[index]).filter(isEnteredHoleScore);
     const scores = entered.map(Number).filter(score => score > 0);
@@ -73,7 +74,7 @@ export function submitEclecticRound(card, competition, selectedIndexes, details 
     courseHandicap: card.courseHandicap,
     playingHandicap: card.playingHandicap,
   }];
-  const complete = competition.dailyEntryPence?day.id===competition.roundSchedule.at(-1).id:competition.roundSchedule?.length?competition.roundSchedule.every(d=>eclecticRounds.some(r=>r.scheduleId===d.id)):eclecticRounds.length >= Math.max(2, Number(competition?.eclecticRounds) || 3);
+  const complete = competition.dailyEntryPence?day.id===competition.roundSchedule.filter(d=>!d.cancelled).at(-1)?.id:competition.roundSchedule?.length?competition.roundSchedule.every(d=>eclecticRounds.some(r=>r.scheduleId===d.id)):eclecticRounds.length >= Math.max(2, Number(competition?.eclecticRounds) || 3);
   return {
     ...card,
     eclecticRounds,

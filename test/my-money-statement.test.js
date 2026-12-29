@@ -78,3 +78,57 @@ test('historical Swindle does not assume unknown payouts; confirmed opening bala
  l.swindleTransactionsById={p:{id:'p',type:'payment',playerId:'a',amountPence:1500,at:date(29),description:'Part payout'}};
  const m=myMoneyStatement(state,'a',now);assert.equal(m.balance,2500);assert.equal(m.paidOut,2500);assert.equal(m.unconfirmed.length,0);
 });
+
+import {cancelEclecticDay,recordEclecticCancellationRefund,eclecticLedger,startPaidDay} from '../src/eclecticMoney.js';
+import {recordCompetitionPayment} from '../src/competitionMoney.js';
+import {eclecticBestGross} from '../src/eclectic.js';
+import {windowStatus} from '../src/roundSchedule.js';
+
+test('cancelled standalone competitions remove all fees and preserve recorded cash in every format',()=>{
+ for(const format of ['stableford','stroke','gross-stroke','max-score','par-bogey','modified-stableford','waltz','scramble','scramble-standard','pairs-scramble','florida','shamble','foursomes','greensomes','gruesomes','pinehurst','matchplay','4bbb-match','fourball-match','foursomes-match','4bbb-stableford','blind-pairs','nassau','skins','sixes','quota','flag']){
+  const {state,c}=fixture(format);c.status='cancelled';
+  state.societies[0].ownerId='admin';
+  const before=structuredClone(state);
+  const row=standaloneLedger(c,state,now).rows.find(r=>r.playerId==='p4');
+  assert.equal(row.due,0,format);assert.equal(row.refundOwed,1500,format);
+  const statement=myMoneyStatement(state,'p4',now);
+  assert.equal(statement.balance,1500);assert.equal(statement.refundOwedTotal,1500);assert.equal(statement.refunded,500);
+  assert.equal(myMoneyStatement(state,'p5',now).balance,0);
+  assert.deepEqual(state,before);
+  const payment={compId:c.id,playerId:'p4',adminId:'admin',field:'refund',allocation:'cash',amount:1500,id:'cancel-ref',expectedRefunded:500,at:date(29)};
+  const next=recordCompetitionPayment(state,payment,now);
+  assert.equal(myMoneyStatement(next,'p4',now).refundOwedTotal,0);
+  assert.equal(myMoneyStatement(next,'p4',now).refunded,2000);
+  assert.equal(recordCompetitionPayment(next,payment,now),next);
+  assert.deepEqual(next.cards,state.cards);
+ }
+});
+test('cancelling one Winter League week never refunds a season entry paid once',()=>{
+ const {state,c}=fixture('stableford');
+ const league={id:'l',name:'Winter League',societyId:'ngc',memberIds:['p4','p5'],teams:[{id:'t',memberIds:['p4','p5']}],moneySettings:{entryFee:12,twosFee:8,weeklyPrizePerPlayer:0},moneyPaidIn:{p4:true}};
+ state.leagues=[league];c.leagueId='l';c.status='cancelled';
+ const m=myMoneyStatement(state,'p4',now);
+ assert.equal(m.paidIn,2000);assert.equal(m.refundOwedTotal,0);assert.equal(m.balance,0);
+});
+test('Eclectic cancellation refunds paid day only, removes unpaid fees, preserves scores and receipt history',()=>{
+ const {state,c}=fixture('eclectic');delete c.competitionReceipts;c.status='live';c.dailyEntryPence=300;c.runningCostPence=0;c.eclecticScoring='gross';
+ c.roundSchedule=[{id:'d1',name:'Day 1',starts:date(25),ends:date(26)},{id:'d2',name:'Day 2',starts:date(26),ends:date(27)},{id:'d3',name:'Day 3',starts:date(27),ends:date(28)}];c.ends=date(28);
+ c.dailyReceipts={p4:{days:['d1','d3'],daysAt:date(28)}};
+ state.societies[0].ownerId='admin';
+ state.cards=[{id:'a',playerId:'p4',compId:c.id,playingHandicap:0,gross:Array(18).fill(''),eclecticStarts:['d1','d2','d3'],eclecticRounds:[{scheduleId:'d1',round:1,gross:Array(18).fill(2)},{scheduleId:'d3',round:3,gross:Array(18).fill(4)}]}];
+ const cancel=dayId=>({compId:c.id,dayId,adminId:'admin',at:date(29),id:'cancel-'+dayId});
+ assert.throws(()=>cancelEclecticDay(state,{...cancel('d1'),adminId:'p4'}));
+ let next=cancelEclecticDay(state,cancel('d1'));next=cancelEclecticDay(next,cancel('d2'));
+ const comp=next.comps[0],row=eclecticLedger(comp,next,now-86400000*5).rows[0];
+ assert.equal(row.paid,600);assert.equal(row.fees,300);assert.equal(row.due,0);assert.equal(row.refundOwed,300);
+ assert.deepEqual(next.cards,state.cards);assert.deepEqual(comp.dailyReceipts,c.dailyReceipts);
+ assert.equal(windowStatus(comp.roundSchedule[0]),'cancelled');
+ assert.throws(()=>startPaidDay(state.cards[0],comp,Date.parse(date(25))));
+ assert.deepEqual(eclecticBestGross(state.cards[0],18,true,comp),Array(18).fill(4));
+ const refund={compId:c.id,dayId:'d1',playerId:'p4',adminId:'admin',at:date(29),id:'refund',amount:300};
+ const paid=recordEclecticCancellationRefund(next,refund);assert.equal(recordEclecticCancellationRefund(paid,refund),paid);
+ assert.equal(myMoneyStatement(paid,'p4',now).refundOwedTotal,0);
+ assert.equal(myMoneyStatement(paid,'p4',now).refunded,300);
+ assert.deepEqual(paid.comps[0].dailyReceipts.p4.days,['d1','d3']);
+ assert.deepEqual(paid.cards,state.cards);
+});

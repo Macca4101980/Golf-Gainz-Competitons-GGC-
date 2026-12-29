@@ -13,6 +13,7 @@ import {recordsEqual} from './editProtection.js';
 import EclecticMoneySettings from './EclecticMoneySettings.jsx';
 import {eclecticMoneySettings,validateEclecticMoney} from './eclecticMoneySettings.js';
 import {paidEclectic,startPaidDay,pounds} from './eclecticMoney.js';
+import {competitionHasReceipts,competitionHasPayouts,standaloneCompetition} from './competitionMoney.js';
 import {EclecticCompetitionMoney,EclecticPots} from './EclecticMoney.jsx';
 import SyncConflictReview from './SyncConflictReview.jsx';
 import EclecticRoundResults from './EclecticRoundResults.jsx';
@@ -2154,12 +2155,15 @@ function LifecycleControls({
   const status = effectiveCompStatus(c);
   async function act(next, label) {
     if (!canManage) return;
+    const closing = next === "deleted" || next === "cancelled";
+    const financialArchive = standaloneCompetition(c) && (competitionHasReceipts(c) || (paidEclectic(c) && state.cards.some(card=>card.compId===c.id)));
+    if(closing && standaloneCompetition(c) && competitionHasPayouts(c))return alert("This competition has recorded prize payouts. Reconcile its money before cancelling or deleting.");
+    if(next === "deleted" && financialArchive){ next = "cancelled"; label = "CANCEL COMPETITION · KEEP FINANCIAL HISTORY"; }
     const deleting = next === "deleted";
-    if((deleting||next==='cancelled') && paidEclectic(c) && state.cards.some(card=>card.compId===c.id))return alert("Paid starts and submitted cards are protected.");
     const warning = deleting
       ? "Delete this competition permanently? Its scorecards, entries, leaderboard and money data will be removed. This cannot be undone."
       : next === "cancelled"
-        ? "Cancel this competition? It will award no results, OOM points or prize money."
+        ? financialArchive ? "Cancel and retain the financial record? Outstanding entry fees are removed. Paid entry fees not already refunded become refund owed. Scorecards and payment history are retained." : "Cancel this competition? It will award no results, OOM points or prize money."
         : next === "completed"
           ? "End this competition and freeze normal scoring?"
           : next === "live"

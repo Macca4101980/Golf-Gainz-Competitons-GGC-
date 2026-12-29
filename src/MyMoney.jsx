@@ -14,6 +14,7 @@ export default function MyMoney({state,playerId}){
    <div><small>PAID OUT</small><b>{money(m.paidOut)}</b></div>
    <div className={m.balance<0?'moneyNegative':'moneyPositive'}><small>BALANCE</small><b>{money(Math.abs(m.balance))}</b><small>{m.balance>0?'Net credit':m.balance<0?'Net to pay':'Settled'}</small></div>
   </div>
+  {m.refundsOwed.length>0&&<details className="moneyStatementDetails"><summary>Refund owed <b>{money(m.refundOwedTotal)}</b></summary><p>Cancelled competition or round. Included in your balance; not yet refunded.</p>{m.refundsOwed.map(item=><div className="moneyPendingRow" key={item.id}><span>{item.name}</span><b>{money(item.amount)}</b></div>)}</details>}
   {m.pending.length>0&&<details className="moneyStatementDetails"><summary>Upcoming entry fees <b>{money(m.pendingTotal)}</b></summary><p>Deducted when you start your round. Payments already recorded are included above.</p>{m.pending.map(item=><div className="moneyPendingRow" key={item.id}><span>{item.name}</span><b>{money(item.amount)}</b></div>)}</details>}
   <details className="moneyStatementDetails"><summary>STATEMENT <span>{m.transactions.length} transactions</span></summary>
    {m.undated&&<p>Historical totals without dates appear first. Running balances reflect the displayed order, not a verified bank history.</p>}

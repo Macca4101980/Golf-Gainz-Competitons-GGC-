@@ -1,4 +1,4 @@
-import {competitionEntryPence,runningCostPence} from './competitionFees.js';
+import {competitionEntryPence,runningCostPence,refundTransactions} from './competitionFees.js';
 import {eclecticPots,eclecticMoneySettings,splitPennies} from './eclecticMoneySettings.js';
 import {scoreCard} from './scoring.js';
 import {activeEclecticDay,scoringWindowError} from './roundSchedule.js';
@@ -8,7 +8,7 @@ import {publicVisibility} from './resultVisibility.js';
 export const paidEclectic = c => c?.format==='eclectic' && Number.isInteger(c.dailyEntryPence) && c.dailyEntryPence>0;
 // Standalone competition accounts are never part of league reconciliation.
 export const paidEclecticCompetitionsForGroup = (state,groupId) => (state.comps||[]).filter(c=>
- !!groupId && c.societyId===groupId && !c.leagueId && paidEclectic(c) && !['draft','cancelled','deleted'].includes(c.status)
+ !!groupId && c.societyId===groupId && !c.leagueId && paidEclectic(c) && !['draft','deleted'].includes(c.status) && (c.status!=='cancelled'||Object.values(c.dailyReceipts||{}).some(r=>r.days?.length||r.paidOut||r.refunds?.length))
 );
 export const pounds = pence => '£'+(pence/100).toFixed(2);
 
@@ -28,17 +28,24 @@ export function eclecticLedger(c,state,now=Date.now()) {
    && !publicVisibility(c,now).provisional;
  const settings=eclecticMoneySettings(c);
  const rows=[];
- for(const card of state.cards||[]){
-  if(card.compId!==c.id)continue;
-  const days=c.roundSchedule.filter(d=>card.eclecticStarts?.includes(d.id));
-  if(!days.length)continue;
-  const playerId=card.playerId;
-  const name=state.players.find(p=>p.id===playerId)?.name||'Golfer';
+ const cards=(state.cards||[]).filter(card=>card.compId===c.id&&!card.mergedIntoCardId);
+ for(const playerId of new Set([...cards.map(card=>card.playerId),...Object.keys(c.dailyReceipts||{})])){
+  const card=cards.find(card=>card.playerId===playerId);
   const receipt=c.dailyReceipts?.[playerId];
+  const startedDays=c.roundSchedule.filter(d=>card?.eclecticStarts?.includes(d.id)||receipt?.days?.includes(d.id));
+  if(!startedDays.length&&!receipt?.paidOut)continue;
+  const days=startedDays.filter(d=>!d.cancelled&&c.status!=='cancelled');
+  const cancelledDays=startedDays.filter(d=>!days.includes(d));
+  const name=state.players.find(p=>p.id===playerId)?.name||'Golfer';
   const entryPence=competitionEntryPence(c),fees=days.length*entryPence;
-  const paid=days.filter(d=>receipt?.days?.includes(d.id)).length*entryPence;
-  const row={playerId,name,days,fees,paid,due:fees-paid,entryPence,costPence:days.length*runningCostPence(c),won:0,prizes:[],scores:[],scoreHoles:[]};
-  if(closed && card.eclecticRounds?.length){
+  const paid=startedDays.filter(d=>receipt?.days?.includes(d.id)).length*entryPence;
+  const refunds=refundTransactions(receipt);
+  const refunded=refunds.reduce((n,r)=>n+r.amount,0);
+  const refundableDays=cancelledDays.filter(d=>receipt?.days?.includes(d.id)).map(d=>({...d,amount:Math.max(0,entryPence-refunds.filter(r=>r.dayId===d.id).reduce((n,r)=>n+r.amount,0))})).filter(d=>d.amount>0);
+  const refundOwed=refundableDays.reduce((n,d)=>n+d.amount,0);
+  const due=days.filter(d=>!receipt?.days?.includes(d.id)).length*entryPence;
+  const row={playerId,name,days,startedDays,cancelledDays,fees,paid,due,refunds,refunded,refundOwed,refundableDays,entryPence,costPence:days.length*runningCostPence(c),won:0,prizes:[],scores:[],scoreHoles:[]};
+  if(closed && card?.eclecticRounds?.length){
    const result=scoreCard(card,c,state);
    row.scores=categories.map(([,label,from,to],index)=>{
     const holes=result.holes.slice(from,to);
@@ -86,8 +93,33 @@ export function eclecticLedger(c,state,now=Date.now()) {
  }
  prizes.sort((a,b)=>categories.findIndex(([key])=>key===a.key)-categories.findIndex(([key])=>key===b.key));
  for(const row of rows){
-  row.paidOut=Math.min(row.won,c.dailyReceipts?.[row.playerId]?.paidOut||0);
-  row.balance=row.won-row.paidOut-row.due;
+  row.paidOut=c.dailyReceipts?.[row.playerId]?.paidOut||0;
+  row.balance=row.won-row.paidOut-row.fees+row.paid-row.refunded;
  }
  return {closed,starts,fund:starts*c.dailyEntryPence,runningCosts:starts*runningCostPence(c),prizes,rows};
+}
+
+// Cancelling a paid day keeps all original start IDs, scores and receipts.
+// The cancellation changes entitlement only; a refund is recorded separately.
+function dailyAccountAdmin(state,c,adminId){
+ const group=state.societies?.find(s=>s.id===c?.societyId);
+ return !!group&&(group.ownerId===adminId||group.admins?.includes(adminId));
+}
+export function cancelEclecticDay(state,{compId,dayId,adminId,at,id}){
+ const c=state.comps.find(x=>x.id===compId);
+ if(!paidEclectic(c)||!dailyAccountAdmin(state,c,adminId)||!['scheduled','live','draft'].includes(c.status))throw Error('Only group administrators can cancel a day in an open paid event.');
+ if(Object.values(c.dailyReceipts||{}).some(r=>r.paidOut>0))throw Error('Reconcile recorded prize payments before cancelling a day.');
+ const day=c.roundSchedule.find(d=>d.id===dayId);
+ if(!day)throw Error('Round not found.');
+ if(day.cancelled)return state;
+ return {...state,comps:state.comps.map(x=>x.id===compId?{...x,roundSchedule:x.roundSchedule.map(d=>d.id===dayId?{...d,cancelled:true,cancelledAt:at,cancelledBy:adminId}:d),updatedAt:at}:x),audit:[...(state.audit||[]),{id,compId,dayId,societyId:c.societyId,editedById:adminId,action:'ECLECTIC DAY CANCELLED',at}]};
+}
+export function recordEclecticCancellationRefund(state,{compId,playerId,dayId,adminId,amount,id,at}){
+ const c=state.comps.find(x=>x.id===compId);
+ if(!paidEclectic(c)||!dailyAccountAdmin(state,c,adminId)||!id||!Number.isSafeInteger(amount)||amount<=0)return state;
+ const row=eclecticLedger(c,state)?.rows.find(r=>r.playerId===playerId);
+ const day=row?.refundableDays.find(d=>d.id===dayId),receipt=c.dailyReceipts?.[playerId];
+ if(!day||day.amount!==amount||refundTransactions(receipt).some(r=>r.id===id))return state;
+ const refunds=[...refundTransactions(receipt),{id,dayId,amount,reason:'Competition round cancelled',at,by:adminId}];
+ return {...state,comps:state.comps.map(x=>x.id===compId?{...x,dailyReceipts:{...x.dailyReceipts,[playerId]:{...receipt,refunds}},updatedAt:at}:x),audit:[...(state.audit||[]),{id,compId,playerId,dayId,societyId:c.societyId,editedById:adminId,action:'ECLECTIC ENTRY REFUND',amountPence:amount,at}]};
 }

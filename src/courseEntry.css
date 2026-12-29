@@ -32,3 +32,9 @@
 .ggcSettingsBody .courseEditor :is(input:not([type=file],[type=range],[type=checkbox]),textarea,select){color:#f1f7f1!important;background:#09150e!important;border-color:#819b87!important}
 .ggcSettingsBody .courseEditor :is(input,textarea)::placeholder{color:#b2c1b6!important}
 .ggcSettingsBody .courseEditor :is(button,input,select,textarea):focus-visible{outline:3px solid #acf78e;outline-offset:2px}
+
+/* In Settings, inherited light label text must not sit on the bright green upload action. */
+.ggcSettingsBody .courseEditor label.primary:is(.courseAddImage,.courseReferenceUpload),
+.ggcSettingsBody .courseEditor label.primary:is(.courseAddImage,.courseReferenceUpload) :is(span,b){color:#092009!important;background:#70e64b!important}
+.ggcSettingsBody .courseEditor .courseReferenceUpload input[type=file],
+.ggcSettingsBody .courseEditor .courseAddImage input[type=file]{color:#092009!important;background:#f1f7f1!important}

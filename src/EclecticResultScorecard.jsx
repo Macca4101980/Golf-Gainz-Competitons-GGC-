@@ -9,8 +9,8 @@ export function EclecticScorecardTable({holes,nett=false}){
   </tbody></table>)}</div>;
 }
 
-export default function EclecticResultScorecard({result,position,scoreLabel,subtitle,nett=false,visibleThrough=18}){
- const holes=visibleEclecticHoles(result,visibleThrough);
+export default function EclecticResultScorecard({result,position,scoreLabel,subtitle,nett=false,visibleThrough=18,hiddenHoles=[]}){
+ const holes=visibleEclecticHoles(result,visibleThrough,hiddenHoles);
  return <details className="eclecticResultScorecard"><summary>
   <strong className="eclecticResultPosition">{position}</strong><span><b>{result.player.name}</b><small>{subtitle||`${result.complete}/${holes.length} holes`}</small></span><em>{result.complete?scoreLabel:'Not started'}</em><strong className="eclecticResultChevron" aria-hidden="true">›</strong>
  </summary><EclecticScorecardTable holes={holes} nett={nett}/></details>;

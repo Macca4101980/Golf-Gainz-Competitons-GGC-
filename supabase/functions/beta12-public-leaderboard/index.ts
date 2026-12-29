@@ -86,13 +86,15 @@ Deno.serve(async (req) => {
       if (!comp) return reply(null);
       const payload = buildPublicLeaderboard(comp, state);
       try {
-        return reply(
-          await rpc("ggc_commit_public_leaderboard", {
-            p_token: token,
-            p_source_version: source.sourceVersion,
-            p_payload: payload,
-          }),
-        );
+        const committed = await rpc("ggc_commit_public_leaderboard", {
+          p_token: token,
+          p_source_version: source.sourceVersion,
+          p_payload: payload,
+        });
+        // Return only the public hole-selection metadata of the verified projection.
+        return reply(committed && payload.hiddenHoles
+          ? {...committed, hiddenHoles:payload.hiddenHoles}
+          : committed);
       } catch (e) {
         if (e.message === "GGC_PUBLIC_SOURCE_CHANGED" && attempt === 0)
           continue;

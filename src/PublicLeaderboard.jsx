@@ -93,7 +93,7 @@ export function PublicLeaderboard({ url, apiKey, token }) {
                 </div>
               </div>
               {data.summary && <small>{data.summary}</small>}
-              {data.provisional && <p className="muted">Results are provisional{data.visibleThrough && data.visibleThrough < 18 ? " through hole " + data.visibleThrough : ""}.</p>}
+              {data.provisional && <p className="muted">Results are provisional{data.hiddenHoles?.length ? " — holes "+data.hiddenHoles.join(", ")+" hidden" : data.visibleThrough && data.visibleThrough < 18 ? " through hole " + data.visibleThrough : ""}.</p>}
               {data.rows?.length ? <div className="wlMobileTable">
                 {data.rows.map((r, i) => <details className={`wlMobileRow wlPos${r.position}${/^Gross /.test(String(r.result)) ? " medalRow" : ""}`} key={i}>
                   <summary>

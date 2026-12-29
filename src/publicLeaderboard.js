@@ -68,7 +68,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
       (l) => l.id === c.leagueId && !l.seasonRules && (l.teams || []).length,
     );
     if(c.historicalSwindle){
-      rows=historicalSwindleRows(c).sort((a,b)=>(b.overall??-1)-(a.overall??-1)).map(r=>row([r.playerId],{complete:Number.isFinite(r.front)&&Number.isFinite(r.back)?18:Number.isFinite(r.front)||Number.isFinite(r.back)?9:0},historicalSwindlePublicResult(r)));
+      rows=visibility.provisional?[]:historicalSwindleRows(c).sort((a,b)=>(b.overall??-1)-(a.overall??-1)).map(r=>row([r.playerId],{complete:Number.isFinite(r.front)&&Number.isFinite(r.back)?18:Number.isFinite(r.front)||Number.isFinite(r.back)?9:0},historicalSwindlePublicResult(r)));
     } else if (league) {
       const week = winterLeagueTable(league, masked, new Date(now)).weekly.find(
         (w) => w.comp.id === c.id,

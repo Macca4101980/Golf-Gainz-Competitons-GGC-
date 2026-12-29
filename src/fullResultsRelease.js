@@ -1,4 +1,4 @@
-import {publicVisibility} from './resultVisibility.js';
+import {publicVisibility,competitionHoleNumbers,configuredHiddenHoles} from './resultVisibility.js';
 import {recordsEqual} from './editProtection.js';
 import {savedUkTime,ukTime} from './eclecticEntrySchedule.js';
 
@@ -38,10 +38,17 @@ export function canPreviewResults(state,comp,actorIds){
 }
 // A distant explicit timestamp preserves the existing server-side sharing and notification contract.
 export const MANUAL_RELEASE_PENDING='9999-12-31T23:59:59.000Z';
-export function configureResultsRelease(comp,mode,value){
+export function configureResultsRelease(comp,mode,value,hiddenHoles){
  if(mode==='off')return {...comp.resultsEmbargo,enabled:false,releaseAt:null,releaseMode:'off',provisionalAt:null};
- if(mode==='manual')return {...comp.resultsEmbargo,enabled:true,releaseMode:'manual',releaseAt:MANUAL_RELEASE_PENDING,visibleThroughHole:comp.resultsEmbargo?.visibleThroughHole??(comp.holesMode==='front9'?6:15)};
- return {...releaseDatePatch(comp,value),releaseMode:'scheduled'};
+ if(!['manual','scheduled'].includes(mode))throw Error('Choose a valid release option.');
+ const active=competitionHoleNumbers(comp);
+ const selected=hiddenHoles===undefined?configuredHiddenHoles(comp):hiddenHoles;
+ if(!Array.isArray(selected)||!selected.length||selected.length>=active.length||new Set(selected).size!==selected.length||selected.some(n=>!active.includes(n)))throw Error('Select at least one hidden hole and leave at least one hole visible.');
+ const hidden=[...selected].sort((a,b)=>a-b);
+ const next=mode==='manual'?{...comp.resultsEmbargo,enabled:true,releaseMode:'manual',releaseAt:MANUAL_RELEASE_PENDING}:{...releaseDatePatch(comp,value),releaseMode:'scheduled'};
+ // Legacy clients hide everything after the first hidden hole. New clients
+ // use the exact explicit set. Never write scores when changing visibility.
+ return {...next,hiddenHoles:hidden,visibleThroughHole:Math.max(0,hidden[0]-1)};
 }
 export function releaseFullResults(state,compId,actorIds,expected,now=new Date()){
  const comp=state.comps.find(c=>c.id===compId);
@@ -49,5 +56,17 @@ export function releaseFullResults(state,compId,actorIds,expected,now=new Date()
  if(!recordsEqual(comp.resultsEmbargo,expected))throw Error('Release settings changed. Reopen the leaderboard.');
  if(!publicVisibility(comp,+now).provisional)return state;
  const resultsEmbargo={...comp.resultsEmbargo,releaseAt:now.toISOString()};
+ return {...state,comps:state.comps.map(c=>c.id===compId?{...c,resultsEmbargo,updatedAt:now.toISOString()}:c)};
+}
+
+// Organiser-only release configuration save, independent of the scoring form.
+// Compare the entire previous release settings so another admin's change is
+// never overwritten by an old management screen.
+export function updateResultsReleaseSettings(state,compId,actorIds,mode,date,holes,expected,now=new Date()){
+ const comp=state.comps.find(c=>c.id===compId);
+ if(!comp||!canPreviewResults(state,comp,actorIds)||['cancelled','deleted'].includes(comp.status))throw Error('Only competition organisers and admins can configure release settings.');
+ if(!recordsEqual(comp.resultsEmbargo,expected))throw Error('Release settings changed in another session. Reopen the competition.');
+ const resultsEmbargo=configureResultsRelease(comp,mode,date,holes);
+ if(recordsEqual(comp.resultsEmbargo,resultsEmbargo))return state;
  return {...state,comps:state.comps.map(c=>c.id===compId?{...c,resultsEmbargo,updatedAt:now.toISOString()}:c)};
 }

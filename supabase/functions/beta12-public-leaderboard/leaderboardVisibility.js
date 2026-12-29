@@ -12,7 +12,8 @@ export function maskLeaderboardCard(card, through, hiddenHoles=[]) {
 export function maskLeaderboardCompetition(c, through, hiddenHoles=[]) {
  if(through>=18&&!hiddenHoles.length)return c;
  return {...c,roundGroups:(c.roundGroups||[]).map(group=>({...group,
-  teamGross:(group.teamGross||[]).map((value,i)=>i<through&&!hiddenHoles.includes(i+1)?value:'')}))};
+  teamGross:(group.teamGross||[]).map((value,i)=>i<through&&!hiddenHoles.includes(i+1)?value:''),
+  ...(group.selectedDrivePlayerIds?{selectedDrivePlayerIds:group.selectedDrivePlayerIds.map((value,i)=>i<through&&!hiddenHoles.includes(i+1)?value:'')}:{})}))};
 }
 
 // A read-only view for every leaderboard, separate from the editable card.
@@ -21,11 +22,5 @@ export function projectLeaderboard(c,state,through,hiddenHoles=[]){
 }
 
 
-// Only leaderboard readers opt into non-contiguous scramble masking. Legacy
-// readers retain their conservative visibleThroughHole cutoff.
-export function leaderboardHoleVisibility(c,now=Date.now()){
- const visibility=publicVisibility(c,now),hidden=c?.resultsEmbargo?.hiddenHoles;
- if(visibility.provisional&&visibility.visibleThrough>0&&['scramble','scramble-standard','pairs-scramble','florida'].includes(c.format)&&Array.isArray(hidden)&&hidden.length&&hidden.every(h=>Number.isInteger(h)&&h>=1&&h<=18))
-  return {...visibility,visibleThrough:18,hiddenHoles:[...new Set(hidden)].sort((a,b)=>a-b)};
- return visibility;
-}
+// Every reader now uses the same visibility rules.
+export const leaderboardHoleVisibility=publicVisibility;

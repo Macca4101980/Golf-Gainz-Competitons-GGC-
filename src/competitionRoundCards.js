@@ -15,6 +15,6 @@ export function eclecticDayScorecards(c,dayId,state,now=Date.now()){
   if(!saved&&!current)return [];
   const source=saved||card;
   return [{...card,...(saved?{playingHandicap:saved.playingHandicap??card.playingHandicap,handicapIndexUsed:saved.handicapIndexUsed??card.handicapIndexUsed,courseHandicap:saved.courseHandicap??card.courseHandicap}:{}),
-   gross:(source.gross||[]).map((value,i)=>i<visibility.visibleThrough?value:''),eclecticRounds:undefined,submitted:!!saved,autoClosed:!!saved?.autoClosed}];
+   gross:(source.gross||[]).map((value,i)=>i<visibility.visibleThrough&&!(visibility.hiddenHoles||[]).includes(i+1)?value:''),eclecticRounds:undefined,submitted:!!saved,autoClosed:!!saved?.autoClosed}];
  });
 }

@@ -25,8 +25,8 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
  const provisional=provisionalEnabled?selected.filter(i=>i<(hidden.length?visibility.visibleThrough:through)&&!hidden.includes(i+1)):[];
  const windows=[...(selected.length>provisional.length&&provisional.length?[{id:'provisional',label:hidden.length?`PROVISIONAL · ${provisional.length} visible holes`:`PROVISIONAL · 1–${through}`,indexes:provisional}]:[]),
   {id:'full',label:c.holesMode==='back9'?'BACK 9 · 10–18':c.holesMode==='front9'?'FRONT 9 · 1–9':`THROUGH ${holes.length}`,indexes:selected}];
- // Nine-hole competitions have just their selected nine, never a spurious 15-hole row.
- if(c.holesMode==='front9'||c.holesMode==='back9')windows.splice(0,windows.length-1);
+ // Keep the full private scorecard total, plus the actual provisional subset.
+ if((c.holesMode==='front9'||c.holesMode==='back9')&&!hidden.length)windows.splice(0,windows.length-1);
  const league=['stableford','4bbb-stableford'].includes(c.format)&&(state.leagues||[]).find(l=>l.id===c.leagueId&&!l.seasonRules&&(l.teams||[]).length);
  const handicaps=league?Object.assign({},...winterLeagueTable(league,state).table.map(t=>t.weeks.find(w=>w.compId===c.id)?.playerHandicaps||{})):{};
  const matchPairs=['4bbb-match','fourball-match'].includes(c.format)&&(c.pairs||[]).length===2?c.pairs:null;

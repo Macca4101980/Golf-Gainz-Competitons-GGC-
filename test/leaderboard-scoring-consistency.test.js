@@ -160,3 +160,59 @@ test('packaged public and progression engines agree with the app on snapshot and
   assert.deepEqual(progress.scoreCard(state.cards[0],c,state),scoreCard(state.cards[0],c,state),format);
  }
 });
+
+import {configureResultsRelease,releaseFullResults} from '../src/fullResultsRelease.js';
+import {publicVisibility,visibleHoleNumbers,competitionHoleNumbers} from '../src/resultVisibility.js';
+import {buildPublicLeaderboard as edgeBoard} from '../supabase/functions/beta12-public-leaderboard/publicLeaderboard.js';
+const embargoAt=Date.parse('2026-12-04T10:00Z'),releaseAt=Date.parse('2026-12-05T18:00Z');
+for(const format of Object.keys(FORMAT_RULES).filter(f=>FORMAT_RULES[f].verified)){
+ test(format+': exact selected holes hidden in app and shared results until scheduled/manual release',()=>{
+  const {c,state}=fixture(format);
+  if(['matchplay','nassau'].includes(format)){c.entries=['a','b'];state.cards=state.cards.slice(0,2)}
+  if(format==='sixes'){c.entries=['a','b','c'];state.cards=state.cards.slice(0,3)}
+  if(format==='blind-pairs')c.blindDraw={pairs:[['a','b'],['c','d']]};
+  if(format==='eclectic')state.cards.forEach(card=>{card.eclecticRounds=[{gross:[...card.gross]}]});
+  c.resultsEmbargo=configureResultsRelease(c,'scheduled','2026-12-05T18:00',[1,8,17]);
+  const before=structuredClone(state),original=buildPublicLeaderboard(c,state,embargoAt);
+  assert.ok(original.rows.length>0,format);
+  assert.deepEqual(original.hiddenHoles,[1,8,17]);
+  assert.deepEqual(edgeBoard(c,state,embargoAt),original);
+  assert.deepEqual(state,before,'read projection must not save changes');
+  for(const card of state.cards){
+   for(const hole of [1,8,17]){card.gross[hole-1]=1;if(card.eclecticRounds)card.eclecticRounds[0].gross[hole-1]=1;}
+  }
+  for(const group of c.roundGroups)for(const hole of [1,8,17])group.teamGross[hole-1]=1;
+  assert.deepEqual(buildPublicLeaderboard(c,state,embargoAt),original,'hidden scores cannot change published output');
+  assert.deepEqual(edgeBoard(c,state,embargoAt),original,'edge parity');
+  assert.equal(buildPublicLeaderboard(c,state,releaseAt).provisional,false);
+  assert.equal(buildPublicLeaderboard(c,state,releaseAt).hiddenHoles,undefined);
+  c.resultsEmbargo=configureResultsRelease(c,'manual',undefined,[1,8,17]);
+  assert.deepEqual(buildPublicLeaderboard(c,state,releaseAt),original,'manual mode never auto releases');
+  const adminState={...state,societies:[{id:'qa',ownerId:'admin'}]};c.societyId='qa';
+  const released=releaseFullResults(adminState,c.id,['admin'],c.resultsEmbargo,new Date(releaseAt));
+  assert.equal(released.cards,state.cards);
+  assert.equal(released.comps[0].roundGroups,c.roundGroups);
+  assert.equal(publicVisibility(released.comps[0],releaseAt).provisional,false);
+ });
+}
+test('9-hole defaults, explicit hole selection and provisional opening time respect actual round holes',()=>{
+ for(const [holesMode,length,expected] of [['18',18,[16,17,18]],['front9',18,[7,8,9]],['back9',18,[16,17,18]],['front9',9,[7,8,9]],['18',9,[7,8,9]]]){
+  const c={id:'c',starts:'2026-12-01',holesMode,courseSnapshot:{tee:{holes:Array(length).fill({})}}};
+  c.resultsEmbargo=configureResultsRelease(c,'manual');
+  assert.deepEqual(c.resultsEmbargo.hiddenHoles,expected);
+  const v=publicVisibility(c,embargoAt);assert.equal(visibleHoleNumbers(c,v).length,competitionHoleNumbers(c).length-3);
+  c.resultsEmbargo.provisionalAt='2026-12-04T11:00Z';assert.equal(publicVisibility(c,embargoAt).visibleThrough,0);
+  assert.throws(()=>configureResultsRelease(c,'manual',null,[19]));
+  assert.throws(()=>configureResultsRelease(c,'manual',null,[]));
+  assert.throws(()=>configureResultsRelease(c,'manual',null,[...competitionHoleNumbers(c)]));
+ }
+});
+test('Winter League weekly and OOM totals ignore any configured hidden holes',()=>{
+ const {c,state}=fixture('stableford'),league={id:'wl',teams:[{id:'ab',name:'AB',memberIds:['a','b']},{id:'cd',name:'CD',memberIds:['c','d']}],handicapSettings:{mode:'fixed',allowance:100,bestCount:1}};
+ c.leagueId='wl';state.leagues=[league];c.resultsEmbargo=configureResultsRelease(c,'manual',null,[7,8,9]);
+ const first=leagueDisplayTable(league,state,embargoAt),weekly=first.weekly[0].rows[0];
+ assert.equal(weekly.complete,15);assert.equal(weekly.points,30);assert.equal(first.table[0].total,30);
+ for(const card of state.cards)card.gross.splice(6,3,1,1,1);
+ assert.deepEqual(leagueDisplayTable(league,state,embargoAt).table,first.table);
+ assert.equal(buildPublicLeagueLeaderboard(league,state,embargoAt).rows[0].result,'30 pts');
+});

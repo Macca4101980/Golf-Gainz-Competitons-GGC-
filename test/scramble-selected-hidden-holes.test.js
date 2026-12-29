@@ -15,7 +15,7 @@ function fixture(){
 test('hides precisely holes 7, 8 and 9 from private and shared board; 10–18 visible; no save writes',()=>{
  const {c,state}=fixture(),before=structuredClone(state);
  const v=leaderboardHoleVisibility(c,now);assert.deepEqual(v,{provisional:true,visibleThrough:18,hiddenHoles:[7,8,9]});
- assert.deepEqual(publicVisibility(c,now),{provisional:true,visibleThrough:6});
+ assert.deepEqual(publicVisibility(c,now),v);
  const projection=projectLeaderboard(c,state,v.visibleThrough,v.hiddenHoles);
  const gross=projection.competition.roundGroups[0].teamGross;
  assert.deepEqual(gross,[...Array(6).fill(4),'','','',...Array(9).fill(4)]);

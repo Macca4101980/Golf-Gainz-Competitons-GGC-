@@ -60,7 +60,7 @@ test('manual release is a general competition option; admins see full scores onl
  const state=fixture(),comp=state.comps[0];comp.leagueId=null;comp.format='scramble';comp.roundGroups=[{id:'a',teamGross:Array(18).fill(4)}];
  comp.resultsEmbargo=configureResultsRelease(comp,'manual');
  const now=new Date('2026-12-28T15:00:00Z');
- assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:15});
+ assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:18,hiddenHoles:[16,17,18]});
  assert.equal(canPreviewResults(state,comp,['golfer']),false);
  assert.equal(canPreviewResults(state,comp,['admin']),true);
  assert.equal(canPreviewResults(state,comp,['owner']),true);
@@ -70,7 +70,7 @@ test('manual release is a general competition option; admins see full scores onl
  const next=releaseFullResults(state,comp.id,['admin'],comp.resultsEmbargo,now);
  assert.deepEqual(publicVisibility(next.comps[0],+now),{provisional:false,visibleThrough:18});
  assert.equal(next.cards,state.cards);assert.equal(next.comps[0].roundGroups,comp.roundGroups);
- assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:15});
+ assert.deepEqual(publicVisibility(comp,+now),{provisional:true,visibleThrough:18,hiddenHoles:[16,17,18]});
 });
 
 
@@ -87,4 +87,17 @@ test('scorecard group leaderboard uses provisional projection without changing s
  assert.deepEqual({c,state},before);
  const scoring=readFileSync(new URL('../src/GroupScoreScreen.jsx',import.meta.url),'utf8');
  assert.match(scoring,/groupDisplayLeaderboard\(leaderboardView.competition,leaderboardView.state,/);
+});
+
+test('configuring hidden holes alone preserves cards, round groups, schedules and money; stale/non-admin writes fail',async()=>{
+ const {updateResultsReleaseSettings}=await import('../src/fullResultsRelease.js');
+ const state=fixture(),c=state.comps[0];
+ c.roundGroups=[{id:'x',teamGross:Array(18).fill(4)}];c.roundSchedule=[{id:'day'}];c.fee=8;
+ const before=structuredClone(state);
+ assert.throws(()=>updateResultsReleaseSettings(state,c.id,['golfer'],'manual',null,[7,8,9],c.resultsEmbargo),/organisers/);
+ const next=updateResultsReleaseSettings(state,c.id,['admin'],'manual',null,[7,8,9],c.resultsEmbargo);
+ assert.deepEqual(next.comps[0].resultsEmbargo.hiddenHoles,[7,8,9]);
+ assert.deepEqual(state,before);
+ assert.equal(next.cards,state.cards);assert.equal(next.comps[0].roundGroups,c.roundGroups);assert.equal(next.comps[0].roundSchedule,c.roundSchedule);assert.equal(next.comps[0].fee,c.fee);
+ assert.throws(()=>updateResultsReleaseSettings(next,c.id,['admin'],'off',null,[],c.resultsEmbargo),/another session/);
 });

@@ -1,3 +1,4 @@
+import {MANUAL_RELEASE_PENDING} from './fullResultsRelease.js';
 import EventRoundSchedule from './EventRoundSchedule.jsx';
 import {isHistoricalSwindle} from './historicalSwindle.js';
 import SwindleManager from './SwindleManager.jsx';
@@ -73,7 +74,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
   if(releaseAt&&new Date(releaseAt)<new Date(starts))return alert('Full scores cannot be released before the competition opens.');
   if(provisionalAt&&releaseAt&&new Date(provisionalAt)>=new Date(releaseAt))return alert('Provisional results must appear before the full scores are released.');
   const resultsEmbargo=releaseAt
-   ?{...(comp.resultsEmbargo||{}),enabled:true,provisionalAt:provisionalAt||null,releaseAt,visibleThroughHole:Math.max(1,Math.min(17,Number(comp.resultsEmbargo?.visibleThroughHole)||15))}
+   ?{...(comp.resultsEmbargo||{}),enabled:true,provisionalAt:provisionalAt||null,releaseAt,visibleThroughHole:comp.resultsEmbargo?.visibleThroughHole??15}
    :{...(comp.resultsEmbargo||{}),enabled:false,provisionalAt:null,releaseAt:null};
   onSave(comp,{name:draft.name.trim(),starts,ends,resultsEmbargo});
   setEditing(false);
@@ -104,7 +105,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
 </div>
      <div>
 <small>FULL SCORES LIVE</small>
-<b>{displayDateTime(comp.resultsEmbargo?.releaseAt)}</b>
+<b>{comp.resultsEmbargo?.releaseAt===MANUAL_RELEASE_PENDING?'Manual release':displayDateTime(comp.resultsEmbargo?.releaseAt)}</b>
 </div>
     </div>
     <div className="leagueScheduleSummaryProvisional">
@@ -170,7 +171,7 @@ function LeagueCompetitionSchedule({comp,weekNumber,editable,onSave,onEdit,onCan
 <strong>Full scores live</strong>
 <small>Final scores published</small>
 </span>
-        {editable?<input className="leagueReleasePicker" aria-label="Full scores release" type="datetime-local" value={draft.releaseAt} onChange={e=>change('releaseAt',e.target.value)}/>:<span className="leagueTimelineValue">{displayDateTime(draft.releaseAt)}</span>}
+        {comp.resultsEmbargo?.releaseAt===MANUAL_RELEASE_PENDING?<span className="leagueTimelineValue">Manual release · Advanced to change</span>:editable?<input className="leagueReleasePicker" aria-label="Full scores release" type="datetime-local" value={draft.releaseAt} onChange={e=>change('releaseAt',e.target.value)}/>:<span className="leagueTimelineValue">{displayDateTime(draft.releaseAt)}</span>}
        </label>
       </div>
      </div>

@@ -1,3 +1,4 @@
+import {visibleHoleNumbers} from './resultVisibility.js';
 import {isEnteredHoleScore} from './scoreInput.js';
 
 const FORMAT_AWARE_ONLY=new Set([
@@ -72,7 +73,6 @@ export function finaliseCompetitionState(c,state,options={}){
  return changed?{...state,cards}:state;
 }
 
-export function visibleHoleTarget(c,{embargoActive=false,visibleThrough=15}={}){
- if(c?.holesMode==='front9'||c?.holesMode==='back9')return embargoActive?activeHoleIndexes(c).filter(i=>i<visibleThrough).length:9;
- return embargoActive?Math.max(1,Math.min(17,Number(visibleThrough)||15)):18;
+export function visibleHoleTarget(c,{embargoActive=false,visibleThrough=15,hiddenHoles=[]}={}){
+ return visibleHoleNumbers(c,embargoActive?{visibleThrough,hiddenHoles}:{visibleThrough:18}).length;
 }

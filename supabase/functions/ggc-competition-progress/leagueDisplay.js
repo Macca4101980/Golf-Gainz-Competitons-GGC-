@@ -13,7 +13,7 @@ export function leagueDisplayTable(league,state,now=Date.now()){
  const visibility=new Map((state.comps||[]).filter(c=>c.leagueId===league.id).map(c=>[c.id,publicVisibility(c,now)]));
  const masked={...state,cards:(state.cards||[]).map(card=>{
   const view=visibility.get(card.compId);
-  return view?.provisional?{...card,gross:(card.gross||[]).map((v,i)=>i<view.visibleThrough?v:'')}:card;
+  return view?.provisional?{...card,gross:(card.gross||[]).map((v,i)=>i<view.visibleThrough&&!(view.hiddenHoles||[]).includes(i+1)?v:'')}:card;
  })};
  const result=winterLeagueTable(league,masked,new Date(now));
  const blocked=new Set([...visibility].filter(([,v])=>v.provisional).map(([id])=>id));

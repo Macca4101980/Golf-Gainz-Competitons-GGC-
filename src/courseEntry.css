@@ -38,3 +38,5 @@
 .ggcSettingsBody .courseEditor label.primary:is(.courseAddImage,.courseReferenceUpload) :is(span,b){color:#092009!important;background:#70e64b!important}
 .ggcSettingsBody .courseEditor .courseReferenceUpload input[type=file],
 .ggcSettingsBody .courseEditor .courseAddImage input[type=file]{color:#092009!important;background:#f1f7f1!important}
+
+.teeDetailsGrid .courseOcrReview,.teeDetailsGrid>small{grid-column:1/-1}.teeDetailsGrid .courseOcrReview input{width:auto;flex:0 0 auto}

@@ -16,7 +16,7 @@ export default async function handler(req,res){
   const auth=await fetch(url+'/auth/v1/user',{headers:{apikey:key,Authorization:bearer},signal:AbortSignal.timeout(8000)});
   if(!auth.ok||!(await auth.json()).id)return res.status(401).json({error:'Sign in again.'});
   stage='gateway';
-  const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:0,max_tokens:4200,messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify({course:query.trim()})}],tools:[{type:'vercel:perplexity_search',config:{query:query.trim()+' golf scorecard par stroke index yardages',max_results:7,max_tokens_per_page:4500,max_tokens:18000}}],tool_choice:'required'}),signal:AbortSignal.timeout(50000)});
+  const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:0,max_tokens:4200,messages:[{role:'system',content:prompt},{role:'user',content:JSON.stringify({course:query.trim()})}],tools:[{type:'vercel:deepseek_search',config:{query:(query.trim()+' golf scorecard par stroke index yardage').slice(0,128),count:5,need_content:true}}],tool_choice:'required'}),signal:AbortSignal.timeout(50000)});
   if(!response.ok)return res.status(response.status===402?402:response.status===429?429:502).json({error:response.status===402?'AI spending limit reached. Use the scorecard route.':'Internet lookup unavailable. Use the scorecard route or try later.'});
   stage='gateway response';
   const result=await response.json(),choice=result.choices?.[0],message=choice?.message;

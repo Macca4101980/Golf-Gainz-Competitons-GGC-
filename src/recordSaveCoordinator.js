@@ -27,7 +27,7 @@ function mergeHoleArray(baseline=[],local=[],remote=[],field='gross'){
  }
  return {merged,conflicts};
 }
-function mergeRoundGroups(baseline=[],local=[],remote=[]){
+export function mergeRoundGroups(baseline=[],local=[],remote=[]){
  const conflicts=[],base=new Map((baseline||[]).map(x=>[String(x.id),x])),mine=new Map((local||[]).map(x=>[String(x.id),x])),theirs=new Map((remote||[]).map(x=>[String(x.id),x]));
  for(const [id,group] of base){if(!mine.has(id)||!theirs.has(id))return {merged:structuredClone(remote||[]),conflicts:['roundGroups deletion requires review']};}
  const addedLocal=[...mine.entries()].filter(([id])=>!base.has(id)),addedRemote=[...theirs.entries()].filter(([id])=>!base.has(id));
@@ -488,5 +488,5 @@ export function createRecordSaveCoordinator(store){
   void pending.then(()=>{if(inFlight?.result===result)inFlight=null});
   return result;
  }
-  return {subscribeFailures,acceptReviewedCloudRecord,initialize,initializeFromCloud,initializeFromRecords,acceptRemoteRecord,catchUpFromCloud,reconcileRecordsFromCloud,recoverVersionConflict,resolveScorecardConflicts,enqueue,isInitialized:()=>baseline!==null,getBaseline:()=>baseline&&structuredClone(baseline),getDesired:()=>latestDesired&&structuredClone(latestDesired),getLastFailure:()=>lastFailure,getFailedDesired:()=>failedDesired&&structuredClone(failedDesired)};
+  return {subscribeFailures,acceptReviewedCloudRecord,initialize,initializeFromCloud,initializeFromRecords,acceptRemoteRecord,catchUpFromCloud,reconcileRecordsFromCloud,recoverVersionConflict,resolveScorecardConflicts,enqueue,isInitialized:()=>baseline!==null,getScoreBaseline:()=>baseline&&{cards:baseline.cards||[],comps:baseline.comps||[]},getBaseline:()=>baseline&&structuredClone(baseline),getDesired:()=>latestDesired&&structuredClone(latestDesired),getLastFailure:()=>lastFailure,getFailedDesired:()=>failedDesired&&structuredClone(failedDesired)};
 }

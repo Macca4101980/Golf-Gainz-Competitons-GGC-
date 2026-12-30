@@ -72,6 +72,7 @@ import{validatePasswordChange}from'./passwordChange.js';
 import{commitStateUpdate}from'./stateCommit.js';
 import{prepareScorecardRecordBaseline}from'./scorecardRecordSync.js';
 import{createAppRecordSession}from'./appRecordSync.js';
+import{buildScoreRecoveryJournal,extendScoreRecoveryJournal}from'./scoreRecoveryJournal.js';
 import{toRecordSnapshot,mergeRecordSnapshotIntoAppState}from'./recordModel.js';
 import{teamBandLayout}from'./scorecardLayout.js';
 import{decrementHoleScore,displayHoleScore,incrementHoleScore,isNoReturnScore,isEnteredHoleScore,normaliseHoleScoreInput,validHoleScoreInput}from'./scoreInput.js';
@@ -321,6 +322,26 @@ function applyUpdate(){
  waitingWorker.postMessage({type:'SKIP_WAITING'});
  timer=setTimeout(reload,2500);
 }
+const scoreStateAtOpen=useRef({userId:auth?.user?.id,state});
+function checkpointScoreJournal(snapshot=latestStateRef.current){
+ if(!APP_FIELD_STORE_ENABLED||!auth?.user?.id)return;
+ try{
+  const key=K+':score-journal:'+auth.user.id;
+  if(scorecardRecordCoordinator?.isInitialized()){
+   const journal=buildScoreRecoveryJournal(scorecardRecordCoordinator.getScoreBaseline(),snapshot);
+   localStorage.setItem(key,JSON.stringify(journal));
+  }else if(scoreStateAtOpen.current.userId===auth.user.id){
+   const previous=scoreStateAtOpen.current.state;
+   if(previous.cards===snapshot.cards&&previous.comps===snapshot.comps)return;
+   const delta=buildScoreRecoveryJournal(previous,snapshot);
+   if(!delta.patches.length)return;
+   const existing=JSON.parse(localStorage.getItem(key)||'null');
+   localStorage.setItem(key,JSON.stringify(extendScoreRecoveryJournal(existing,delta)));
+   scoreStateAtOpen.current={userId:auth.user.id,state:snapshot};
+  }
+ }catch(error){setCloud('Local recovery storage unavailable — keep this screen open until synced');}
+}
+useEffect(()=>{checkpointScoreJournal(state)},[state.cards,state.comps,appRecordReady]);
 useEffect(()=>{localStorage.setItem(K,JSON.stringify(state));if(remoteStateRef.current){remoteStateRef.current=false;return}if(APP_FIELD_STORE_ENABLED)return;if(CLOUD&&auth?.access_token&&profileReady){if(!cloudHydratedRef.current){setCloud('Loading cloud…');return}const hasRealData=(state.societies||[]).some(g=>g.id!=='default-society'||(g.members||[]).length)||(state.comps||[]).length||(state.leagues||[]).length;if(!hasRealData){setCloud('Cloud write protected');return}const t=setTimeout(()=>saveCloud(state,setCloud,auth.access_token),600);return()=>clearTimeout(t)}},[state,auth?.access_token,profileReady,appRecordReady]);
 useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving scorecards…');const saved=await scorecardRecordCoordinator.enqueue({cards:latestStateRef.current.cards||[]});setCloud(saved?'Scorecards saved':'Cloud checked and synced')}catch(error){setCloud(saveFailureStatus(error));console.error('Scorecard record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state.cards,scorecardRecordReady,auth?.access_token,profileReady]);
 useEffect(()=>{if(!RECORD_STORE_ENABLED||APP_FIELD_STORE_ENABLED||!scorecardRecordReady||!auth?.access_token||!profileReady)return;let active=true,busy=false;const retry=async()=>{if(!active||busy||!navigator.onLine||document.querySelector('[data-ggc-dirty="true"]'))return;const failure=scorecardRecordCoordinator.getLastFailure();if(!failure)return;busy=true;try{if(/GGC_VERSION_CONFLICT/.test(failure.message||'')){const snapshot={cards:latestStateRef.current.cards||[]};const result=await scorecardRecordCoordinator.recoverVersionConflict(snapshot,{canCommit:()=>active&&JSON.stringify(snapshot)===JSON.stringify({cards:latestStateRef.current.cards||[]})});if(!active||!result)return;if(result.conflicts?.length){setCloud('Record conflict — manual review required');showRecordConflict(result);return}if(result.snapshot?.cards){setState(previous=>({...previous,cards:result.snapshot.cards}));setCloud('Scorecards reconciled — saving changes')}return}await scorecardRecordCoordinator.enqueue({cards:latestStateRef.current.cards||[]});if(active)setCloud('Scorecards saved')}catch(error){if(active)setCloud('Scorecard save pending — changes retained');console.error('Scorecard save retry deferred',error?.message||error)}finally{busy=false}};const job=startPendingWork(retry,()=>navigator.onLine&&!!scorecardRecordCoordinator.getLastFailure(),{delay:5000,allowHidden:true});const unsubscribe=scorecardRecordCoordinator.subscribeFailures(()=>job.schedule());return()=>{active=false;job.stop();unsubscribe()}},[scorecardRecordReady,auth?.access_token,profileReady]);
@@ -358,7 +379,7 @@ useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token
  if(scope?.releaseCompId&&!releaseChangeAcknowledged(scorecardRecordCoordinator,snapshot,scope.releaseCompId))throw Error('Release time has not been confirmed by the cloud. Retry after syncing.');
  return count;
 }catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'explicit-save'});if(scope?.releaseCompId&&releaseChangeAcknowledged(scorecardRecordCoordinator,snapshot,scope.releaseCompId))return {count:error.savedCount||0,releaseSavedWithOtherPending:true};if(scope?.roundSubmission&&roundSubmissionAcknowledged(scorecardRecordCoordinator,toRecordSnapshot(snapshot,context),scope.roundSubmission))return {count:error.savedCount||0,roundSavedWithOtherPending:true};if(scope==='courses'&&courseChangesAcknowledged(scorecardRecordCoordinator,snapshot))return error.savedCount||0;throw error}};appFieldWritesReadyFor=token;appFieldPersist=persist;return()=>{if(appFieldPersist===persist)appFieldPersist=null}},[appRecordReady,auth?.access_token,auth?.user?.id,profileReady,me,scorecardRecordCoordinator]);
-useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving field changes…');const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));setCloud(count?'Changes saved':'Cloud checked and synced')}catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'automatic-save'});setCloud(saveFailureStatus(error));console.error('App record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state,appRecordReady,auth?.access_token,profileReady,me]);
+useEffect(()=>{if(!APP_FIELD_STORE_ENABLED||!appRecordReady||!auth?.access_token||!profileReady||!scorecardRecordCoordinator?.isInitialized())return;const timer=setTimeout(async()=>{if(document.querySelector('[data-ggc-dirty="true"]'))return;try{setCloud('Saving field changes…');const savingState=latestStateRef.current;const count=await scorecardRecordCoordinator.enqueue(toRecordSnapshot(savingState,recordContext));checkpointScoreJournal();setCloud(latestStateRef.current!==savingState?'Changes awaiting sync':count?'Changes saved':'Cloud checked and synced')}catch(error){checkpointScoreJournal();retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'automatic-save'});setCloud(saveFailureStatus(error));console.error('App record save failed',error?.message||error)}},350);return()=>clearTimeout(timer)},[state,appRecordReady,auth?.access_token,profileReady,me]);
 const pullRefreshBusy=useRef(false);
 const [pullRefreshing,setPullRefreshing]=useState(false);
 const refreshRecords=useCallback(async()=>{
@@ -449,7 +470,7 @@ useEffect(()=>{
    await scorecardRecordCoordinator.enqueue(toRecordSnapshot(latestStateRef.current,recordContext));
    if(active)setCloud('Changes saved');
   }catch(error){retainSyncReview(error);void reportRecordSync({userId:auth.user.id,error,phase:'retry'});if(active)setCloud(saveFailureStatus(error));console.error('App record retry deferred',error?.message||error)}
-  finally{busy=false}
+  finally{checkpointScoreJournal();busy=false}
  };
  const job=startPendingWork(retry,()=>navigator.onLine&&!!scorecardRecordCoordinator.getLastFailure(),{delay:5000,allowHidden:true});const unsubscribe=scorecardRecordCoordinator.subscribeFailures(()=>job.schedule());
  return()=>{active=false;job.stop();unsubscribe()};
@@ -481,7 +502,8 @@ useEffect(()=>{
   let next=cloudState?mergeLiveState(local,migrate(cloudState)):migrate(local);
   let recordsReady=false,appReady=false;
   if(APP_FIELD_STORE_ENABLED){
-   const prepared=await recordSession.load(next,{userId:auth.user.id});
+   let scoreJournal=null;try{scoreJournal=JSON.parse(localStorage.getItem(K+':score-journal:'+auth.user.id)||'null')}catch{}
+   const prepared=await recordSession.load(next,{userId:auth.user.id,scoreJournal});
    if(cancelled)return;
    next=prepared.snapshot;recordsReady=true;
    // Audit history completes separately so it cannot block the signed-in UI.

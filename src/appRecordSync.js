@@ -1,3 +1,4 @@
+import {recoverScoreJournal} from './scoreRecoveryJournal.js';
 import {activeEclecticDay} from './roundSchedule.js';
 import {APP_RECORD_KINDS,toRecordSnapshot,mergeRecordSnapshotIntoAppState} from './recordModel.js';
 import {createRecordStore} from './recordStore.js';
@@ -70,12 +71,12 @@ export function createAppRecordSession(client){
     // reopen cannot replace them with the older cloud copy. The coordinator
     // still starts from the cloud baseline and will save these as normal
     // field-level changes once readiness is established.
-    const next=retainNewerLocalScoreEdits(cloud,snapshot,store);
+    const next=recoverScoreJournal(cloud,snapshot,context.scoreJournal,store)||retainNewerLocalScoreEdits(cloud,snapshot,store);
     // Historical audit rows are append-only and are not needed to render or
     // safely save operational records. Initialising immediately keeps a large
     // audit history from disabling score entry and pull-to-refresh on startup.
     // New audit events are still added as independent versioned records.
-    coordinator.initialize({...records,...(Array.isArray(snapshot.syncBlockedRecords)?{syncBlockedRecords:structuredClone(snapshot.syncBlockedRecords)}:{})});
+    coordinator.initialize({...records,...(Array.isArray(next.syncBlockedRecords)?{syncBlockedRecords:structuredClone(next.syncBlockedRecords)}:{})});
     const finishHydration=Promise.resolve({records,audit:[]});
     return {snapshot:next,records,finishHydration};
    })().catch(error=>{loading=null;throw error});

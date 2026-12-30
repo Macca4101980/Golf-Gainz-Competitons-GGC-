@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {teeEntryErrors,courseEntryErrors,availableStrokeIndexes,courseSelectable} from '../src/courseEntry.js';
+import {teeEntryErrors,courseEntryErrors,availableStrokeIndexes,courseSelectable,withPracticeRating} from '../src/courseEntry.js';
 const tee=()=>({name:'Yellow',rating:72.1,slope:125,holes:Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}))});
 test('SI choices exclude used values and retain this hole selection',()=>{const holes=tee().holes;assert.deepEqual(availableStrokeIndexes(holes,1),[2]);holes[0].si='';assert.deepEqual(availableStrokeIndexes(holes,1),[1,2]);});
 test('missing and duplicate SI identify affected holes',()=>{const t=tee();t.holes[2].si='';t.holes[3].si=2;const errors=teeEntryErrors(t);assert(errors.includes('Hole 3: Stroke Index'));assert(errors.includes('Hole 2: duplicate SI 2'));assert(errors.includes('Hole 4: duplicate SI 2'));});
 test('independent tees and draft selection',()=>{assert.deepEqual(courseEntryErrors({name:'Slaley Hall - Cathedral',tees:[tee(),{...tee(),name:'White'}]}),[]);assert(!courseSelectable({entryStatus:'draft'}));assert(courseSelectable({name:'Historic course'}));assert(courseEntryErrors({name:'',tees:[]}).length===2);});
+
+test('explicit unrated tee derives only practice rating from confirmed par, for 9 and 18 holes',()=>{for(const count of [9,18]){const t={name:'Practice',unrated:true,rating:'',slope:'',holes:Array.from({length:count},(_,i)=>({n:i+1,par:3,si:i+1}))};assert.equal(withPracticeRating(t,count).rating,count*3);assert.equal(withPracticeRating(t,count).slope,113);assert.deepEqual(teeEntryErrors(t,count),[]);const missing={...t,holes:t.holes.map((h,i)=>i===0?{...h,par:''}:h)};assert.equal(withPracticeRating(missing,count).rating,'');assert.ok(teeEntryErrors(missing,count).includes('Course Rating'));assert.equal(withPracticeRating({...t,unrated:false},count).rating,'');}});

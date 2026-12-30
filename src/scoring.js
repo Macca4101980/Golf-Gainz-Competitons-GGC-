@@ -107,7 +107,7 @@ export function compareResultCountback(a,b,c,indexes){
  if(c.resultTiePolicy!=='countback'||a.complete!==indexes.length||b.complete!==indexes.length||!indexes.length)return 0;
  if(!a.holes||!b.holes)return 0;
  const groupGross=Number.isFinite(a.teamHandicap)&&Number.isFinite(b.teamHandicap);
- const key=groupGross?'gross':FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='net'?'net':'gross','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints'}[c.format]||'points');
+ const key=groupGross?'gross':FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='net'?'net':'gross','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints',quota:'quotaPoints'}[c.format]||'points');
  for(const n of [9,6,3,1].filter(n=>n<indexes.length)){
   const tail=indexes.slice(-n);
   if([a,b].some(r=>tail.some(i=>!Number.isFinite(r.holes[i]?.[key]))))return 0;

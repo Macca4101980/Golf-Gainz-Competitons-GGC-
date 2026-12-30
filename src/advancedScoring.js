@@ -44,9 +44,9 @@ export function nassauResult(c,state){
 }
 
 export function quotaResult(card,c,state){
- const {holes}=competitionCourse(c,state,card),indexes=selectedIndexes(c,holes),base=indexes.length===9?18:36;const scored=scoreCard(card,{...c,format:'stableford',handicapAllowance:100},state);let points=0;
- for(const i of indexes){const gross=Number(card.gross?.[i]);if(!gross)continue;const d=gross-holes[i].par;points+=d<=-3?16:d===-2?8:d===-1?4:d===0?2:d===1?1:0}
- const adjustedHandicap=holes.length===9||indexes.length===18?scored.courseHandicap:scored.courseHandicap/2,quota=Math.max(0,base-adjustedHandicap),rankValue=points-quota;return{...scored,quotaPoints:points,quota,rankValue};
+ const {holes}=competitionCourse(c,state,card),indexes=selectedIndexes(c,holes),base=indexes.length===9?18:36;const scored=scoreCard(card,{...c,format:'stableford',handicapAllowance:100},state);let points=0;const holeQuota=new Map();
+ for(const i of indexes){const gross=Number(card.gross?.[i]);if(!gross){if(isEnteredHoleScore(card.gross?.[i]))holeQuota.set(i,0);continue}const d=gross-holes[i].par,value=d<=-3?16:d===-2?8:d===-1?4:d===0?2:d===1?1:0;points+=value;holeQuota.set(i,value)}
+ const adjustedHandicap=holes.length===9||indexes.length===18?scored.courseHandicap:scored.courseHandicap/2,quota=Math.max(0,base-adjustedHandicap),rankValue=points-quota;return{...scored,...(c.competitionRulesVersion===2?{holes:scored.holes.map((h,i)=>({...h,quotaPoints:holeQuota.get(i)}))}:{}),quotaPoints:points,quota,rankValue};
 }
 
 export function splitSixesResult(c,state){

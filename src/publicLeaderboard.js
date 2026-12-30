@@ -70,6 +70,13 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
     complete: Math.min(totalHoles, Math.max(0, Number(r.complete) || 0)),
     totalHoles,
   });
+  const matchLabel=(diff,played,decided,side)=>{
+    if(!played)return '—';
+    if(!diff)return decided?'Match halved':'AS';
+    const up=side===0?diff:-diff,left=indexes.length-played;
+    if(decided&&left>0)return (up>0?'Won ':'Lost ')+Math.abs(up)+' & '+left;
+    return Math.abs(up)+(up>0?' UP':' DOWN');
+  };
   let rows = [];
   if (through) {
     const league = (state.leagues || []).find(
@@ -96,7 +103,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
             row(
               team.playerIds || [],
               { complete: match.played,rankValue:i===0?match.diff:-match.diff,match:true },
-              stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
+              versioned&&c.format!=="nassau"?matchLabel(match.diff,match.played,match.complete,i):stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
                     ((i === 0 ? match.diff : -match.diff) > 0
@@ -131,7 +138,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
           row(
             p.ids,
             { complete: r.played,rankValue:i===0?r.up:-r.up,match:true },
-            r.up === 0
+            versioned?matchLabel(r.up,r.played,r.decided,i):r.up === 0
               ? "AS"
               : Math.abs(r.up) +
                   ((i === 0 ? r.up : -r.up) > 0 ? " UP" : " DOWN"),
@@ -176,7 +183,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
             row(
               [r.player.id],
               { complete: match.played,rankValue:i===0?match.diff:-match.diff,match:true },
-              stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
+              versioned&&c.format!=="nassau"?matchLabel(match.diff,match.played,match.complete,i):stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
                     ((i === 0 ? match.diff : -match.diff) > 0

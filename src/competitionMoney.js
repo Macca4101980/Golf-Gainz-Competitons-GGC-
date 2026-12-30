@@ -48,7 +48,7 @@ function standings(c,state,indexes){
 function sideScore(r,c,start){
  const holes=(r.holes||[]).slice(start,start+9);if(holes.length!==9||holes.some(h=>!h))return null;
  if(isGroupFormat(c.format)&&GROUP_FORMAT_RULES[c.format]?.mode==='team-gross')return holes.reduce((n,h)=>n+h.gross,0)-(c.competitionRulesVersion===2?r.teamHandicap/2:0);
- const key=FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='gross'?'gross':'net','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints'}[c.format]||'points');
+ const key=FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='gross'?'gross':'net','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints',...(c.competitionRulesVersion===2?{quota:'quotaPoints'}:{})}[c.format]||'points');
  if(holes.some(h=>!Number.isFinite(h[key])))return null;
  return holes.reduce((n,h)=>n+h[key],0);
 }

@@ -142,7 +142,7 @@ test('Matchplay winner listed first regardless of entrant order',()=>{
  const {c,state}=fixture('matchplay','18','full');c.fee=10;
  state.cards[0].gross.fill(5);state.cards[1].gross.fill(4);
  const b=buildPublicLeaderboard(c,state,now),ledger=standaloneLedger(c,state,now);
- assert.equal(b.rows[0].memberIds[0],'p1');assert.equal(ledger.rows.find(r=>r.playerId==='p1').won,2000);
+ assert.equal(b.rows[0].memberIds[0],'p1');assert.match(b.rows[0].result,/Won 10 & 8/);assert.match(b.rows[1].result,/Lost 10 & 8/);assert.equal(ledger.rows.find(r=>r.playerId==='p1').won,2000);
 });
 test('Aggregate with only one rostered golfer is not a complete two-ball',()=>{
  const {c,state}=fixture('aggregate-stableford','18','full');

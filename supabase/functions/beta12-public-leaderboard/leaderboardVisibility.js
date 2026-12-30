@@ -11,7 +11,7 @@ export function maskLeaderboardCard(card, through, hiddenHoles=[]) {
 
 export function maskLeaderboardCompetition(c, through, hiddenHoles=[]) {
  if(through>=18&&!hiddenHoles.length)return c;
- return {...c,roundGroups:(c.roundGroups||[]).map(group=>({...group,
+ return {...c,...(c.competitionRulesVersion===2&&hiddenHoles.length?{projectedHiddenHoles:hiddenHoles}:{}),roundGroups:(c.roundGroups||[]).map(group=>({...group,
   teamGross:(group.teamGross||[]).map((value,i)=>i<through&&!hiddenHoles.includes(i+1)?value:''),
   ...(group.selectedDrivePlayerIds?{selectedDrivePlayerIds:group.selectedDrivePlayerIds.map((value,i)=>i<through&&!hiddenHoles.includes(i+1)?value:'')}:{})}))};
 }

@@ -1,6 +1,6 @@
 import {leaderboardHoleVisibility} from './leaderboardVisibility.js';
 import {competitionCourse} from './competitionCourse.js';
-import {FORMAT_RULES,holeStrokes,scoreCard,formatResult,pairScore,fourballMatchResult,fourballMatchHandicaps,normaliseBlindPairIds} from './scoring.js';
+import {canonicalCompetitionState,FORMAT_RULES,holeStrokes,scoreCard,formatResult,pairScore,fourballMatchResult,fourballMatchHandicaps,normaliseBlindPairIds} from './scoring.js';
 import {winterLeagueTable} from './winterLeague.js';
 import {isNoReturnScore} from './scoreInput.js';
 import {competitionPairs,pairDisplayName} from './pairing.js';
@@ -16,6 +16,7 @@ const individualFormat=format=>['4bbb-stroke','aggregate-stroke','4bbb-match','f
 
 // A read-only projection: never mask the saved cards or change their handicaps.
 export function buildRoundTotals(c,state,playerIds,now=Date.now()){
+ state=canonicalCompetitionState(c,state);
  const {holes}=competitionCourse(c,state);
  const selected=holes.map((_,i)=>i).filter(i=>c.holesMode==='front9'?i<9:c.holesMode==='back9'?i>=9:true);
  const through=Math.max(1,Math.min(17,Number(c.resultsEmbargo?.visibleThroughHole)||15));
@@ -43,24 +44,24 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
    gross:(card.gross||[]).map((g,i)=>indexes.has(i)?g:''),
    ...(card.eclecticRounds?{eclecticRounds:card.eclecticRounds.map(round=>({...round,gross:(round.gross||[]).map((g,i)=>indexes.has(i)?g:'')}))}:{})});
   const projected={...state,cards};
-  const projectedComp={...c,roundGroups:(c.roundGroups||[]).map(g=>({...g,teamGross:(g.teamGross||[]).map((v,i)=>indexes.has(i)?v:'')}))};
+  const projectedComp={...c,...(c.competitionRulesVersion===2&&window.id==='provisional'&&hidden.length?{projectedHiddenHoles:hidden}:{}),roundGroups:(c.roundGroups||[]).map(g=>({...g,teamGross:(g.teamGross||[]).map((v,i)=>indexes.has(i)?v:'')}))};
   const sixes=c.format==='sixes'?splitSixesResult(c,projected):null;
   const score=id=>{
    const card=cards.find(x=>x.compId===c.id&&x.playerId===id);
    if(!card)return {text:'—',entered:0,total:window.indexes.length};
    const result=scoreCard(card,{...c,format,handicapAllowance:c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance},projected);
-   const source=format==='eclectic'?eclecticBestGross(card,holes.length,true):card.gross;
+   const source=format==='eclectic'?eclecticBestGross(card,holes.length,true,c.competitionRulesVersion===2):card.gross;
  const count=window.indexes.filter(i=>entered(source?.[i])&&Number.isFinite(Number(source?.[i]))).length;
    let text=count?formatResult(result,format):'—',compared=count;
    if(sixes){const row=sixes.rows.find(r=>r.player?.id===id);text=row&&sixes.played?`${row.points} sixes pts`:'—';compared=sixes.played}
    if(c.format==='skins'){const skins=skinsResult(c,projected),row=skins.rows.find(r=>r.player?.id===id);text=row&&skins.played?`${row.skins} skins`:'—';compared=skins.played}
    if(c.format==='quota'&&count){const q=quotaResult(card,c,projected);text=`${relative(q.rankValue)} vs quota`;}
    if(c.format==='matchplay'||c.format==='nassau'){
-    const m=matchPlayResult(c,projected),side=m?.rows.findIndex(r=>r.player?.id===id);
+    const m=matchPlayResult(projectedComp,projected),side=m?.rows.findIndex(r=>r.player?.id===id);
     text=matchText(m?(side===0?m.diff:-m.diff):0,m?.played||0);compared=m?.played||0;
-    if(c.format==='nassau'){const n=nassauResult(c,projected);if(n)text=[['Front',n.front],['Back',n.back],['Overall',n.overall]].map(([label,r])=>`${label}: ${matchText(side===0?r.up:-r.up,n.played)}`).join(' · ')}
+    if(c.format==='nassau'){const n=nassauResult(projectedComp,projected);if(n)text=[['Front',n.front],['Back',n.back],['Overall',n.overall]].map(([label,r])=>`${label}: ${matchText(side===0?r.up:-r.up,n.played)}`).join(' · ')}
    }
-   if(matchPairs){const m=fourballMatchResult(...matchPairs,c,projected);text=matchText(matchPairs[0].ids.includes(id)?m.up:-m.up,m.played);compared=m.played}
+   if(matchPairs){const m=fourballMatchResult(...matchPairs,projectedComp,projected);text=matchText(matchPairs[0].ids.includes(id)?m.up:-m.up,m.played);compared=m.played}
    return {text,entered:compared,total:window.indexes.length,result};
   };
   return {window,projected,projectedComp,score};
@@ -77,6 +78,7 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
     const group=projectedComp.roundGroups.find(g=>g.id===team.id),r=groupScore(group,projectedComp,projected);
     if(c.format==='foursomes-match'){const m=sharedBallMatchResult(projectedComp,projected);return {text:matchText(m?(m.teams[0].id===team.id?m.diff:-m.diff):0,m?.played||0),entered:m?.played||0,total:window.indexes.length}}
     // A completed scramble must use the competition's actual ranking net, not per-hole stroke allocation. Preserve partial/provisional projections.
+    if(c.competitionRulesVersion===2&&r.lowerWins)return {text:r.noReturn?'N/R':r.complete?r.net+' net':'—',entered:r.complete,total:window.indexes.length};
     if(SCRAMBLE_RANKING_FORMATS.has(c.format)&&window.id==='full'&&r.complete===window.indexes.length)return {text:r.noReturn?'N/R':(c.scrambleRanking==='decimal'?r.net.toFixed(1):r.net)+' net',entered:r.complete,total:window.indexes.length};
     const used=window.indexes.filter(i=>entered(group.teamGross?.[i]));
     const delta=r.lowerWins?used.reduce((n,i)=>n+Number(group.teamGross[i])-holeStrokes(r.teamHandicap,holes[i].si,holes.length)-holes[i].par,0):r.holes.reduce((n,h,i)=>n+(h?.players||[]).filter(p=>h.counted?.includes(p.id)).reduce((sum,p)=>sum+p.net-holes[i].par,0),0);
@@ -88,7 +90,7 @@ export function buildRoundTotals(c,state,playerIds,now=Date.now()){
    const count=window.indexes.filter(i=>aggregate?cards.every(card=>entered(card?.gross?.[i])):cards.some(card=>entered(card?.gross?.[i]))).length;
    const anyScores=cards.some(card=>window.indexes.some(i=>entered(card?.gross?.[i])));
    if(!anyScores)return {text:'—',entered:0,total:window.indexes.length};
-   if(matchPairs){const match=fourballMatchResult(...matchPairs,c,projected);const up=matchPairs[0]===team?match.up:-match.up;
+   if(matchPairs){const match=fourballMatchResult(...matchPairs,projectedComp,projected);const up=matchPairs[0]===team?match.up:-match.up;
     return {text:match.played?(up===0?'All square':`${Math.abs(up)} ${up>0?'up':'down'}`):'No holes compared',entered:match.played,total:window.indexes.length};}
    const teamFormat=league?'4bbb-stableford':c.format;
    const result=pairScore({ids},{...c,format:teamFormat},projected);

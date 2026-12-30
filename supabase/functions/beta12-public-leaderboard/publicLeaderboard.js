@@ -1,6 +1,7 @@
 import {maskLeaderboardCard,maskLeaderboardCompetition,leaderboardHoleVisibility} from './leaderboardVisibility.js';
 import {isHistoricalSwindle,historicalSwindleTables,historicalSwindleRows,historicalSwindlePublicResult} from './historicalSwindle.js';
 import {
+  canonicalCompetitionState,stabilityRules,
   scoreCard,
   FORMAT_RULES,
   formatResult,
@@ -48,6 +49,7 @@ export function shareTokenFromHash(hash) {
   return new URLSearchParams(String(hash).replace(/^#/, "")).get("leaderboard");
 }
 export function buildPublicLeaderboard(c, state, now = Date.now()) {
+  state=canonicalCompetitionState(c,state);
   const visibility = leaderboardHoleVisibility(c, now);
   const through = visibility.visibleThrough;
   // All score-bearing sources must be masked, including scramble teamGross.
@@ -88,7 +90,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
             row(
               team.playerIds || [],
               { complete: match.played },
-              match.diff === 0
+              stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
                     ((i === 0 ? match.diff : -match.diff) > 0
@@ -106,7 +108,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         row(
           r.playerIds || [],
           r,
-          r.liveNetToPar !== undefined ? groupDisplayResult(r) + " nett to par" :
+          r.noReturn?"N/R":r.liveNetToPar !== undefined ? groupDisplayResult(r) + " nett to par" :
             r.lowerWins ? r.net + " net" : r.points + " pts",
         ),
       );
@@ -136,7 +138,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         }));
         const lower = FORMAT_RULES[c.format]?.lowerWins;
         rs.sort((a, b) =>
-          lower ? a.r.rankValue - b.r.rankValue : b.r.rankValue - a.r.rankValue,
+          (stabilityRules(c)?(Number(!a.r.complete||a.r.noReturn)-Number(!b.r.complete||b.r.noReturn)):0) || (lower ? a.r.rankValue - b.r.rankValue : b.r.rankValue - a.r.rankValue),
         );
         rows = rs.map(({ p, r }) =>
           row(p.ids, r, r.noReturn ? "N/R" : lower ? r.net + " net" : r.points + " pts"),
@@ -168,7 +170,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
             row(
               [r.player.id],
               { complete: match.played },
-              match.diff === 0
+              stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
                     ((i === 0 ? match.diff : -match.diff) > 0
@@ -179,7 +181,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         : [];
     } else if (c.format === "skins") {
       const skins = skinsResult(comp, masked);
-      rows = skins.rows.map((r) => row([r.player.id], r, r.skins + " skins"));
+      rows = skins.rows.map((r) => row([r.player.id], stabilityRules(c)?{...r,complete:skins.played}:r, r.skins + " skins"));
     } else if (c.format === "quota") {
       const results = masked.cards
         .filter((card) => card.compId === c.id)
@@ -197,7 +199,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         .filter((x) => x.compId === c.id && (!c.dailyEntryPence || x.eclecticRounds?.length))
         .map((card) => scoreCard(card, comp, masked))
         .filter((r) => r.player);
-      rs.sort((a,b)=>compareLeaderboardResults(a,b,c.format));
+      rs.sort((a,b)=>compareLeaderboardResults(a,b,c.format,c));
       rows = rs.map((r) => row([r.player.id], r, formatLeaderboardResult(r, c.format)));
     }
   }

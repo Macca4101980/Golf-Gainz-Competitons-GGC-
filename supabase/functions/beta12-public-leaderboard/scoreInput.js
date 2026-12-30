@@ -2,10 +2,14 @@ export function isNoReturnScore(value){
  return value===0||String(value??'').trim()==='0';
 }
 
+export function validHoleScoreInput(value){
+ const text=String(value??'').trim();
+ return text===''||/^n\/?r$|^pu$/i.test(text)||/^\d{1,2}$/.test(text);
+}
 export function normaliseHoleScoreInput(value){
  const text=String(value??'').trim();
  if(text==='')return '';
- if(text==='0'||/^n\/?r$/i.test(text))return 0;
+ if(text==='0'||/^n\/?r$|^pu$/i.test(text))return 0;
  return text;
 }
 

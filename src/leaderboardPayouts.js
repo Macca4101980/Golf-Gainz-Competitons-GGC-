@@ -1,3 +1,4 @@
+import {standaloneLedger,standaloneCompetition} from './competitionMoney.js';
 import {competitionFeeFunds} from './competitionFees.js';
 import {isSwindle} from './swindleRules.js';
 import {FORMAT_RULES, scoreCard, pairScore, fourballMatchResult, normaliseBlindPairIds} from './scoring.js';
@@ -31,6 +32,11 @@ export function leaderboardPayoutLines(c, state, now = Date.now()) {
  const winnersReady = !visibility.provisional && (completed(c, now) || (Number.isFinite(releaseAt) && now >= releaseAt));
  const league = (state.leagues || []).find(l=>l.id === c.leagueId && l.teams?.length);
  const lines = [];
+ if(c.competitionRulesVersion===2&&standaloneCompetition(c)&&c.format!=='eclectic'){
+  const ledger=standaloneLedger(c,state,now);
+  if(!ledger?.closed)return [];
+  return ledger.prizes.flatMap(p=>p.awards.map(a=>p.label+' · '+amount(a.amount/100)+' · '+a.name));
+ }
  if (!winnersReady && c.resultsEmbargo?.releaseMode==='manual') lines.push('Competition winners shown when the organiser releases full scores');
  else if (!winnersReady && Number.isFinite(releaseAt)) {
   const date = new Date(releaseAt);

@@ -39,10 +39,23 @@ export function playingHandicap(hi,tee,par,allowance=100){return playingHandicap
 export function holeStrokes(ch,si,count=18){const base=Math.trunc(ch/count),rem=Math.abs(ch%count);return ch>=0?base+(si<=rem?1:0):(base-(rem>0&&si>count-rem?1:0)||0)}
 function selectedIndexes(c,hs){return c.holesMode==='front9'?[0,1,2,3,4,5,6,7,8]:c.holesMode==='back9'?[9,10,11,12,13,14,15,16,17]:hs.map((_,i)=>i)}
 function modifiedPoints(net,par,table={}){const d=net-par;if(d<=-3)return +(table.albatross??8);if(d===-2)return +(table.eagle??5);if(d===-1)return +(table.birdie??2);if(d===0)return +(table.par??0);if(d===1)return +(table.bogey??-1);return +(table.double??-3)}
-function effectiveGross(card,c,hs){if(c.format!=='eclectic')return card.gross||[];return eclecticBestGross(card,hs.length,true)}
+export function stabilityRules(c){return c?.competitionRulesVersion===2}
+export function canonicalCompetitionState(c,state){
+ if(!stabilityRules(c))return state;
+ const byPlayer=new Map(),other=[];
+ for(const card of state.cards||[]){
+  if(card.compId!==c.id){other.push(card);continue}
+  if(card.mergedIntoCardId||card.deletedAt||card.status==='deleted')continue;
+  const previous=byPlayer.get(card.playerId);
+  const stamp=x=>Date.parse(x.updatedAt||x.submittedAt||x.createdAt)||0;
+  if(!previous||stamp(card)>stamp(previous)||(stamp(card)===stamp(previous)&&String(card.id)<String(previous.id)))byPlayer.set(card.playerId,card);
+ }
+ return {...state,cards:[...other,...byPlayer.values()]};
+}
+function effectiveGross(card,c,hs){if(c.format!=='eclectic')return card.gross||[];return eclecticBestGross(card,hs.length,true,stabilityRules(c))}
 export function scoreCard(card,c,state){
  const p=state.players.find(x=>x.id===card.playerId);const {course,tee,holes:hs,par}=competitionCourse(c,state,card);
- const allowance=c.format==='gross-stroke'?0:(c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance??100);const ch=card.courseHandicap??courseHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par);const ph=card.playingHandicap??swindleCardHandicap(c,state,card.playerId)??playingHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par,allowance);const selected=selectedIndexes(c,hs);const sourceGross=effectiveGross(card,c,hs);let gross=0,points=0,bogey=0,usedShots=0,cappedGross=0,modified=0,waltz=0;
+ const allowance=c.format==='gross-stroke'?0:(c.handicapAllowance??FORMAT_RULES[c.format]?.defaultAllowance??100);const ch=card.courseHandicap??courseHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par);const ph=stabilityRules(c)&&c.format==='gross-stroke'?0:card.playingHandicap??swindleCardHandicap(c,state,card.playerId)??playingHandicap(card.handicapIndexUsed??competitionHandicapIndex(c,state,card.playerId),tee,par,allowance);const selected=selectedIndexes(c,hs);const sourceGross=effectiveGross(card,c,hs);let gross=0,points=0,bogey=0,usedShots=0,cappedGross=0,modified=0,waltz=0;
  const detail=hs.map((h,i)=>{
   const active=selected.includes(i),noReturn=active&&isNoReturnScore(sourceGross?.[i]);
   const g=active?+(sourceGross?.[i]||0):0,shots=holeStrokes(ph,h.si,hs.length),rawNet=g?g-shots:0;
@@ -61,9 +74,9 @@ export function scoreCard(card,c,state){
   bogey+=b;modified+=mp;
   return{entered:active&&isEnteredHoleScore(sourceGross?.[i]),noReturn,gross:g,cappedGross:capped,shots,net,points:sp,bogey:b,modifiedPoints:mp,multiplier:mult,waltzPoints:wp,active};
  });
- const complete=selected.filter(i=>detail[i]?.entered).length;const noReturn=(c.format==='stroke'||c.format==='gross-stroke')&&selected.some(i=>isNoReturnScore(sourceGross?.[i]));let net=(c.format==='max-score'?cappedGross:gross)-usedShots;if(c.format==='eclectic'&&c.eclecticScoring==='gross')net=gross;let rankValue=points;if(c.format==='stroke'||c.format==='max-score'||c.format==='eclectic')rankValue=net;if(c.format==='gross-stroke')rankValue=gross;if(noReturn)rankValue=Number.POSITIVE_INFINITY;if(c.format==='par-bogey')rankValue=bogey;if(c.format==='modified-stableford')rankValue=modified;if(c.format==='waltz')rankValue=waltz;if(c.format==='flag'){const fr=card.flagResult||{};rankValue=fr.completed18?100000+(+fr.strokesLeft||0):((+fr.hole||0)*100)-(+fr.shot||99)}const playedPar=selected.reduce((sum,i)=>sum+(detail[i]?.gross>0?Number(hs[i].par)||0:0),0);return{playedPar,netToPar:net-playedPar,grossToPar:gross-playedPar,player:p,points,gross,cappedGross,net,bogey,modified,waltz,courseHandicap:ch,playingHandicap:ph,complete,holes:detail,rankValue,noReturn,flagResult:card.flagResult||null}
+ const complete=selected.filter(i=>detail[i]?.entered).length;const noReturn=(c.format==='stroke'||c.format==='gross-stroke')&&selected.some(i=>isNoReturnScore(sourceGross?.[i]));let net=(c.format==='max-score'?cappedGross:gross)-usedShots;if(c.format==='eclectic'&&c.eclecticScoring==='gross')net=gross;let rankValue=points;if(c.format==='stroke'||c.format==='max-score'||c.format==='eclectic')rankValue=net;if(c.format==='gross-stroke')rankValue=gross;if(noReturn)rankValue=Number.POSITIVE_INFINITY;if(c.format==='par-bogey')rankValue=bogey;if(c.format==='modified-stableford')rankValue=modified;if(c.format==='waltz')rankValue=waltz;if(c.format==='flag'){const fr=card.flagResult||{};rankValue=fr.completed18?100000+(+fr.strokesLeft||0):((+fr.hole||0)*100)-(+fr.shot||99)}const playedPar=selected.reduce((sum,i)=>sum+(detail[i]?.gross>0?Number(hs[i].par)||0:0),0);return{...(stabilityRules(c)?{eclecticScoring:c.eclecticScoring||'gross'}:{}),playedPar,netToPar:net-playedPar,grossToPar:gross-playedPar,player:p,points,gross,cappedGross,net,bogey,modified,waltz,courseHandicap:ch,playingHandicap:ph,complete,holes:detail,rankValue,noReturn,flagResult:card.flagResult||null}
 }
-export function formatResult(r,format){if(r?.noReturn)return'N/R';if(format==='stroke'||format==='max-score')return `${r.net} net`;if(format==='gross-stroke')return `${r.gross} gross`;if(format==='par-bogey')return r.bogey>0?`+${r.bogey}`:`${r.bogey}`;if(format==='modified-stableford')return `${r.modified} pts`;if(format==='waltz')return `${r.waltz} pts`;if(format==='eclectic')return `${r.net} ${r.net===r.gross?'gross':'net'}`;if(format==='flag'){const f=r.flagResult;if(!f)return 'Flag result needed';return f.completed18?`18 finished · ${+f.strokesLeft||0} left`:`Hole ${f.hole} · shot ${f.shot}`}return `${r.points} pts`}
+export function formatResult(r,format){if(r?.noReturn)return'N/R';if(format==='stroke'||format==='max-score')return `${r.net} net`;if(format==='gross-stroke')return `${r.gross} gross`;if(format==='par-bogey')return r.bogey>0?`+${r.bogey}`:`${r.bogey}`;if(format==='modified-stableford')return `${r.modified} pts`;if(format==='waltz')return `${r.waltz} pts`;if(format==='eclectic')return `${r.net} ${(r.eclecticScoring?r.eclecticScoring==='gross':r.net===r.gross)?'gross':'net'}`;if(format==='flag'){const f=r.flagResult;if(!f)return 'Flag result needed';return f.completed18?`18 finished · ${+f.strokesLeft||0} left`:`Hole ${f.hole} · shot ${f.shot}`}return `${r.points} pts`}
 // Medal leaderboards compare only the holes with a recorded score.
 export function leaderboardValue(r,format){
  if(r.noReturn)return Number.POSITIVE_INFINITY;
@@ -71,7 +84,17 @@ export function leaderboardValue(r,format){
  if(format==='gross-stroke')return r.grossToPar;
  return r.rankValue;
 }
-export function compareLeaderboardResults(a,b,format){
+export function compareLeaderboardResults(a,b,format,c=null){
+ if(stabilityRules(c)){
+  const category=r=>r.noReturn?2:!r.complete?3:0;
+  const d=category(a)-category(b);if(d)return d;
+  if(c.status==='completed'){
+   const total=c.holesMode==='front9'||c.holesMode==='back9'?9:(c.courseSnapshot?.tee?.holes?.length||18);
+   const d=Number(b.complete===total)-Number(a.complete===total);if(d)return d;
+  }
+  if(format==='eclectic'&&a.complete!==b.complete)return b.complete-a.complete;
+ }
+
  const lower=FORMAT_RULES[format]?.lowerWins;
  const av=leaderboardValue(a,format),bv=leaderboardValue(b,format);
  return av===bv?0:lower?av-bv:bv-av;
@@ -92,10 +115,10 @@ export function competitionHandicapAdjustment(c,id){const value=c?.handicapAdjus
 export function oomPointsForField(n){if(n<5)return[];const first=n<=8?10:n<=12?12:n<=16?14:16;return Array.from({length:n},(_,i)=>Math.max(0,first-(i*2)))}
 
 export function pairScore(pair,c,state){
- const format=c.format==='4bbb'?'4bbb-stableford':c.format==='aggregate-pairs'?'aggregate-stableford':c.format;const ids=(pair?.ids||pair||[]).slice(0,2); const cards=ids.map(id=>state.cards.find(x=>x.compId===c.id&&x.playerId===id)).filter(Boolean); const rs=cards.map(card=>scoreCard(card,c,state));
+ state=canonicalCompetitionState(c,state);const format=c.format==='4bbb'?'4bbb-stableford':c.format==='aggregate-pairs'?'aggregate-stableford':c.format;const ids=(pair?.ids||pair||[]).slice(0,2); const cards=ids.map(id=>state.cards.find(x=>x.compId===c.id&&x.playerId===id)).filter(Boolean); const rs=cards.map(card=>scoreCard(card,c,state));
  if(!rs.length)return {ids,complete:0,rankValue:c.format.includes('stroke')?99999:-99999,points:0,net:0,holes:[]};
  const n=Math.max(...rs.map(r=>r.holes.length)); let points=0,net=0,noReturn=false; const holes=[];
- for(let i=0;i<n;i++){const raw=rs.map(r=>r.holes[i]);if(format==='aggregate-stroke'&&raw.some(h=>h?.noReturn))noReturn=true;if(format==='4bbb-stroke'&&raw.some(h=>h?.noReturn)&&!raw.some(h=>h?.gross>0))noReturn=true;if(format==='aggregate-stroke'&&(raw.length<ids.length||!raw.every(h=>h?.entered))){holes.push(null);continue}if(format==='multiplier-stableford'){if(raw.length<2||!raw.every(h=>h?.entered)){holes.push(null);continue}const v=raw.reduce((product,h)=>product*h.points,1);points+=v;holes.push({value:v});continue}const hs=raw.filter(h=>h?.gross>0); if(!hs.length){const stablefordPair=['4bbb-stableford','aggregate-stableford','blind-pairs'].includes(format);const entered=rs.some(r=>r.holes[i]?.entered);holes.push(stablefordPair&&entered?{value:0}:null);continue}
+ for(let i=0;i<n;i++){const raw=rs.map(r=>r.holes[i]);if(format==='aggregate-stroke'&&raw.some(h=>h?.noReturn))noReturn=true;if(format==='4bbb-stroke'&&raw.some(h=>h?.noReturn)&&!raw.some(h=>h?.gross>0))noReturn=true;if((format==='aggregate-stroke'||(stabilityRules(c)&&format==='aggregate-stableford'))&&(raw.length<ids.length||!raw.every(h=>h?.entered))){holes.push(null);continue}if(format==='multiplier-stableford'){if(raw.length<2||!raw.every(h=>h?.entered)){holes.push(null);continue}const v=raw.reduce((product,h)=>product*h.points,1);points+=v;holes.push({value:v});continue}const hs=raw.filter(h=>h?.gross>0); if(!hs.length){const stablefordPair=['4bbb-stableford','aggregate-stableford','blind-pairs'].includes(format);const entered=rs.some(r=>r.holes[i]?.entered);holes.push(stablefordPair&&entered?{value:0}:null);continue}
    if(format==='4bbb-stableford'||format==='4bbb-match'||format==='fourball-match'){const v=Math.max(...hs.map(h=>h.points));points+=v;holes.push({value:v});}
    else if(format==='4bbb-stroke'){const v=Math.min(...hs.map(h=>h.net));net+=v;holes.push({value:v});}
    else if(format==='aggregate-stableford'||format==='blind-pairs'){const v=hs.reduce((a,h)=>a+h.points,0);points+=v;holes.push({value:v});}
@@ -107,6 +130,7 @@ export function fourballMatchHandicaps(pairA,pairB,c,state){
  const all=[...(pairA?.ids||[]),...(pairB?.ids||[])].filter(Boolean);const {course,tee,holes:hs}=competitionCourse(c,state);const par=hs.reduce((a,h)=>a+h.par,0)||72;const allowance=c.handicapAllowance??90;const ch=Object.fromEntries(all.map(id=>[id,courseHandicap(competitionHandicapIndex(c,state,id),tee,par)+competitionHandicapAdjustment(c,id)]));if(!all.length)return{};const low=Math.min(...Object.values(ch));return Object.fromEntries(all.map(id=>[id,whsRound((ch[id]-low)*(allowance/100))]));
 }
 export function fourballMatchResult(pairA,pairB,c,state,{stopWhenDecided=true}={}){
+ state=canonicalCompetitionState(c,state);if(c.projectedHiddenHoles?.length)stopWhenDecided=false;
  const {holes:courseHoles}=competitionCourse(c,state);
  const indexes=selectedIndexes(c,courseHoles).filter(i=>courseHoles[i]);
  const relativeHandicaps=fourballMatchHandicaps(pairA,pairB,c,state);
@@ -114,6 +138,7 @@ export function fourballMatchResult(pairA,pairB,c,state,{stopWhenDecided=true}={
  const holes=[];
  let up=0;
  for(const i of indexes){
+  if(c.projectedHiddenHoles?.includes(i+1))continue;
   const bestNet=pair=>{
    const scores=pair.ids.map(id=>cards.get(id)?.[i]);
    if(!scores.every(isEnteredHoleScore))return null;
@@ -127,7 +152,7 @@ export function fourballMatchResult(pairA,pairB,c,state,{stopWhenDecided=true}={
   if(stopWhenDecided&&!c.matchplayLeg&&Math.abs(up)>indexes.length-holes.length)break;
  }
  const played=holes.length,left=indexes.length-played;
- const decided=played>0&&(left===0||(!c.matchplayLeg&&Math.abs(up)>left));
+ const decided=!c.projectedHiddenHoles?.length&&played>0&&(left===0||(!c.matchplayLeg&&Math.abs(up)>left));
  const text=up===0?(decided?'Match halved':'All Square'):decided&&left>0?`${Math.abs(up)} & ${left}`:`${Math.abs(up)} UP`;
  return {up,played,left,holes,relativeHandicaps,text,decided};
 }

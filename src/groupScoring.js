@@ -1,5 +1,5 @@
 import{isEnteredHoleScore,isNoReturnScore}from'./scoreInput.js';
-import{competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
+import{canonicalCompetitionState,competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
 import{competitionCourse}from'./competitionCourse.js';
 import{rawTeamPlayingHandicap,teamPlayingHandicap}from'./advancedScoring.js';
 import{pairDisplayName,pairForPlayers}from'./pairing.js';
@@ -55,15 +55,19 @@ export function scrambleCountback(a,b){
  }return 0;
 }
 export function groupScore(group,c,state){
+ state=canonicalCompetitionState(c,state);
  const ids=[...(group?.playerIds||group?.ids||[])].filter(Boolean);const rule=GROUP_FORMAT_RULES[c.format];if(!rule)return null;const{holes,tee,par}=courseData(c,state);const selected=selectedIndexes(c,holes);
- if(rule.mode==='team-gross'){const gross=group?.teamGross||[];const rawHcap=Number.isFinite(+group?.teamPlayingHandicap)?+group.teamPlayingHandicap:scrambleTeamHandicap(ids,c,state,ghostForTeam(c,group,ids));const decimal=SCRAMBLE_RANKING_FORMATS.has(c.format)&&c.scrambleRanking==='decimal';const teamHcap=decimal?Math.round(rawHcap*10)/10:Math.round(rawHcap);let grossTotal=0,played=0,noReturn=false;const detail=holes.map((h,i)=>{if(!selected.includes(i))return null;const g=+(gross[i]||0);if(GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&isNoReturnScore(gross[i])){played++;noReturn=true}if(!g)return{hole:i+1,gross:0,net:null};grossTotal+=g;played++;return{hole:i+1,gross:g,net:g}});return{playerIds:ids,holes:detail,gross:grossTotal,teamHandicap:teamHcap,net:decimal?Math.round((grossTotal-teamHcap)*10)/10:grossTotal-teamHcap,points:0,complete:played,noReturn,rankValue:decimal?Math.round((grossTotal-teamHcap)*10)/10:grossTotal-teamHcap,lowerWins:true}}
- let total=0,played=0;const detail=holes.map((h,i)=>{if(!selected.includes(i))return null;const rows=ids.map(id=>playerHole(state,c,id,h,i,tee,par));if(!rows.some(r=>r.entered))return{hole:i+1,points:0,counted:[],players:rows};let counted=[];
+ if(rule.mode==='team-gross'){const gross=group?.teamGross||[];const rawHcap=Number.isFinite(+group?.teamPlayingHandicap)&&!(c.competitionRulesVersion===2&&group?.teamPlayingHandicap==null)?+group.teamPlayingHandicap:scrambleTeamHandicap(ids,c,state,ghostForTeam(c,group,ids));const decimal=SCRAMBLE_RANKING_FORMATS.has(c.format)&&c.scrambleRanking==='decimal';const teamHcap=decimal?Math.round(rawHcap*10)/10:Math.round(rawHcap);let grossTotal=0,played=0,noReturn=false;const detail=holes.map((h,i)=>{if(!selected.includes(i))return null;const g=+(gross[i]||0);if(GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&isNoReturnScore(gross[i])){played++;noReturn=true}if(!g)return{hole:i+1,gross:0,net:null};grossTotal+=g;played++;return{hole:i+1,gross:g,net:g}});const ranked=[...selected].filter(i=>holes[i]).sort((a,b)=>holes[a].si-holes[b].si||a-b);
+ const allocated=c.competitionRulesVersion===2&&played<ranked.length?ranked.reduce((sum,i,rank)=>sum+(detail[i]?.gross>0?scrambleHoleAllowance(teamHcap,rank+1,ranked.length):0),0):teamHcap;
+ const net=Math.round((grossTotal-allocated)*10)/10;
+ return{playerIds:ids,holes:detail,gross:grossTotal,teamHandicap:teamHcap,net,points:0,complete:played,noReturn,rankValue:net,lowerWins:true}}
+ let total=0,played=0,observed=0;const detail=holes.map((h,i)=>{if(!selected.includes(i))return null;const rows=ids.map(id=>playerHole(state,c,id,h,i,tee,par));if(!rows.some(r=>r.entered))return{hole:i+1,points:0,counted:[],players:rows};let counted=[];
  if(rule.mode==='yellow-ball'){const yellowIndex=selected.indexOf(i)%Math.max(1,ids.length),yellow=rows[yellowIndex],others=rows.filter((_,x)=>x!==yellowIndex&&_.gross>0).sort((a,b)=>b.points-a.points);counted=[yellow,...others.slice(0,1)].filter(r=>r?.gross>0)}
  else{const count=rule.countByHole?rule.countByHole(selected.indexOf(i)):(['best1','best2','best3'].includes(c.format)?rule.count:(c.groupScoresCount??rule.count??2));counted=rows.filter(r=>r.gross>0).sort((a,b)=>b.points-a.points).slice(0,count)}
- const pts=counted.reduce((n,r)=>n+r.points,0);total+=pts;played++;return{hole:i+1,points:pts,counted:counted.map(r=>r.id),yellowBallId:rule.mode==='yellow-ball'?ids[selected.indexOf(i)%Math.max(1,ids.length)]:null,players:rows}});
- return{playerIds:ids,holes:detail,points:total,complete:played,rankValue:total,lowerWins:false}
+ const pts=counted.reduce((n,r)=>n+r.points,0);total+=pts;observed++;if(c.competitionRulesVersion!==2||rows.every(r=>r.entered))played++;return{hole:i+1,points:pts,counted:counted.map(r=>r.id),yellowBallId:rule.mode==='yellow-ball'?ids[selected.indexOf(i)%Math.max(1,ids.length)]:null,players:rows}});
+ return{playerIds:ids,holes:detail,points:total,complete:played,...(c.competitionRulesVersion===2?{observed}:{}),rankValue:total,lowerWins:false}
 }
-export function groupLeaderboard(c,state){return(c.roundGroups||[]).map(g=>{const pair=pairForPlayers(c,g.playerIds||[]);return{...groupScore(g,c,state),groupId:g.id,name:pair?pairDisplayName(pair,state):(g.name||((g.playerIds||[]).map(id=>(state.players||[]).find(p=>p.id===id)?.name).filter(Boolean).join(' + ')||'Group'))}}).filter(r=>r.complete>0&&!r.noReturn).sort((a,b)=>GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&a.complete!==b.complete?b.complete-a.complete:a.lowerWins?(a.rankValue-b.rankValue||(SCRAMBLE_RANKING_FORMATS.has(c.format)&&['decimal','countback'].includes(c.scrambleRanking)?scrambleCountback(a,b):0)):b.rankValue-a.rankValue)}
+export function groupLeaderboard(c,state,{display=false}={}){return(c.roundGroups||[]).map(g=>{const pair=pairForPlayers(c,g.playerIds||[]);return{...groupScore(g,c,state),groupId:g.id,name:pair?pairDisplayName(pair,state):(g.name||((g.playerIds||[]).map(id=>(state.players||[]).find(p=>p.id===id)?.name).filter(Boolean).join(' + ')||'Group'))}}).filter(r=>display&&c.competitionRulesVersion===2?(r.complete>0||r.observed>0):r.complete>0&&!r.noReturn).sort((a,b)=>GROUP_FORMAT_RULES[c.format]?.mode==='team-gross'&&a.complete!==b.complete?b.complete-a.complete:a.lowerWins?(a.rankValue-b.rankValue||(SCRAMBLE_RANKING_FORMATS.has(c.format)&&['decimal','countback'].includes(c.scrambleRanking)?scrambleCountback(a,b):0)):b.rankValue-a.rankValue)}
 
 // Read-only scramble presentation. The authoritative groupScore/groupLeaderboard
 // functions remain unchanged for scorecards, countback, payouts and persistence.
@@ -73,7 +77,8 @@ export function scrambleHoleAllowance(handicap,si,holeCount){
  return (handicap<0?-units:units)/10;
 }
 export function groupDisplayLeaderboard(c,state,{final=false}={}){
- const rows=groupLeaderboard(c,state);
+ const rows=groupLeaderboard(c,state,{display:true});
+ if(c.competitionRulesVersion===2){rows.sort((a,b)=>Number(a.noReturn)-Number(b.noReturn));return rows;}
  if(!SCRAMBLE_RANKING_FORMATS.has(c.format)||final||!rows.length)return rows;
  const {holes}=courseData(c,state);
  const indexes=selectedIndexes(c,holes).filter(i=>holes[i]);
@@ -91,6 +96,7 @@ export function groupDisplayLeaderboard(c,state,{final=false}={}){
  }).sort((a,b)=>a.liveNetToPar-b.liveNetToPar||b.complete-a.complete||teamOrder.get(a.groupId)-teamOrder.get(b.groupId));
 }
 export function groupDisplayResult(row){
+ if(row.noReturn)return 'N/R';
  if(row.liveNetToPar===undefined)return row.lowerWins?`${row.rankValue} net`:`${row.points} pts`;
  const n=row.liveNetToPar;
  return n===0?'E':`${n>0?'+':''}${n}`;

@@ -1947,3 +1947,10 @@ body.ggcChatKeyboardOpen .ggcChatScreen>.ggcChatAccordion.expanded{
 .moneyStatementRow>div{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
 .moneyStatementRow>div:last-child{text-align:right;flex-shrink:0;max-width:45%;font-variant-numeric:tabular-nums}
 .moneyStatementRow small{font-size:.68rem;color:#b6c5ba}.moneyStatementRow span{font-size:.78rem}
+
+/* Competition accessibility: retain existing scorecard geometry. */
+.groupScoreV2 .formatRulesDetails,.groupScoreV2 .formatRulesDetails .formatRulesShared{background:#15251b;color:#eaf3e9}
+.groupScoreV2 .formatRulesDetails summary,.groupScoreV2 .formatRulesDetails b,.groupScoreV2 .formatRulesDetails strong{color:#a4ef80}
+.groupScoreV2 .formatRulesDetails dd,.groupScoreV2 .formatRulesDetails dt,.groupScoreV2 .formatRulesDetails small{color:#e1eee4}
+.leaderrow span,.leaderrow em,.roundTotalLabel b,.roundTotalLabel small{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.eclecticBestHint{display:block;color:#b5e8a2;font-size:.68rem}.scoreSyncStatus{font-size:.78rem;color:#cbe5c8;margin:6px 0;padding:6px 8px;border-radius:8px;background:#172a1c;overflow-wrap:anywhere}

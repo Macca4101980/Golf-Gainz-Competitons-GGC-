@@ -1,7 +1,7 @@
 import {competitionEntryPence,competitionPrizeEntryPence,runningCostPence,moneyPence as pence,competitionPlayerCharges,competitionFeeFunds,refundTransactions,refundedPence} from './competitionFees.js';
 import {paidEclectic} from './eclecticMoney.js';
 import {splitPennies} from './eclecticMoneySettings.js';
-import {FORMAT_RULES,scoreCard,pairScore,compareLeaderboardResults,fourballMatchResult,normaliseBlindPairIds} from './scoring.js';
+import {canonicalCompetitionState,FORMAT_RULES,scoreCard,pairScore,compareLeaderboardResults,fourballMatchResult,normaliseBlindPairIds} from './scoring.js';
 import {groupLeaderboard,isGroupFormat,GROUP_FORMAT_RULES} from './groupScoring.js';
 import {matchPlayResult,sharedBallMatchResult,nassauResult,skinsResult,splitSixesResult,quotaResult} from './advancedScoring.js';
 import {competitionPairs} from './pairing.js';
@@ -55,6 +55,7 @@ function sideScore(r,c,start){
 
 export function standaloneLedger(c,state,now=Date.now()){
  if(!paidStandaloneCompetition(c)||paidEclectic(c))return null;
+ state=canonicalCompetitionState(c,state);
  const entrants=ids(c.entries),entryPence=competitionEntryPence(c),costPence=runningCostPence(c),prizeEntryPence=competitionPrizeEntryPence(c),twoPence=c.twoClub?pence(c.twoFee):0;
  const rows=ids([...entrants,...Object.keys(c.competitionReceipts||{})]).map(playerId=>{
   const receipt=c.competitionReceipts?.[playerId];const charges=competitionPlayerCharges(c,playerId),fees=charges.total;
@@ -77,7 +78,30 @@ export function standaloneLedger(c,state,now=Date.now()){
  const pots=splitPennies(fund,weights);
  const split=c.overallSplit||{first:100,second:0,third:0};
  const places=splitPennies(pots[0],[split.first,split.second,split.third].map(n=>Math.max(0,+n||0)));
- places.forEach((pot,i)=>award(['Overall · 1st','Overall · 2nd','Overall · 3rd'][i],pot,closed?ids(ranked[i]?.ids).sort():[]));
+ if(c.competitionRulesVersion===2&&closed){
+  // Combine place pots occupied by equal scores, then split equally between sides, then players.
+  const compare=(a,b)=>{
+   if(!Number.isFinite(a.rankValue)||!Number.isFinite(b.rankValue))return 1;
+   const d=a.rankValue-b.rankValue;if(d||c.resultTiePolicy!=='countback')return d;
+   if(!a.holes||!b.holes)return 0;
+   const key=FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='gross'?'gross':'net','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints'}[c.format]||'points');
+   const lower=FORMAT_RULES[c.format]?.lowerWins;
+   for(const n of [9,6,3,1]){if(n>=indexes.length)continue;const sum=r=>indexes.slice(-n).reduce((v,i)=>v+Number(r.holes[i]?.[key]??0),0);const delta=sum(a)-sum(b);if(delta)return lower?delta:-delta;}
+   return 0;
+  };
+  // Match winners have no numeric rank; never treat them as equal.
+  if(c.resultTiePolicy==='countback'&&ranked.every(r=>Number.isFinite(r.rankValue)))ranked.sort((a,b)=>a.rankValue===b.rankValue?compare(a,b):0);
+  let i=0;while(i<places.length){
+   if(!ranked[i]){award(['Overall · 1st','Overall · 2nd','Overall · 3rd'][i],places[i],[]);i++;continue}
+   let j=i+1;while(j<ranked.length&&compare(ranked[i],ranked[j])===0)j++;
+   const tied=ranked.slice(i,j).map(r=>ids(r.ids).sort()).sort((a,b)=>a.join(':').localeCompare(b.join(':')));
+   const pot=places.slice(i,j).reduce((a,b)=>a+b,0);
+   const shares=splitPennies(pot,tied.map(()=>1));
+   const distribution=tied.flatMap((team,k)=>splitPennies(shares[k],team.map(()=>1)));
+   award(j-i>1?'Overall · Tied '+(i+1):['Overall · 1st','Overall · 2nd','Overall · 3rd'][i],pot,tied.flat(),distribution);
+   i=j;
+  }
+ }else places.forEach((pot,i)=>award(['Overall · 1st','Overall · 2nd','Overall · 3rd'][i],pot,closed?ids(ranked[i]?.ids).sort():[]));
  for(const [i,label,start] of [[1,'Front 9',0],[2,'Back 9',9]]){
   let winners=[];
   if(closed&&indexes.length===18&&pots[i]){

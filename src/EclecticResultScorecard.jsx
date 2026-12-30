@@ -4,8 +4,8 @@ import {visibleEclecticHoles,eclecticScorecardNines} from './eclecticScorecardLa
 export function EclecticScorecardTable({holes,nett=false}){
  return <div className="eclecticScorecardTables">{eclecticScorecardNines(holes).map(({label,holes:nine})=>
   <table key={label} aria-label={label}><thead><tr><th scope="col">Hole</th>{nine.map(h=><th scope="col" key={h.n}>{h.n}</th>)}</tr></thead><tbody>
-   <tr><th scope="row">Gross</th>{nine.map(h=><td key={h.n}>{h.noReturn?'N/R':h.gross||'—'}</td>)}</tr>
-   {nett&&<tr><th scope="row">Nett</th>{nine.map(h=><td key={h.n}>{h.noReturn?'N/R':h.gross?h.net:'—'}</td>)}</tr>}
+   <tr><th scope="row">Gross</th>{nine.map(h=><td key={h.n}>{h.noReturn?'PU':h.gross||'—'}</td>)}</tr>
+   {nett&&<tr><th scope="row">Nett</th>{nine.map(h=><td key={h.n}>{h.noReturn?'PU':h.gross?h.net:'—'}</td>)}</tr>}
   </tbody></table>)}</div>;
 }
 

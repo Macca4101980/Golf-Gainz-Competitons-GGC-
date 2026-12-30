@@ -1,9 +1,9 @@
 import{competitionCourse}from'./competitionCourse.js';
-import{competitionHandicapIndex,courseHandicap,holeStrokes,scoreCard,whsRound}from'./scoring.js';
+import{canonicalCompetitionState,competitionHandicapIndex,courseHandicap,holeStrokes,scoreCard,whsRound}from'./scoring.js';
 import{isEnteredHoleScore,isNoReturnScore}from'./scoreInput.js';
 
 const selectedIndexes=(c,holes)=>c.holesMode==='front9'?holes.map((_,i)=>i).filter(i=>i<9):c.holesMode==='back9'?holes.map((_,i)=>i).filter(i=>i>=9):holes.map((_,i)=>i);
-const cardsFor=(c,state)=>(state.cards||[]).filter(card=>card.compId===c.id&&state.players.some(p=>p.id===card.playerId));
+const cardsFor=(c,state)=>(canonicalCompetitionState(c,state).cards||[]).filter(card=>card.compId===c.id&&state.players.some(p=>p.id===card.playerId));
 const resultLabel=(up,played,total)=>{const left=total-played,decided=played>0&&(left===0||Math.abs(up)>left);if(up===0)return decided?'Match halved':'All Square';return decided&&left>0?`${Math.abs(up)} & ${left}`:`${Math.abs(up)} UP`};
 
 export function rawTeamPlayingHandicap(ids,c,state){
@@ -24,9 +24,9 @@ export function matchPlayResult(c,state,{stopWhenDecided=true}={}){
  if(cards.some(card=>!card))return null;const{holes}=competitionCourse(c,state);const indexes=selectedIndexes(c,holes);
  const rows=cards.map(card=>scoreCard(card,{...c,format:'stroke',handicapAllowance:100},state));
  const playing=rows.map(r=>r.courseHandicap),low=Math.min(...playing),relativeHandicaps=playing.map(h=>Math.max(0,whsRound((h-low)*((c.handicapAllowance??100)/100))));
- let diff=0;const detail=[];
- for(const i of indexes){const values=cards.map(card=>card.gross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si,holes.length));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(stopWhenDecided&&Math.abs(diff)>indexes.length-detail.length)break}
- const played=detail.length,remaining=indexes.length-played,complete=played>0&&(remaining===0||(!c.matchplayLeg&&Math.abs(diff)>remaining));
+ let diff=0;const detail=[];if(c.projectedHiddenHoles?.length)stopWhenDecided=false;
+ for(const i of indexes){if(c.projectedHiddenHoles?.includes(i+1))continue;const values=cards.map(card=>card.gross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si,holes.length));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(stopWhenDecided&&Math.abs(diff)>indexes.length-detail.length)break}
+ const played=detail.length,remaining=indexes.length-played,complete=!c.projectedHiddenHoles?.length&&played>0&&(remaining===0||(!c.matchplayLeg&&Math.abs(diff)>remaining));
  return{rows,relativeHandicaps,diff,played,remaining,complete,winner:diff>0?0:diff<0?1:null,label:resultLabel(diff,played,indexes.length),holes:detail};
 }
 
@@ -56,7 +56,7 @@ export function splitSixesResult(c,state){
 }
 
 export function sharedBallMatchResult(c,state,{stopWhenDecided=true}={}){
- const teams=(c.roundGroups||[]).filter(g=>(g.playerIds||[]).length===2).slice(0,2);if(teams.length!==2)return null;const{holes}=competitionCourse(c,state),indexes=selectedIndexes(c,holes),handicaps=teams.map(team=>Number.isFinite(team.teamHandicapUnrounded)?team.teamHandicapUnrounded:Number.isFinite(+team.teamPlayingHandicap)?+team.teamPlayingHandicap:rawTeamPlayingHandicap(team.playerIds,c,state)),low=Math.min(...handicaps),relativeHandicaps=handicaps.map(h=>Math.max(0,whsRound(h-low)));let diff=0;const detail=[];
- for(const i of indexes){const values=teams.map(team=>team.teamGross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si,holes.length));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(stopWhenDecided&&Math.abs(diff)>indexes.length-detail.length)break}
- const played=detail.length,remaining=indexes.length-played;return{teams,relativeHandicaps,diff,played,remaining,complete:played>0&&(remaining===0||Math.abs(diff)>remaining),winner:diff>0?0:diff<0?1:null,label:resultLabel(diff,played,indexes.length),holes:detail};
+ const teams=(c.roundGroups||[]).filter(g=>(g.playerIds||[]).length===2).slice(0,2);if(teams.length!==2)return null;const{holes}=competitionCourse(c,state),indexes=selectedIndexes(c,holes),handicaps=teams.map(team=>Number.isFinite(team.teamHandicapUnrounded)?team.teamHandicapUnrounded:Number.isFinite(+team.teamPlayingHandicap)?+team.teamPlayingHandicap:rawTeamPlayingHandicap(team.playerIds,c,state)),low=Math.min(...handicaps),relativeHandicaps=handicaps.map(h=>Math.max(0,whsRound(h-low)));let diff=0;const detail=[];if(c.projectedHiddenHoles?.length)stopWhenDecided=false;
+ for(const i of indexes){if(c.projectedHiddenHoles?.includes(i+1))continue;const values=teams.map(team=>team.teamGross?.[i]);if(!values.every(isEnteredHoleScore))break;const nets=values.map((value,j)=>isNoReturnScore(value)?Infinity:Number(value)-holeStrokes(relativeHandicaps[j],holes[i].si,holes.length));if(nets[0]<nets[1])diff++;if(nets[1]<nets[0])diff--;detail.push({hole:i+1,nets,diff});if(stopWhenDecided&&Math.abs(diff)>indexes.length-detail.length)break}
+ const played=detail.length,remaining=indexes.length-played;return{teams,relativeHandicaps,diff,played,remaining,complete:!c.projectedHiddenHoles?.length&&played>0&&(remaining===0||Math.abs(diff)>remaining),winner:diff>0?0:diff<0?1:null,label:resultLabel(diff,played,indexes.length),holes:detail};
 }

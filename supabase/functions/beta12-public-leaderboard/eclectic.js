@@ -27,13 +27,13 @@ export function eclecticSourceRounds(card, includeCurrent = true) {
   return rounds;
 }
 
-export function eclecticBestGross(card, holeCount, includeCurrent = true) {
+export function eclecticBestGross(card, holeCount, includeCurrent = true, missingPickup = false) {
   const rounds = eclecticSourceRounds(card, includeCurrent);
   return Array.from({ length: holeCount }, (_, index) => {
     const entered = rounds.map(round => round?.gross?.[index]).filter(isEnteredHoleScore);
     const scores = entered.map(Number).filter(score => score > 0);
     if (scores.length) return Math.min(...scores);
-    return entered.length ? 0 : '';
+    return !missingPickup && entered.length ? 0 : '';
   });
 }
 

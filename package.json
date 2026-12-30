@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && cp sw.js dist/sw.js && mkdir -p dist/icons && cp icons/icon-192.png icons/icon-512.png dist/icons/",
+    "build": "vite build && cp sw.js dist/sw.js && mkdir -p dist/icons && cp icons/icon-192.png icons/icon-512.png dist/icons/ && cp icons/apple-touch-icon.png icons/icon-maskable-512.png dist/icons/ && cp manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png dist/",
     "test": "node --test test/*.test.js",
     "preview": "vite preview",
     "package:public-leaderboard": "node scripts/package-public-leaderboard.mjs"

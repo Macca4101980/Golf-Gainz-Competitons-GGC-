@@ -40,3 +40,20 @@
 .ggcSettingsBody .courseEditor .courseAddImage input[type=file]{color:#092009!important;background:#f1f7f1!important}
 
 .teeDetailsGrid .courseOcrReview,.teeDetailsGrid>small{grid-column:1/-1}.teeDetailsGrid .courseOcrReview input{width:auto;flex:0 0 auto}
+
+/* The Settings theme overrides generic labels. Keep every review surface readable
+   using explicit foreground/background pairs, including Safari's summary marker. */
+.ggcSettingsBody .courseEditor .courseEntryHeader{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start;background:#0b1710!important}
+.ggcSettingsBody .courseEditor .courseEntryHeader h3{color:#f1f7f1!important;margin:0}
+.ggcSettingsBody .courseEditor .courseEntryHeader [role=status]{color:#c5e8bf!important;margin:0;font-weight:700}
+.ggcSettingsBody .courseEditor .courseEntryHeader progress{display:block;width:100%;max-width:100%;margin:5px 0}
+.ggcSettingsBody .courseEditor [role=status]{color:#b7f4a3!important}
+.ggcSettingsBody .courseEditor :is(small,.muted){color:#c5d4c9!important}
+.ggcSettingsBody .courseEditor .courseOcrReview{background:#263720!important;border:1px solid #749266;color:#f1f7f1!important;line-height:1.45}
+.ggcSettingsBody .courseEditor .courseOcrReview input{accent-color:#70e64b;color-scheme:dark}
+.ggcSettingsBody .courseEditor details:not(.courseTeePanel):not(.aiReviewColumn){background:#30271a!important;border-color:#c49a51!important;color:#ffe3a3!important}
+.ggcSettingsBody .courseEditor details:not(.courseTeePanel):not(.aiReviewColumn)>summary,
+.ggcSettingsBody .courseEditor details:not(.courseTeePanel):not(.aiReviewColumn)>ul,
+.ggcSettingsBody .courseEditor details:not(.courseTeePanel):not(.aiReviewColumn)>ul>li{color:#ffe3a3!important}
+.ggcSettingsBody .courseEditor .courseLookupSources :is(p,b){color:#f1f7f1!important}
+.ggcSettingsBody .courseEditor .teeDetailsGrid input:disabled{opacity:1;color:#c5e8bf!important}

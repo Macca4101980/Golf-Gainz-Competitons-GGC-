@@ -1,5 +1,13 @@
 export const courseHoleCount=course=>Number(course?.holeCount)===9||(!course?.holeCount&&course?.tees?.length&&course.tees.every(t=>t.holes?.length===9))?9:18;
+// An unrated tee is an explicit user choice, never an inferred official rating.
+export function withPracticeRating(tee,count=18){
+ if(!tee?.unrated)return tee;
+ const holes=(tee.holes||[]).slice(0,count);
+ const valid=holes.length===count&&holes.every(h=>Number.isInteger(Number(h.par))&&Number(h.par)>=3&&Number(h.par)<=6);
+ return {...tee,rating:valid?holes.reduce((sum,h)=>sum+Number(h.par),0):'',slope:113};
+}
 export function teeEntryErrors(tee,count=18) {
+ tee=withPracticeRating(tee,count);
  const errors=[];
  if(!String(tee?.name||'').trim())errors.push('Tee name');
  if(!(Number(tee?.rating)>0))errors.push('Course Rating');

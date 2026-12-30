@@ -18,3 +18,20 @@ export function apiCourseDraft(club,course,tee,id){
  const draft=courseFromScan({name,holeCount:count,distanceUnit:'yards',tees:[{name:[tee.name||'Tee',tee.gender].filter(Boolean).join(' · '),rating:number(tee.course_rating??tee.rating),slope:number(tee.slope_rating??tee.slope),holes:raw.map((h,i)=>({n:number(h.hole_number??h.number??i+1),par:number(h.par),si:number(h.stroke_index??h.strokeIndex??h.si),yards:number(h.yardage??h.yards)}))}]},id);
  return {...draft,source:'UK Golf API',sourceCourseId:String(course?.id||'')};
 }
+
+// Extract exactly one complete JSON object even when a provider wraps it in prose or a fence.
+export function parseCourseWebJson(content){
+ if(typeof content!=='string'||content.length>60000)throw Error('Invalid course response.');
+ try{const data=JSON.parse(content);if(data&&typeof data==='object'&&!Array.isArray(data))return data;}catch{}
+ let start=-1,depth=0,quoted=false,escaped=false;const candidates=[];
+ for(let i=0;i<content.length;i++){
+  const c=content[i];
+  if(start<0){if(c==='{'){start=i;depth=1;}continue;}
+  if(quoted){if(escaped){escaped=false;continue;}if(c==='\\'){escaped=true;continue;}if(c==='"')quoted=false;continue;}
+  if(c==='"'){quoted=true;continue;}
+  if(c==='{')depth++;
+  if(c==='}'&&--depth===0){try{const result=JSON.parse(content.slice(start,i+1));if(result&&typeof result==='object'&&!Array.isArray(result))candidates.push(result);}catch{}start=-1;quoted=false;escaped=false;}
+ }
+ if(candidates.length!==1)throw Error('No unique complete course JSON object.');
+ return candidates[0];
+}

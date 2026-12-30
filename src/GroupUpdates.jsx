@@ -1,3 +1,4 @@
+import{startVisiblePoll}from'./activityScheduler.js';
 import React,{useCallback,useEffect,useMemo,useRef,useState}from'react';
 import{BarChart3,Check,ChevronRight,Megaphone,Pencil,Plus,Trash2,X}from'lucide-react';
 
@@ -21,13 +22,14 @@ async function syncPollNotifications(client,items,adminIds){
  }
 }
 
-export function useGroupUpdates(client,enabled=true,adminGroupIds=[],accountId=null){
+export function useGroupUpdates(client,enabled=true,adminGroupIds=[],accountId=null,interval=120000){
  const[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const dismissed=useRef({accountId,ids:new Set()});
  if(dismissed.current.accountId!==accountId)dismissed.current={accountId,ids:new Set()};
  const adminKey=[...adminGroupIds].sort().join('|');
  const refresh=useCallback(async()=>{if(!client||!enabled)return;setLoading(true);const [{data,error},hidden,pollExtra]=await Promise.all([client.rpc('ggc_group_updates_feed'),client.rpc('ggc_my_dismissed_group_updates'),client.rpc('ggc_my_group_poll_enhancements')]);if(error){setError(error.message||'Updates unavailable');setLoading(false);return}if(dismissed.current.accountId!==accountId)return;if(hidden.error||pollExtra.error){setError(hidden.error?.message||pollExtra.error?.message||'Updates unavailable');setLoading(false);return}for(const id of hidden.data||[])dismissed.current.ids.add(id);setItems((data||[]).filter(item=>!dismissed.current.ids.has(item.id)).map(item=>{const extra=pollExtra.data?.[item.id];return extra?{...item,allow_multiple:extra.allow_multiple,allow_add_options:extra.allow_add_options,my_option_ids:extra.my_options,vote_counts:extra.vote_counts,voters:extra.voters}:item}));setError('');setLoading(false);try{await syncPollNotifications(client,data,new Set(adminKey.split('|').filter(Boolean)))}catch{}},[client,enabled,adminKey,accountId]);
- useEffect(()=>{if(!enabled){setItems([]);return}setItems([]);void refresh();const timer=setInterval(refresh,30000);const wake=()=>document.visibilityState==='visible'&&refresh();document.addEventListener('visibilitychange',wake);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',wake)}},[enabled,refresh]);
+ useEffect(()=>{setItems([])},[enabled,accountId]);
+ useEffect(()=>{if(!enabled)return;return startVisiblePoll(refresh,interval,{events:['online']})},[enabled,refresh,interval]);
  const unread=useMemo(()=>items.filter(x=>!x.is_read).length,[items]);
  useEffect(()=>{const wake=()=>{if(document.visibilityState==='visible')void clearDeliveredUpdateNotifications()};wake();window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);document.addEventListener('visibilitychange',wake);return()=>{window.removeEventListener('focus',wake);window.removeEventListener('pageshow',wake);document.removeEventListener('visibilitychange',wake)}},[]);
  const dismiss=async id=>{const{error}=await client.rpc('ggc_dismiss_group_update',{p_update_id:id});if(error)throw error;if(dismissed.current.accountId!==accountId)return;dismissed.current.ids.add(id);setItems(old=>old.filter(x=>x.id!==id));};

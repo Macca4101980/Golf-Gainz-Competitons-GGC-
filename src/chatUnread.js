@@ -1,3 +1,4 @@
+import{startVisiblePoll}from'./activityScheduler.js';
 import{useCallback,useEffect,useMemo,useState}from'react';
 
 // Use the server as the sole authority for chat counts. Unlike Group Updates,
@@ -12,7 +13,7 @@ export async function applyChatAppBadge(total,nav=globalThis.navigator){
   else if(!unread&&nav.setAppBadge)await nav.setAppBadge(0);
  }catch{/* iOS badge API may require Home Screen install and notification permission */}
 }
-export function useChatUnread(client,enabled,accountId){
+export function useChatUnread(client,enabled,accountId,interval=60000){
  const[rows,setRows]=useState([]);
  const[ready,setReady]=useState(false);
  const refresh=useCallback(async()=>{
@@ -26,14 +27,8 @@ export function useChatUnread(client,enabled,accountId){
  useEffect(()=>{
   setRows([]);setReady(false);
   if(!enabled||!accountId){void applyChatAppBadge(0);return}
-  void refresh();
-  const timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},15000);
-  const wake=()=>{if(document.visibilityState==='visible')void refresh()};
-  window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);
-  window.addEventListener('ggc-chat-read-changed',wake);
-  document.addEventListener('visibilitychange',wake);
-  return()=>{clearInterval(timer);window.removeEventListener('focus',wake);window.removeEventListener('pageshow',wake);window.removeEventListener('ggc-chat-read-changed',wake);document.removeEventListener('visibilitychange',wake)};
- },[enabled,accountId,refresh]);
+ },[enabled,accountId]);
+ useEffect(()=>{if(!enabled||!accountId)return;return startVisiblePoll(refresh,interval,{events:['ggc-chat-read-changed','online']})},[enabled,accountId,refresh,interval]);
  const total=useMemo(()=>rows.reduce((n,row)=>n+Number(row.unread_count||0),0),[rows]);
  const byGroup=useMemo(()=>Object.fromEntries(rows.map(row=>[row.group_id,row])),[rows]);
  useEffect(()=>{if(ready)void applyChatAppBadge(total)},[ready,total]);

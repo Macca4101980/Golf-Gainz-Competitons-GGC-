@@ -1,3 +1,4 @@
+import{startVisiblePoll}from'./activityScheduler.js';
 import {competitionLeagueTeams} from './competitionRoster.js';
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Trophy } from "lucide-react";
@@ -651,8 +652,7 @@ const fixtureParticipant = (series, fixture, playerId) =>
 export function MatchplayFixtures({ records = [], state, setState, me, isAdmin = false, onScorecard, renderCompetitionCard }) {
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setClock(Date.now()), 60000);
-    return () => clearInterval(timer);
+    return startVisiblePoll(() => setClock(Date.now()),60000,{immediate:false});
   }, []);
   const resolvedRecords = records.map((record) =>
     currentMatchplayRecord(record, state, new Date(clock)),
@@ -901,8 +901,7 @@ export function MatchplayResults({
   useEffect(() => {
     if (record.builderTemplateId === "champions-league" &&
       !(me?.id && (group?.ownerId === me.id || group?.admins?.includes(me.id)))) return;
-    const timer = setInterval(() => setClock(Date.now()), 60000);
-    return () => clearInterval(timer);
+    return startVisiblePoll(() => setClock(Date.now()),60000,{immediate:false});
   }, []);
   const resolved = useMemo(
       () => currentMatchplayRecord(record, state, new Date(clock)),

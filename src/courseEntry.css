@@ -57,3 +57,10 @@
 .ggcSettingsBody .courseEditor details:not(.courseTeePanel):not(.aiReviewColumn)>ul>li{color:#ffe3a3!important}
 .ggcSettingsBody .courseEditor .courseLookupSources :is(p,b){color:#f1f7f1!important}
 .ggcSettingsBody .courseEditor .teeDetailsGrid input:disabled{opacity:1;color:#c5e8bf!important}
+
+/* Course API results inherit Settings text colours, so pair them with a dark surface. */
+.courseLibrary .courseSearch .courseResult,.courseLibrary .courseSearch .teeImportRow{background:#14271c!important;color:#f1f7f1!important;border:1px solid #688774!important}
+.courseLibrary .courseSearch :is(.courseResult,.teeImportRow) :is(b,svg){color:#f1f7f1!important}
+.courseLibrary .courseSearch :is(.courseResult,.teeImportRow) small,.courseLibrary .courseCredit{color:#c5d4c9!important;opacity:1!important}
+.courseLibrary .courseSearch .courseResult:focus-visible{outline:3px solid #acf78e;outline-offset:2px}
+.courseLibrary .courseManage .dangerIcon{background:#273023!important;color:#ffb5a8!important;border-color:#87645c!important}

@@ -1,3 +1,4 @@
+import{startVisiblePoll,sharedSideFeed,invalidateSideFeed}from'./activityScheduler.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {activeEclecticDay} from './roundSchedule.js';
 import {usable,key,sourceLabel,options,calculateSideMatch,sideMatchStatus,linkedSideMatches,fetchSavedLinkedCards} from './sideMatchModel.js';
@@ -32,29 +33,29 @@ export default function SideMatches({c,state,me,client,position='bottom',demo=nu
   if(!client||!uid)return;
   const sequence=++refreshSequence.current;
   try{
-   const {data,error}=await client.from('ggc_side_matches').select('*').eq('society_id',c.societyId).order('created_at',{ascending:false});
+   const {nextMatches,nextReplies}=await sharedSideFeed(client,uid,c.societyId,async()=>{const {data,error}=await client.from('ggc_side_matches').select('*').eq('society_id',c.societyId).order('created_at',{ascending:false});
    if(error)throw error;
    const nextMatches=data||[];
    const r=nextMatches.length?await client.from('ggc_side_match_replies').select('*').in('match_id',nextMatches.map(m=>m.id)):{data:[]};
    if(r.error)throw r.error;
-   const nextReplies=r.data||[];
+   const nextReplies=r.data||[];return {nextMatches,nextReplies}});
    const nextLinked=linkedSideMatches(nextMatches,nextReplies,uid,c,day);
    const cards=position==='bottom'&&open?await fetchSavedLinkedCards(client,nextLinked,nextReplies):null;
    if(sequence!==refreshSequence.current)return;
    setMatches(nextMatches);setReplies(nextReplies);setSavedCards(cards);setError('');
   }catch(error){if(sequence===refreshSequence.current){setSavedCards(null);setError(error.message||'Unable to refresh side match')}}
  }
- useEffect(()=>{if(!client||!uid||!usable(c))return;let active=true;const run=()=>{if(active)void refresh()};run();const t=setInterval(run,15000);window.addEventListener('ggc-side-match-change',run);return()=>{active=false;refreshSequence.current++;clearInterval(t);window.removeEventListener('ggc-side-match-change',run)}},[client,uid,c.societyId,c.id,day,position,open]);
+ useEffect(()=>{if(!client||!uid||!usable(c))return;const stop=startVisiblePoll(refresh,position==='bottom'&&open?15000:30000,{events:['ggc-side-match-change','online']});return()=>{refreshSequence.current++;stop()}},[client,uid,c.societyId,c.id,day,position,open]);
  if(!usable(c)||!uid||(!client&&!demo)||!society)return null;
  const linked=linkedSideMatches(matches,replies,uid,c,day);
  const pending=linked.filter(m=>m.creator!==uid&&!replies.some(r=>r.match_id===m.id&&r.user_id===uid));
- async function act(match,decision){setBusy(true);setError('');try{const g=match.golfers.find(x=>x.userId===uid),selected=decision==='declined'?key(g.compId,g.dayId):changeSources[match.id]||key(g.compId,g.dayId),[compId,dayId]=JSON.parse(selected);if(decision==='accepted'&&!options(state,c,me.id,true).some(o=>o.compId===compId&&o.dayId===dayId))throw Error('Choose an eligible competition and round.');const row={match_id:match.id,user_id:uid,decision,comp_id:compId,day_id:dayId};if(demo){setReplies(x=>[...x.filter(r=>!(r.match_id===match.id&&r.user_id===uid)),row]);return;}const {error}=await client.from('ggc_side_match_replies').upsert(row,{onConflict:'match_id,user_id'});if(error)throw error;window.dispatchEvent(new Event('ggc-side-match-change'));await refresh();}catch(e){setError(e.message)}finally{setBusy(false)}}
+ async function act(match,decision){setBusy(true);setError('');try{const g=match.golfers.find(x=>x.userId===uid),selected=decision==='declined'?key(g.compId,g.dayId):changeSources[match.id]||key(g.compId,g.dayId),[compId,dayId]=JSON.parse(selected);if(decision==='accepted'&&!options(state,c,me.id,true).some(o=>o.compId===compId&&o.dayId===dayId))throw Error('Choose an eligible competition and round.');const row={match_id:match.id,user_id:uid,decision,comp_id:compId,day_id:dayId};if(demo){setReplies(x=>[...x.filter(r=>!(r.match_id===match.id&&r.user_id===uid)),row]);return;}const {error}=await client.from('ggc_side_match_replies').upsert(row,{onConflict:'match_id,user_id'});if(error)throw error;invalidateSideFeed(client,uid,c.societyId);window.dispatchEvent(new Event('ggc-side-match-change'));await refresh();}catch(e){setError(e.message)}finally{setBusy(false)}}
  async function create(){setBusy(true);setError('');try{
   const ids=golfers.slice(0,type==='pairs'?4:2);
   if(ids.some(x=>!x)||new Set(ids).size!==ids.length)throw Error('Choose a different golfer for every position.');
   const selected=ids.map(id=>{const p=roster.find(p=>p.id===id),pick=id===me.id?key(c.id,day):sources[id];if(!p||!pick)throw Error('Select a linked competition for every golfer.');const [compId,dayId]=JSON.parse(pick);if(!options(state,c,id,true).some(o=>o.compId===compId&&o.dayId===dayId))throw Error('Choose an eligible competition and round.');return {playerId:id,userId:p.authUserId,name:p.name,compId,dayId}});
   const row={society_id:c.societyId,mode,method,allowance:method==='gross'?0:Number(allowance),golfers:selected};
-  if(demo){setMatches(x=>[...x,{...row,id:'demo-new',creator:uid}]);}else{const {error}=await client.from('ggc_side_matches').insert(row);if(error)throw error;window.dispatchEvent(new Event('ggc-side-match-change'));await refresh();}
+  if(demo){setMatches(x=>[...x,{...row,id:'demo-new',creator:uid}]);}else{const {error}=await client.from('ggc_side_matches').insert(row);if(error)throw error;invalidateSideFeed(client,uid,c.societyId);window.dispatchEvent(new Event('ggc-side-match-change'));await refresh();}
   setCreating(false);setOpen(true);
  }catch(e){setError(e.message)}finally{setBusy(false)}}
  const styles=<style>{`

@@ -1,3 +1,4 @@
+import{startVisiblePoll}from'./activityScheduler.js';
 import "./publicMedal.css";
 import React, { useEffect, useRef, useState } from "react";
 import LeaderboardBadge from './LeaderboardBadge.jsx';
@@ -62,15 +63,9 @@ export function PublicLeaderboard({ url, apiKey, token }) {
         if (active && e.name !== "AbortError") { setData(null); setStatus("Unable to refresh. Check your connection and try again."); }
       } finally { busy = false; }
     };
-    void refresh();
-    const timer = setInterval(refresh, 15000);
-    const wake = () => { if (!document.hidden) void refresh(); };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("online", wake);
+    const stop=startVisiblePoll(refresh,15000,{events:['online']});
     return () => {
-      active = false; controller.abort(); clearInterval(timer);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("online", wake);
+      active = false; controller.abort(); stop();
     };
   }, [url, apiKey, token]);
   return (

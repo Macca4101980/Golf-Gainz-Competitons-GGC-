@@ -1,3 +1,4 @@
+import {startVisiblePoll} from './activityScheduler.js';
 import React,{useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState}from'react';
 import{Bell,BellOff,BarChart3,Check,ChevronDown,CornerUpLeft,Megaphone,Plus,Send,Smile,Trash2,X}from'lucide-react';
 import{flushPushNotifications}from'./pushNotifications.js';
@@ -52,10 +53,8 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false,s
    catch{if(!stopped)setScoreSnapshot(null)}
    finally{busy=false}
   };
-  void load();
-  const timer=setInterval(load,30000);
-  document.addEventListener('visibilitychange',load);
-  return()=>{stopped=true;clearInterval(timer);document.removeEventListener('visibilitychange',load)};
+  const stop=startVisiblePoll(load,60000);
+  return()=>{stopped=true;stop()};
  },[client,groupId,actor,!!scoringState]);
  const scorePosts=useMemo(()=>chatScorecardEntries(scoreSnapshot,scoringState||{},groupId),[scoreSnapshot,scoringState,groupId]);
  const[messages,setMessages]=useState([]),[updates,setUpdates]=useState([]),[pollExtras,setPollExtras]=useState({}),[settings,setSettings]=useState({mute_notifications:false,muted_until:null});
@@ -112,11 +111,7 @@ export default function GroupChat({group,me,client,memberCount=0,isAdmin=false,s
   }catch(e){setError(chatMessageError(e))}
   finally{setLoading(false)}
  },[client,groupId,actor]);
- useEffect(()=>{first.current=true;nearBottom.current=true;userInteracted.current=false;setShowJumpToLatest(false);setMessages([]);setUpdates([]);setLoading(true);void refresh();
-   const timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},9000);
-   const wake=()=>{if(document.visibilityState==='visible')void refresh()};
-   document.addEventListener('visibilitychange',wake);
-   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',wake)};
+ useEffect(()=>{first.current=true;nearBottom.current=true;userInteracted.current=false;setShowJumpToLatest(false);setMessages([]);setUpdates([]);setLoading(true);return startVisiblePoll(refresh,15000);
  },[refresh]);
  useEffect(()=>{
   if(!client||!groupId||!actor||document.visibilityState!=='visible'||loading)return;

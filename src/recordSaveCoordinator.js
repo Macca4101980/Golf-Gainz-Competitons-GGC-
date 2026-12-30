@@ -86,6 +86,9 @@ export function createRecordSaveCoordinator(store){
  let lastFailure=null;
  let failedDesired=null;
  const blockedRecords=new Map();
+ const failureListeners=new Set();
+ function subscribeFailures(listener){failureListeners.add(listener);return ()=>failureListeners.delete(listener)}
+ function signalFailure(){for(const listener of failureListeners){try{listener()}catch{/* Observers never influence saves. */}}}
  // A verified baseline must not be silently replaced by a later cloud refresh.
  function initialize(snapshot){if(baseline!==null)throw Error('GGC_BASELINE_ALREADY_INITIALIZED');baseline=structuredClone(snapshot);latestDesired=null;failedDesired=null;lastFailure=null;generation++;for(const record of snapshot.syncBlockedRecords||[]){if(RECORD_COLLECTIONS.includes(record.kind)&&record.id!=null&&Array.isArray(record.conflicts))blockedRecords.set(record.kind+':'+record.id,structuredClone(record));}}
  async function initializeFromCloud(snapshot){
@@ -481,9 +484,9 @@ export function createRecordSaveCoordinator(store){
   };
   const result=pending.then(work);
   inFlight={desired,generation:requestGeneration,result};
-  pending=result.then(value=>{if(desired===latestDesired){lastFailure=null;failedDesired=null;}return value},error=>{lastFailure=error;failedDesired=desired;});
+  pending=result.then(value=>{if(desired===latestDesired){lastFailure=null;failedDesired=null;}return value},error=>{lastFailure=error;failedDesired=desired;signalFailure()});
   void pending.then(()=>{if(inFlight?.result===result)inFlight=null});
   return result;
  }
-  return {acceptReviewedCloudRecord,initialize,initializeFromCloud,initializeFromRecords,acceptRemoteRecord,catchUpFromCloud,reconcileRecordsFromCloud,recoverVersionConflict,resolveScorecardConflicts,enqueue,isInitialized:()=>baseline!==null,getBaseline:()=>baseline&&structuredClone(baseline),getDesired:()=>latestDesired&&structuredClone(latestDesired),getLastFailure:()=>lastFailure,getFailedDesired:()=>failedDesired&&structuredClone(failedDesired)};
+  return {subscribeFailures,acceptReviewedCloudRecord,initialize,initializeFromCloud,initializeFromRecords,acceptRemoteRecord,catchUpFromCloud,reconcileRecordsFromCloud,recoverVersionConflict,resolveScorecardConflicts,enqueue,isInitialized:()=>baseline!==null,getBaseline:()=>baseline&&structuredClone(baseline),getDesired:()=>latestDesired&&structuredClone(latestDesired),getLastFailure:()=>lastFailure,getFailedDesired:()=>failedDesired&&structuredClone(failedDesired)};
 }

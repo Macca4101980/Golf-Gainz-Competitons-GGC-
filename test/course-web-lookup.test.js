@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courseFromWeb,validCourseQuery,apiCourseDraft} from '../src/courseWebLookup.js';
+import {courseFromWeb,validCourseQuery,apiCourseDraft,parseCourseWebJson} from '../src/courseWebLookup.js';
 import {courseEntryErrors} from '../src/courseEntry.js';
 import handler from '../api/find-course.js';
 let next=0;const id=()=>String(++next);
@@ -33,4 +33,12 @@ test('authenticated lookup requires real tool call and returns review-only draft
  let searched=false,confirmed=false;
  globalThis.fetch=async(url,options)=>{if(url.includes('/auth/v1/user'))return new Response(JSON.stringify({id:'user'}));searched=true;const body=JSON.parse(options.body);assert.equal(body.tool_choice,'required');assert.equal(body.tools[0].type,'vercel:perplexity_search');return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(data),provider_metadata:{gateway:{gatewayToolCalls:confirmed?{perplexity_search:1}:{}}}}}]}))};
  try{await handler({method:'POST',headers:{authorization:'Bearer fixture'},body:{query:'Fixture Golf Club'}},res);assert.equal(res.code,422);assert.equal(searched,true);confirmed=true;await handler({method:'POST',headers:{authorization:'Bearer fixture'},body:{query:'Fixture Golf Club'}},res);assert.equal(res.code,200);assert.equal(res.body.course.ocrReviewRequired,true);}finally{globalThis.fetch=fetcher;for(const [k,v] of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
+});
+
+test('response parsing handles a code fence or provider preamble without accepting ambiguous objects',()=>{
+ const json=JSON.stringify(data);
+ assert.deepEqual(parseCourseWebJson('Here is the card:\n'+json+'\nSources above.'),data);
+ assert.deepEqual(parseCourseWebJson('\x60\x60\x60json\n'+json+'\n\x60\x60\x60'),data);
+ assert.throws(()=>parseCourseWebJson(json+' '+json));
+ assert.throws(()=>parseCourseWebJson(json.slice(0,-1)));
 });

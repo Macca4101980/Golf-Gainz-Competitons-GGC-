@@ -1,7 +1,7 @@
 import {competitionEntryPence,competitionPrizeEntryPence,runningCostPence,moneyPence as pence,competitionPlayerCharges,competitionFeeFunds,refundTransactions,refundedPence} from './competitionFees.js';
 import {paidEclectic} from './eclecticMoney.js';
 import {splitPennies} from './eclecticMoneySettings.js';
-import {canonicalCompetitionState,FORMAT_RULES,scoreCard,pairScore,compareLeaderboardResults,fourballMatchResult,normaliseBlindPairIds} from './scoring.js';
+import {compareVersionedRank,canonicalCompetitionState,FORMAT_RULES,scoreCard,pairScore,compareLeaderboardResults,fourballMatchResult,normaliseBlindPairIds} from './scoring.js';
 import {groupLeaderboard,isGroupFormat,GROUP_FORMAT_RULES} from './groupScoring.js';
 import {matchPlayResult,sharedBallMatchResult,nassauResult,skinsResult,splitSixesResult,quotaResult} from './advancedScoring.js';
 import {competitionPairs} from './pairing.js';
@@ -32,22 +32,22 @@ function standings(c,state,indexes){
   const m=fourballMatchResult(pairs[0],pairs[1],c,state);return matchRows(pairs.map(p=>p.ids),m.up>0?0:m.up<0?1:null,m.decided);
  }
  if(format==='nassau'){const m=nassauResult(c,state);return m?matchRows(m.rows.map(r=>[r.player.id]),m.overall.winner,m.played===target):[];}
- if(format==='skins'){const m=skinsResult(c,state);return m.played===target?m.rows.filter(r=>r.skins>0).map(r=>({...r,ids:[r.player.id]})):[];}
- if(format==='sixes'){const m=splitSixesResult(c,state);return m.played===target?m.rows.map(r=>({...r,ids:[r.player.id]})):[];}
+ if(format==='skins'){const m=skinsResult(c,state);return m.played===target?m.rows.filter(r=>r.skins>0).map(r=>({...r,ids:[r.player.id],...(c.competitionRulesVersion===2?{rankValue:r.skins??r.points,complete:m.played}:{})})):[];}
+ if(format==='sixes'){const m=splitSixesResult(c,state);return m.played===target?m.rows.map(r=>({...r,ids:[r.player.id],...(c.competitionRulesVersion===2?{rankValue:r.skins??r.points,complete:m.played}:{})})):[];}
  if(isGroupFormat(format))return groupLeaderboard(c,state).filter(completed).map(r=>({...r,ids:r.playerIds}));
  if(format==='blind-pairs')return (c.blindDraw?.pairs||[]).map(pair=>{
   const members=normaliseBlindPairIds(pair),rs=members.map(id=>cards.find(card=>card.playerId===id)).filter(Boolean).map(individual);
-  return members.length===2&&rs.length===2&&rs.every(completed)?{ids:members,rankValue:rs.reduce((n,r)=>n+r.points,0)}:null;
+  return members.length===2&&rs.length===2&&rs.every(completed)?{ids:members,rankValue:rs.reduce((n,r)=>n+r.points,0),...(c.competitionRulesVersion===2?{complete:target,holes:rs[0].holes.map((h,i)=>rs.every(r=>r.holes[i]?.entered)?{value:rs.reduce((n,r)=>n+r.holes[i].points,0)}:null)}:{})}:null;
  }).filter(Boolean).sort(rank);
  if(FORMAT_RULES[format]?.category==='pairs')return competitionPairs(c).map(p=>({...pairScore(p,c,state),ids:p.ids})).filter(completed).sort(rank);
  if(!FORMAT_RULES[format]?.verified)return [];
  return cards.map(card=>format==='quota'?{...quotaResult(card,c,state),ids:[card.playerId]}:individual(card))
-  .filter(r=>format==='flag'?!!r.flagResult?.hole||r.flagResult?.completed18:completed(r)&&cardHasPlayerActivity(cards.find(card=>card.playerId===r.ids[0]),c))
+  .filter(r=>format==='flag'?!!r.flagResult?.hole||r.flagResult?.completed18:completed(r)&&(c.competitionRulesVersion===2&&format==='eclectic'||cardHasPlayerActivity(cards.find(card=>card.playerId===r.ids[0]),c)))
   .sort((a,b)=>format==='quota'?rank(a,b):compareLeaderboardResults(a,b,format));
 }
 function sideScore(r,c,start){
  const holes=(r.holes||[]).slice(start,start+9);if(holes.length!==9||holes.some(h=>!h))return null;
- if(isGroupFormat(c.format)&&GROUP_FORMAT_RULES[c.format]?.mode==='team-gross')return holes.reduce((n,h)=>n+h.gross,0);
+ if(isGroupFormat(c.format)&&GROUP_FORMAT_RULES[c.format]?.mode==='team-gross')return holes.reduce((n,h)=>n+h.gross,0)-(c.competitionRulesVersion===2?r.teamHandicap/2:0);
  const key=FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='gross'?'gross':'net','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints'}[c.format]||'points');
  if(holes.some(h=>!Number.isFinite(h[key])))return null;
  return holes.reduce((n,h)=>n+h[key],0);
@@ -65,7 +65,7 @@ export function standaloneLedger(c,state,now=Date.now()){
  const rowById=new Map(rows.map(r=>[r.playerId,r])),closed=isClosed(c,now),funds=competitionFeeFunds(c),fund=funds.prize,twosFund=funds.twos;
  const holeCount=competitionCourse(c,state).holes.length;
  const indexes=activeHoleIndexes(c,holeCount).filter(i=>i<holeCount);
- const scoring=closed?finaliseCompetitionState(c,{...state,cards:(state.cards||[]).filter(card=>!card.mergedIntoCardId)},{at:c.statusChangedAt||c.ends||new Date(now).toISOString()}):state;
+ const scoring=closed&&c.competitionRulesVersion!==2?finaliseCompetitionState(c,{...state,cards:(state.cards||[]).filter(card=>!card.mergedIntoCardId)},{at:c.statusChangedAt||c.ends||new Date(now).toISOString()}):state;
  const ranked=closed?standings({...c,entries:entrants},scoring,indexes).filter(r=>r.ids?.length&&ids(r.ids).every(id=>entrants.includes(id))):[];
  const prizes=[];
  function award(label,pot,members,weights=members.map(()=>1)){
@@ -80,17 +80,8 @@ export function standaloneLedger(c,state,now=Date.now()){
  const places=splitPennies(pots[0],[split.first,split.second,split.third].map(n=>Math.max(0,+n||0)));
  if(c.competitionRulesVersion===2&&closed){
   // Combine place pots occupied by equal scores, then split equally between sides, then players.
-  const compare=(a,b)=>{
-   if(!Number.isFinite(a.rankValue)||!Number.isFinite(b.rankValue))return 1;
-   const d=a.rankValue-b.rankValue;if(d||c.resultTiePolicy!=='countback')return d;
-   if(!a.holes||!b.holes)return 0;
-   const key=FORMAT_RULES[c.format]?.category==='pairs'?'value':({'gross-stroke':'gross',stroke:'net','max-score':'net',eclectic:c.eclecticScoring==='gross'?'gross':'net','par-bogey':'bogey','modified-stableford':'modifiedPoints',waltz:'waltzPoints'}[c.format]||'points');
-   const lower=FORMAT_RULES[c.format]?.lowerWins;
-   for(const n of [9,6,3,1]){if(n>=indexes.length)continue;const sum=r=>indexes.slice(-n).reduce((v,i)=>v+Number(r.holes[i]?.[key]??0),0);const delta=sum(a)-sum(b);if(delta)return lower?delta:-delta;}
-   return 0;
-  };
-  // Match winners have no numeric rank; never treat them as equal.
-  if(c.resultTiePolicy==='countback'&&ranked.every(r=>Number.isFinite(r.rankValue)))ranked.sort((a,b)=>a.rankValue===b.rankValue?compare(a,b):0);
+  const compare=(a,b)=>Number.isFinite(a.rankValue)&&Number.isFinite(b.rankValue)?compareVersionedRank(a,b,c,indexes,{final:true}):1;
+  if(ranked.every(r=>Number.isFinite(r.rankValue)))ranked.sort(compare);
   let i=0;while(i<places.length){
    if(!ranked[i]){award(['Overall · 1st','Overall · 2nd','Overall · 3rd'][i],places[i],[]);i++;continue}
    let j=i+1;while(j<ranked.length&&compare(ranked[i],ranked[j])===0)j++;

@@ -1,5 +1,5 @@
 import{isEnteredHoleScore,isNoReturnScore}from'./scoreInput.js';
-import{canonicalCompetitionState,competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
+import{compareVersionedRank,canonicalCompetitionState,competitionHandicapIndex,courseHandicap,playingHandicap,holeStrokes}from'./scoring.js';
 import{competitionCourse}from'./competitionCourse.js';
 import{rawTeamPlayingHandicap,teamPlayingHandicap}from'./advancedScoring.js';
 import{pairDisplayName,pairForPlayers}from'./pairing.js';
@@ -78,7 +78,11 @@ export function scrambleHoleAllowance(handicap,si,holeCount){
 }
 export function groupDisplayLeaderboard(c,state,{final=false}={}){
  const rows=groupLeaderboard(c,state,{display:true});
- if(c.competitionRulesVersion===2){rows.sort((a,b)=>Number(a.noReturn)-Number(b.noReturn));return rows;}
+ if(c.competitionRulesVersion===2){
+  const {holes}=courseData(c,state),indexes=selectedIndexes(c,holes).filter(i=>holes[i]);
+  const projected=rows.map(r=>!final&&SCRAMBLE_RANKING_FORMATS.has(c.format)?{...r,liveNetToPar:Math.round((r.net-indexes.reduce((n,i)=>n+(r.holes[i]?.gross>0?holes[i].par:0),0))*10)/10}:r);
+  return projected.sort((a,b)=>compareVersionedRank(a,b,c,indexes,{final,provisional:!!c.projectedHiddenHoles?.length}));
+ }
  if(!SCRAMBLE_RANKING_FORMATS.has(c.format)||final||!rows.length)return rows;
  const {holes}=courseData(c,state);
  const indexes=selectedIndexes(c,holes).filter(i=>holes[i]);

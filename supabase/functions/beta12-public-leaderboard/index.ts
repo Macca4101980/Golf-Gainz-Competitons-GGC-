@@ -92,6 +92,11 @@ Deno.serve(async (req) => {
           p_payload: payload,
         });
         // Return only the public hole-selection metadata of the verified projection.
+        if (committed && comp.competitionRulesVersion===2 && Array.isArray(committed.rows) &&
+            committed.rows.length===payload.rows.length &&
+            committed.rows.every((row:any,i:number)=>row.result===payload.rows[i].result&&Number(row.complete)===payload.rows[i].complete)) {
+          return reply({...committed,hiddenHoles:payload.hiddenHoles,rows:committed.rows.map((row:any,i:number)=>({...row,position:payload.rows[i].position}))});
+        }
         return reply(committed && payload.hiddenHoles
           ? {...committed, hiddenHoles:payload.hiddenHoles}
           : committed);

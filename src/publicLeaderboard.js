@@ -1,7 +1,7 @@
 import {maskLeaderboardCard,maskLeaderboardCompetition,leaderboardHoleVisibility} from './leaderboardVisibility.js';
 import {isHistoricalSwindle,historicalSwindleTables,historicalSwindleRows,historicalSwindlePublicResult} from './historicalSwindle.js';
 import {
-  canonicalCompetitionState,stabilityRules,
+  canonicalCompetitionState,stabilityRules,compareVersionedRank,
   scoreCard,
   FORMAT_RULES,
   formatResult,
@@ -22,6 +22,7 @@ import {
   splitSixesResult,
   sharedBallMatchResult,
 } from "./advancedScoring.js";
+import {competitionCourse} from "./competitionCourse.js";
 import { competitionPairs } from "./pairing.js";
 export const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 export function newShareToken(cryptoApi = globalThis.crypto) {
@@ -57,7 +58,12 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
   const comp = maskLeaderboardCompetition(c,through,visibility.hiddenHoles);
   const totalHoles =
     c.holesMode === "front9" || c.holesMode === "back9" ? 9 : 18;
+  const versioned=stabilityRules(c)&&!c.leagueId&&!c.historicalSwindle;
+  const courseHoles=versioned?competitionCourse(c,state).holes:[];
+  const indexes=courseHoles.map((_,i)=>i).filter(i=>(c.holesMode==='front9'?i<9:c.holesMode==='back9'?i>=9:true));
+  const final=!visibility.provisional&&(c.status==='completed'||(['live','scheduled'].includes(c.status)&&now>=Date.parse(c.ends)));
   const row = (ids, r, result, teamId = null) => ({
+    ...(versioned?{_rank:r}:{}),
     memberIds: ids.filter(Boolean),
     teamId,
     result: String(result).slice(0, 80),
@@ -89,7 +95,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         ? match.teams.map((team, i) =>
             row(
               team.playerIds || [],
-              { complete: match.played },
+              { complete: match.played,rankValue:i===0?match.diff:-match.diff,match:true },
               stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
@@ -124,7 +130,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         rows = pairs.map((p, i) =>
           row(
             p.ids,
-            { complete: r.played },
+            { complete: r.played,rankValue:i===0?r.up:-r.up,match:true },
             r.up === 0
               ? "AS"
               : Math.abs(r.up) +
@@ -157,7 +163,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
           if (rs.some((r) => !r)) return null;
           return row(
             ids,
-            { complete: Math.min(...rs.map((r) => r.complete)) },
+            { complete: Math.min(...rs.map((r) => r.complete)),rankValue:rs.reduce((s,r)=>s+r.points,0),holes:rs[0].holes.map((h,i)=>rs.every(r=>r.holes[i]?.entered)?{value:rs.reduce((n,r)=>n+r.holes[i].points,0)}:null) },
             rs.reduce((s, r) => s + r.points, 0) + " pts",
           );
         })
@@ -169,7 +175,7 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
         ? match.rows.map((r, i) =>
             row(
               [r.player.id],
-              { complete: match.played },
+              { complete: match.played,rankValue:i===0?match.diff:-match.diff,match:true },
               stabilityRules(c)&&c.format==="nassau"?[["Front",match.front],["Back",match.back],["Overall",match.overall]].map(([label,v])=>label+" "+(v.up===0?"AS":Math.abs(v.up)+((i===0?v.up:-v.up)>0?" UP":" DOWN"))).join(" · "):match.diff === 0
                 ? "AS"
                 : Math.abs(match.diff) +
@@ -203,10 +209,22 @@ export function buildPublicLeaderboard(c, state, now = Date.now()) {
       rows = rs.map((r) => row([r.player.id], r, formatLeaderboardResult(r, c.format)));
     }
   }
+  if(versioned){
+    const compare=(a,b)=>a._rank.match&&b._rank.match?b._rank.rankValue-a._rank.rankValue:compareVersionedRank(a._rank,b._rank,c,indexes,{final,provisional:visibility.provisional});
+    rows.sort(compare);
+    let previous=null,position=0;
+    rows=rows.map((r,i)=>{
+      const {_rank,...safe}=r;
+      const ranked=!_rank.noReturn&&(_rank.complete>0||_rank.observed>0||_rank.flagResult?.hole||_rank.flagResult?.completed18)&&(!final||_rank.match||c.format==='flag'||_rank.complete===indexes.length);
+      if(ranked&&(!previous||compare(previous,r)!==0))position=i+1;
+      previous=ranked?r:null;
+      return {...safe,position:ranked?position:null,result:!_rank.complete&&!_rank.observed&&!_rank.flagResult?'—':safe.result};
+    });
+  }else rows=rows.map((r,i)=>({...r,position:i+1}));
   return {
     schemaVersion: 1,
     ...visibility,
-    rows: rows.slice(0, 500).map((r, i) => ({ ...r, position: i + 1 })),
+    rows: rows.slice(0, 500),
   };
 }
 export async function readPublicLeaderboard({

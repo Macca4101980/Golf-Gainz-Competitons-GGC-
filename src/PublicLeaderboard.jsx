@@ -92,7 +92,7 @@ export function PublicLeaderboard({ url, apiKey, token }) {
               {data.rows?.length ? <div className="wlMobileTable">
                 {data.rows.map((r, i) => <details className={`wlMobileRow wlPos${r.position}${/^Gross /.test(String(r.result)) ? " medalRow" : ""}`} key={i}>
                   <summary>
-                    <strong className="wlPosition">{r.position}</strong>
+                    <strong className="wlPosition">{r.position??"—"}</strong>
                     <LeaderboardBadge badgeImage={r.badgeImage} name={r.teamName || r.name} memberLine={r.memberLine}/>
                     <span className="wlTeamCopy">
                       <b>{r.teamName || r.name}</b>

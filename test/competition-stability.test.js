@@ -107,3 +107,49 @@ test('Merged and obsolete individual cards do not duplicate leaderboard rows',()
  assert.equal(board.rows.filter(r=>r.memberIds.includes('p0')).length,1);
  assert.equal(board.rows.find(r=>r.memberIds.includes('p0')).result,'36 pts');
 });
+
+test('Completed incomplete cards never win money or show a finishing position',()=>{
+ const {c,state}=fixture('stableford','18','full');c.fee=10;
+ state.cards[0].gross=Array(18).fill(1);state.cards[0].gross[17]='';
+ state.cards[0].generatedNoReturnHoles=[17];
+ const b=buildPublicLeaderboard(c,state,now),ledger=standaloneLedger(c,state,now);
+ assert.equal(b.rows.find(r=>r.memberIds.includes('p0')).position,null);
+ assert.equal(ledger.rows.find(r=>r.playerId==='p0').won,0);
+ assert.equal(ledger.rows.find(r=>r.playerId==='p2').won,4000);
+});
+test('Shared places and countback agree with Money after scorecards are reordered',()=>{
+ const {c,state}=fixture('stableford','18','full');c.fee=10;c.overallSplit={first:70,second:30,third:0};
+ state.cards[0].gross[0]=3;state.cards[0].gross[17]=5;
+ state.cards[2].gross[0]=5;state.cards[2].gross[17]=3;
+ for(const policy of ['share','countback']){
+  c.resultTiePolicy=policy;
+  const board=buildPublicLeaderboard(c,state,now),ledger=standaloneLedger(c,state,now);
+  assert.equal(board.rows.find(r=>r.memberIds.includes('p2')).position,1);
+  assert.equal(board.rows.find(r=>r.memberIds.includes('p0')).position,policy==='share'?1:2);
+  assert.equal(ledger.rows.find(r=>r.playerId==='p2').won,policy==='share'?2000:2800);
+ }
+});
+test('Scramble tied net totals and countback use the same team handicap rule in results and prize ledger',()=>{
+ const {c,state}=fixture('scramble','18','full');c.fee=10;c.resultTiePolicy='countback';
+ c.roundGroups.forEach(g=>g.teamGross.fill(4));
+ c.roundGroups[0].teamGross[0]=3;c.roundGroups[0].teamGross[17]=5;
+ c.roundGroups[1].teamGross[0]=5;c.roundGroups[1].teamGross[17]=3;
+ const b=buildPublicLeaderboard(c,state,now),ledger=standaloneLedger(c,state,now);
+ assert(b.rows[0].memberIds.includes('p2'));assert.equal(ledger.rows.find(r=>r.playerId==='p2').won,2000);
+ assert.equal(ledger.rows.find(r=>r.playerId==='p0').won,0);
+});
+test('Matchplay winner listed first regardless of entrant order',()=>{
+ const {c,state}=fixture('matchplay','18','full');c.fee=10;
+ state.cards[0].gross.fill(5);state.cards[1].gross.fill(4);
+ const b=buildPublicLeaderboard(c,state,now),ledger=standaloneLedger(c,state,now);
+ assert.equal(b.rows[0].memberIds[0],'p1');assert.equal(ledger.rows.find(r=>r.playerId==='p1').won,2000);
+});
+test('Aggregate with only one rostered golfer is not a complete two-ball',()=>{
+ const {c,state}=fixture('aggregate-stableford','18','full');
+ assert.equal(pairScore({ids:['p0']},c,state).complete,0);
+});
+test('Better-ball partner pick-up is not a team N/R while partner score is pending',()=>{
+ const {c,state}=fixture('4bbb-stroke','18','full');state.cards[0].gross[0]=0;state.cards[1].gross[0]='';
+ assert.equal(pairScore(c.pairs[0],c,state).noReturn,false);
+ state.cards[1].gross[0]=0;assert.equal(pairScore(c.pairs[0],c,state).noReturn,true);
+});

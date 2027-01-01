@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildPublicLeaderboard} from '../src/publicLeaderboard.js';
+import {FORMAT_RULES} from '../src/scoring.js';
+import {recordKey,mergeDelta} from '../supabase/functions/ggc-competition-progress/progression-cache.js';
+const holes=Array.from({length:18},(_,i)=>({n:i+1,par:4,si:i+1}));
+const course={id:'course',name:'QA course',tees:[{name:'Green',slope:113,rating:72,holes}]};
+const makeRow=(kind,data,version='1')=>({kind,record_id:data.id,version,data});
+const projection=rows=>{const state={players:[],courses:[],comps:[],cards:[],leagues:[],societies:[]};for(const row of rows)state[row.kind].push(structuredClone(row.data));return state;};
+for(const format of Object.keys(FORMAT_RULES).filter(f=>FORMAT_RULES[f].verified))test(format+' incremental live card update equals full refresh',()=>{
+ let ids=['a','b','c','d'];
+ if(['matchplay','nassau'].includes(format))ids=ids.slice(0,2);
+ if(format==='sixes')ids=ids.slice(0,3);
+ const comp={id:'comp',format,course:'course',tee:'Green',holesMode:'18',handicapAllowance:100,status:'live',starts:'2026-12-01',ends:'2027-01-02',courseSnapshot:course,entries:ids,pairs:[{id:'ab',ids:['a','b']},{id:'cd',ids:['c','d']}],roundGroups:[{id:'ab',playerIds:['a','b'],teamGross:Array(18).fill(4)},{id:'cd',playerIds:['c','d'],teamGross:Array(18).fill(5)}]};
+ if(format==='blind-pairs')comp.blindDraw={pairs:[['a','b'],['c','d']]};
+ const cards=ids.map(id=>({id:'card-'+id,compId:'comp',playerId:id,courseId:'course',tee:'Green',playingHandicap:0,courseHandicap:0,gross:Array(18).fill(4),submitted:true}));
+ const rows=[makeRow('comps',comp),makeRow('courses',course),...ids.map(id=>makeRow('players',{id,name:id,hi:0})),...cards.map(c=>makeRow('cards',c))];
+ const old=structuredClone(rows),cache=new Map(rows.map(row=>[recordKey(row),row]));
+ const updated=makeRow('cards',{...cards[0],gross:[3,...cards[0].gross.slice(1)]},'2');
+ const full=rows.map(r=>recordKey(r)===recordKey(updated)?updated:r);
+ const order=full.map(r=>[r.kind,r.record_id]);
+ const delta=mergeDelta(cache,{records:[updated],removed:[],order});
+ const a=projection(delta),b=projection(full);
+ assert.deepEqual(buildPublicLeaderboard(a.comps[0],a),buildPublicLeaderboard(b.comps[0],b));
+ assert.deepEqual(rows,old);
+ assert.deepEqual(a.cards,b.cards);
+});

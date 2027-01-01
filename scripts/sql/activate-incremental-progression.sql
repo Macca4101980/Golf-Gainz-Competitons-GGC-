@@ -1,0 +1,3 @@
+-- Run only after the replacement worker and RPCs have been deployed and verified.
+select cron.alter_job(job_id=>jobid, command=>regexp_replace(trim(command),';$','')||E'\nwhere not exists(select 1 from public.ggc_progression_checkpoint p where p.singleton and p.next_check>now() and p.fingerprint=(select md5(coalesce(string_agg(kind||'':''||record_id||'':''||version::text,''|'' order by kind,record_id),'''')) from public.ggc_records where not deleted and kind in(''players'',''courses'',''cards'',''comps'',''leagues'',''societies''))) /* ggc-egress-gate-v1 */;', active=>true)
+from cron.job where jobname='ggc-builder-progress-every-minute' and command not like '%ggc-egress-gate-v1%' and command ~* '^\s*select\s+net\.http_post\(';
